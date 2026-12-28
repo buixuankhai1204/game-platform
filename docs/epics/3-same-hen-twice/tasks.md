@@ -16,6 +16,8 @@
 | T10 | Pause, and keep up on slow devices | gameplay | scene | T9 | 7 | M | game-reviewer | #14 |
 | T11 | Time each level and keep the best | gameplay | scene | T10 | 8 | M | game-reviewer | #15 |
 | T12 | Add sounds, feathers and a sound button | gameplay | scene | T11 | 9 | M | game-reviewer, asset-reviewer | #16 |
+| T13 | Walk round hens and keep big flocks calm | gameplay | scene | T12 | 10 | M | game-reviewer | #33 |
+| T14 | Warm earth, smooth rails and lighter models | gameplay | scene | T12 | 10 | M | game-reviewer | #34 |
 
 Kinds: `logic`, `scene`, `level`, `asset`, `tooling`, `docs`. `verifier` and `code-reviewer` always run.
 
@@ -299,6 +301,48 @@ game live in `tests/e2e/farm/`, sharing `tests/e2e/farm/support.ts`.
 - **Evidence:** `feathers`, `sound-off-375`
 - **Out of scope:** music, volume control
 
+## T13 - Walk round hens and keep big flocks calm
+
+- **Goal:** the farmer goes round hens instead of through them, and hens in a big flock do not tremble.
+- **Requirements:** R1, R2, R3, R4, R5, R12, R28; the follow-up entries in the Change log
+- **Flows:** D1, D6
+- **Skill:** three
+- **Files:** `src/farm/main.ts`, `src/logic/hens/flock.ts`, `src/logic/hens/steering.ts`,
+  `src/logic/hens/rules.ts`, `src/logic/hens/save.ts`, `tests/unit/hens/flock.test.ts`,
+  `tests/unit/hens/steering.test.ts`, `tests/unit/hens/save.test.ts`, `tests/e2e/farm/walk.spec.ts`,
+  `tests/e2e/farm/sound.spec.ts`
+- **Done when:**
+  - [ ] the farmer never stands in a hen: walking at one, by key or by finger, he slides round her
+  - [ ] he never gets stuck, and every hen can still be reached and picked, also in corners, along the fence
+        and in a flock of 30
+  - [ ] a hen does not flip her heading back and forth in a crowd, at 30 hens and at every frame rate of R3
+  - [ ] a win in an older tab never lowers the kept level; "Start from level 1" still writes 1
+  - [ ] when storage can be read but not written, sound that was turned off stays off during the visit
+- **Verify:** `npm run check`, `npm run test:e2e`
+- **Evidence:** `round-a-hen`
+- **Out of scope:** the look of anything, new kinds of hen, path finding
+
+## T14 - Warm earth, smooth rails and lighter models
+
+- **Goal:** the last look faults are gone, and the switch to the lighter picture does not freeze the game.
+- **Requirements:** R16, R17, R21; the follow-up entries in the Change log
+- **Flows:** D5, D7, "Look"
+- **Skill:** three
+- **Files:** `src/farm/hen-model.ts`, `src/farm/farmer-model.ts`, `src/farm/scenery.ts`, `src/farm/view.ts`,
+  `tests/unit/farm/models.test.ts`, `tests/e2e/farm/models.spec.ts`, `tests/e2e/farm/yard.spec.ts`,
+  `tests/e2e/farm/quality.spec.ts`
+- **Done when:**
+  - [ ] the bare patch reads as warm brown earth, not grey gravel, in both pictures
+  - [ ] the fence rails are not jagged in the lighter picture at 375 px wide
+  - [ ] no pale band shows round a pecking hen's neck
+  - [ ] the models have clearly fewer triangles, counted before and after, with no difference seen in the
+        game's own camera
+  - [ ] the lighter picture is prepared behind the loading bar, with the switch and the loading time measured
+        before and after; if loading gets more than about half a second longer, it is left out and logged
+- **Verify:** `npm run check`, `npm run test:e2e`
+- **Evidence:** `earth-375`, `lighter-375`, `pecking`
+- **Out of scope:** new files or downloads, movement, `src/farm/main.ts`
+
 ## Change log
 
 - 28 December 2026, before approval: natural 3D on Three.js and levels that each add a hen, from the user's
@@ -337,3 +381,6 @@ game live in `tests/e2e/farm/`, sharing `tests/e2e/farm/support.ts`.
 - 28 December 2026: the follow-up after T12 also looks at one freeze of 0.7 s that T10's playtest saw once, at
   the switch to the lighter picture: prepare that picture behind the loading bar, if it does not make loading
   much longer.
+- 28 December 2026: the follow-up is T13 (movement) and T14 (look), side by side, as they share no file. T13
+  also takes two small save faults from T12's reviews: a win in an older tab lowered the kept level, and a
+  muted sound came back on when the browser refuses to save.
