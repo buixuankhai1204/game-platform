@@ -110,7 +110,13 @@ function open(container: HTMLElement, message: HTMLElement, overlay: HTMLElement
   const show = () => {
     const rings = marks(game.round, ringedHen(onGround(farmer), seen())?.id);
     view.draw(farmer, hens, rings);
-    hud.show(game, !input.used());
+    const lostOn = [rings.red, ...rings.yellow];
+    const ringed = seen().filter((hen) => lostOn.includes(hen.id));
+    hud.show(
+      game,
+      !input.used(),
+      ringed.map((hen) => hen.pixel),
+    );
     report(() => ({
       name: NAMES[game.name],
       level: game.level,
