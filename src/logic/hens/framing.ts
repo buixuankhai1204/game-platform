@@ -1,4 +1,11 @@
-import { FENCE_HEIGHT, FENCE_POST_WIDTH, HUD_BAR_PX, HUD_STRIP_PX, YARD } from './rules';
+import {
+  FARMER_HEIGHT,
+  FENCE_HEIGHT,
+  FENCE_POST_WIDTH,
+  HUD_BAR_PX,
+  HUD_STRIP_PX,
+  YARD,
+} from './rules';
 
 export type ViewSide = 'short' | 'long';
 
@@ -30,7 +37,7 @@ const AXES = {
 
 const OUTLINE: Point3[] = [-1, 1].flatMap((i) =>
   [-1, 1].flatMap((j) =>
-    [0, FENCE_HEIGHT].map((y) => ({
+    [0, FENCE_HEIGHT, FARMER_HEIGHT].map((y) => ({
       x: (i * (YARD.width + FENCE_POST_WIDTH)) / 2,
       y,
       z: (j * (YARD.length + FENCE_POST_WIDTH)) / 2,

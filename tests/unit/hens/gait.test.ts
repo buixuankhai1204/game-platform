@@ -1,0 +1,101 @@
+import { describe, expect, it } from 'vitest';
+import {
+  bend,
+  drawnHen,
+  type DrawnHen,
+  farmerPose,
+  followed,
+  foot,
+  FARMER_STRIDE,
+  HEN_STRIDE,
+  henPose,
+  HOP,
+} from '../../../src/logic/hens/gait';
+import { PICKED_LOOKS_ALIKE_WITHIN_SECONDS } from '../../../src/logic/hens/rules';
+
+describe('gait', () => {
+  it.each([HEN_STRIDE, FARMER_STRIDE])('a planted foot stays on its spot', (stride) => {
+    const planted = stride.cycle * stride.grounded;
+    for (let walked = 0; walked < planted - 0.02; walked += 0.01) {
+      const now = foot(walked, stride, 0);
+      expect(now.lift).toBe(0);
+      expect(walked + now.forward).toBeCloseTo(planted / 2);
+    }
+  });
+
+  const hen = { x: 0, z: 0, heading: 0, mode: 'walk' as const };
+  const after = (seconds: number, step: (time: number) => Partial<typeof hen>) => {
+    const frames: DrawnHen[] = [drawnHen(undefined, { ...hen, ...step(0) }, 0)];
+    for (let time = 1 / 60; time <= seconds; time += 1 / 60) {
+      frames.push(drawnHen(frames.at(-1), { ...hen, ...step(time) }, 1 / 60));
+    }
+    return frames;
+  };
+
+  it('moves legs with distance, not with time', () => {
+    expect(henPose(0.13, 1, 0)).toEqual(henPose(0.13, 1, 0));
+    expect(henPose(0.13, 1, 0).feet).not.toEqual(henPose(0.21, 1, 0).feet);
+    expect(JSON.stringify(henPose(0.13, 0, 0))).toBe(JSON.stringify(henPose(0.21, 0, 0)));
+    expect(JSON.stringify(farmerPose(0.4, 0))).toBe(JSON.stringify(farmerPose(0.9, 0)));
+  });
+
+  it('turns a hen round over several frames and fades her walk out', () => {
+    const frames = after(2, (time) => {
+      if (time < 0.5) return { z: time };
+      return { z: 0.5 - (Math.min(time, 1.5) - 0.5), heading: Math.PI };
+    });
+    for (const [at, frame] of frames.slice(1).entries()) {
+      expect(Math.abs(frame.heading - frames[at]!.heading)).toBeLessThan(0.2);
+      expect(Math.abs(frame.effort - frames[at]!.effort)).toBeLessThan(0.2);
+    }
+    expect(Math.abs(frames[60]!.heading)).toBeCloseTo(Math.PI);
+    expect(frames.at(-1)!.effort).toBe(0);
+  });
+
+  it.each([1, 3, 6, 11])('does not tremble when her heading flips every %i frames', (held) => {
+    const flips = (time: number) => Math.floor((time * 60 + 0.5) / held) % 2;
+    let z = 0;
+    const frames = after(1.8, (time) => {
+      z += (time === 0 ? 0 : flips(time) ? -1 : 1) * (1.8 / 60);
+      return { z, heading: flips(time) * Math.PI };
+    });
+    const turns = frames.slice(1).map((frame, at) => frame.heading - frames[at]!.heading);
+    expect(turns.reduce((sum, turn) => sum + Math.abs(turn), 0)).toBeLessThan(0.1);
+  });
+
+  it('lets a peck cut short rise over a few frames', () => {
+    const frames = after(0.6, (time) => ({ mode: time < 0.3 ? 'peck' : 'walk' }) as typeof hen);
+    expect(Math.max(...frames.map((frame) => frame.dip))).toBeGreaterThan(0.9);
+    for (const [at, frame] of frames.slice(1).entries()) {
+      expect(frames[at]!.dip - frame.dip).toBeLessThan(0.2);
+    }
+    expect(frames.at(-1)!.dip).toBe(0);
+  });
+
+  it('lowers the head only with the dip', () => {
+    expect(henPose(0, 0, 1).neck).toBeGreaterThan(1);
+    expect(henPose(0, 0, 0).neck).toBe(0);
+  });
+
+  it('hops after a pick, then poses like any other hen', () => {
+    expect(HOP.seconds).toBeLessThan(PICKED_LOOKS_ALIKE_WITHIN_SECONDS);
+    expect(henPose(0, 0, 0, HOP.seconds / 2).hop).toBeCloseTo(HOP.height);
+    expect(henPose(1, 1, 0, PICKED_LOOKS_ALIKE_WITHIN_SECONDS)).toEqual(henPose(1, 1, 0));
+  });
+
+  it('turns a walker the way she went and settles her when she stops', () => {
+    const start = { x: 0, z: 0, heading: 2, walked: 1, effort: 0 };
+    const gone = followed(start, { x: 0.3, z: 0 }, 1);
+    expect(gone).toMatchObject({ heading: Math.PI / 2, walked: 1.3, effort: 1 });
+    expect(followed(gone, gone, 1)).toMatchObject({ heading: Math.PI / 2, effort: 0 });
+    const turning = followed(gone, { x: 0, z: 0 }, 1 / 60);
+    expect(Math.abs(turning.heading - gone.heading)).toBeLessThan(0.25);
+  });
+
+  it('bends a knee so that the ankle lands where the foot is', () => {
+    const { hip, knee } = bend(0.3, 0.6, 0.39, 0.39);
+    expect(knee).toBeGreaterThan(0);
+    expect(-0.39 * (Math.sin(hip) + Math.sin(hip + knee))).toBeCloseTo(0.3);
+    expect(0.39 * (Math.cos(hip) + Math.cos(hip + knee))).toBeCloseTo(0.6);
+  });
+});

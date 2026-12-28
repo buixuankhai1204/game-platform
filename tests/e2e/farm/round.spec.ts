@@ -1,12 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import {
-  BUTTON_PX,
-  HUD_BAR_PX,
-  HUD_STRIP_PX,
-  PICK_GAP_SECONDS,
-  ROUND_OVER_WAIT_SECONDS,
-  SMALLEST_TEXT_PX,
-} from '../../../src/logic/hens/rules';
+import { PICK_GAP_SECONDS, ROUND_OVER_WAIT_SECONDS } from '../../../src/logic/hens/rules';
 import { watchForProblems } from '../support';
 import {
   evidence,
@@ -16,6 +9,7 @@ import {
   pickByPointer,
   state,
   walkByKeys,
+  expectReadable,
 } from './support';
 
 const PHONE = { width: 375, height: 667 };
@@ -23,6 +17,16 @@ const PHONE = { width: 375, height: 667 };
 const wait = (page: Page, seconds: number) => page.waitForTimeout(seconds * 1000 + 50);
 const picked = async (page: Page) => (await state(page)).picked;
 const places = async (page: Page) => (await state(page)).hens.map(({ x, z }) => [x, z]);
+
+const watchForHop = (page: Page) =>
+  page.evaluate(() => {
+    const seen = () => {
+      if (JSON.parse(document.body.dataset.state!).hens[0].lift > 0.2) {
+        document.body.dataset.hopped = 'true';
+      }
+    };
+    new MutationObserver(seen).observe(document.body, { attributeFilter: ['data-state'] });
+  });
 
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize(PHONE);
@@ -35,11 +39,12 @@ test('a round is won with keys, and a later press starts another', async ({ page
   const hint = page.getByText('Pick every hen once');
   await expect(hint).toBeVisible();
   const before = await places(page);
+  await watchForHop(page);
   for (let id = 0; id < before.length; id++) {
     await wait(page, PICK_GAP_SECONDS);
     await pickByKeys(page, id);
     if (id === 0) {
-      await page.waitForFunction(() => JSON.parse(document.body.dataset.state!).hens[0].lift > 0.2);
+      await expect(page.locator('body')).toHaveAttribute('data-hopped', 'true');
       await expect(page.getByText('Picked 1/5')).toBeVisible();
       await expect(hint).toBeHidden();
       await expect.poll(async () => (await state(page)).hens[0]!.lift).toBe(0);
@@ -165,29 +170,6 @@ const SIZES = [
   { width: 568, height: 320 },
 ];
 
-async function expectReadable(page: Page) {
-  const size = page.viewportSize()!;
-  await expect.poll(async () => (await state(page)).width).toBe(size.width);
-  const wide = size.width > size.height;
-  const count = (await page.locator('#bar').boundingBox())!;
-  const panel = (await page.locator('#panel').boundingBox())!;
-  const room = wide ? HUD_BAR_PX : HUD_BAR_PX + HUD_STRIP_PX;
-  expect(panel.y + panel.height).toBeLessThanOrEqual(room);
-  for (const corner of (await state(page)).corners) expect(corner.y).toBeGreaterThan(room);
-  if (wide) {
-    expect(panel.x).toBeGreaterThanOrEqual(count.x + count.width);
-    expect(panel.x + panel.width).toBeLessThanOrEqual(size.width - 2 * BUTTON_PX);
-  }
-  for (const text of await page.locator('#bar, #panel span').all()) {
-    const box = (await text.boundingBox())!;
-    const font = await text.evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
-    expect(font).toBeGreaterThanOrEqual(SMALLEST_TEXT_PX);
-    expect(box.x).toBeGreaterThanOrEqual(0);
-    expect(box.x + box.width).toBeLessThanOrEqual(size.width);
-    if ((await text.getAttribute('id')) !== 'bar') expect(box.height).toBeLessThan(2 * font);
-  }
-}
-
 test('the hint and the end panel are readable and off the yard in every shape', async ({
   page,
 }) => {
@@ -203,7 +185,7 @@ test('the hint and the end panel are readable and off the yard in every shape', 
   await pickByKeys(page, 0);
   for (const size of SIZES) {
     await page.setViewportSize(size);
-    await expect(page.getByText('Tap or space to try again')).toBeVisible();
+    await expect(page.locator('#panel').getByText('Tap or space to try again')).toBeVisible();
     await expectReadable(page);
   }
 });

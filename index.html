@@ -22,7 +22,7 @@
         width: 100%;
         height: 100%;
       }
-      #message {
+      .screen {
         position: fixed;
         inset: 0;
         margin: 0;
@@ -37,8 +37,14 @@
           18px/1.4 system-ui,
           sans-serif;
         text-align: center;
+        pointer-events: none;
       }
-      #message[hidden],
+      #loading progress {
+        width: min(260px, 80%);
+        height: 12px;
+        accent-color: #e3a61f;
+      }
+      .screen[hidden],
       #hud[hidden],
       #panel[hidden] {
         display: none;
@@ -104,7 +110,15 @@
       <p id="bar"></p>
       <p id="panel" aria-live="polite"><span></span><span></span></p>
     </div>
-    <p id="message" hidden>
+    <div id="loading" class="screen">
+      <span>Loading the farm</span>
+      <progress max="1" value="0" aria-label="Loading the farm"></progress>
+    </div>
+    <p id="failed" class="screen" hidden>
+      <span>Could not load the farm.</span>
+      <span>Tap or space to try again</span>
+    </p>
+    <p id="message" class="screen" hidden>
       <span>This game needs WebGL 2</span>
       <span>Try another browser or device.</span>
     </p>

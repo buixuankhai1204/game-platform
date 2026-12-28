@@ -1,0 +1,72 @@
+import { expect, test, type Page } from '@playwright/test';
+import { FARMER_SPEED, PICKED_LOOKS_ALIKE_WITHIN_SECONDS } from '../../../src/logic/hens/rules';
+import { watchForProblems } from '../support';
+import { evidence, open, pickByKeys, state, type FarmState, type Placed } from './support';
+
+const sideOn = (hens: FarmState['hens']) =>
+  (hens as unknown as (Placed & { heading: number })[])
+    .filter((hen) => Math.abs(Math.cos(hen.heading)) > 0.9)
+    .sort((a, b) => b.screen.y - a.screen.y)[0];
+
+async function closeUp(page: Page, name: string, { screen }: Placed, width = 200, height = 180) {
+  const folder = process.env.EVIDENCE_DIR;
+  if (!folder) return;
+  const clip = { x: screen.x - width / 2, y: screen.y - height * 0.65, width, height };
+  await page.screenshot({ path: `${folder}/${name}.jpg`, quality: 85, clip });
+}
+
+test.describe('close up', () => {
+  test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+
+  test('draws a hen and the farmer without complaint', async ({ page }) => {
+    test.slow();
+    const problems = watchForProblems(page);
+    await page.clock.install();
+    await open(page);
+    await page.clock.pauseAt(Date.now() + 60_000);
+    await closeUp(page, 'farmer-close', (await state(page)).farmer, 120, 150);
+    await expect(async () => {
+      await page.clock.runFor(200);
+      expect(sideOn((await state(page)).hens)).toBeDefined();
+    }).toPass();
+    await closeUp(page, 'hen-close', sideOn((await state(page)).hens)!, 110, 100);
+    expect(problems).toEqual([]);
+  });
+
+  test('walks the farmer a step between one picture and the next', async ({ page }) => {
+    test.slow();
+    const problems = watchForProblems(page);
+    await page.clock.install();
+    await open(page);
+    await page.clock.pauseAt(Date.now() + 60_000);
+    await page.keyboard.down('ArrowRight');
+    await page.clock.runFor(300);
+    let from = (await state(page)).farmer;
+    for (const frame of [1, 2, 3, 4]) {
+      await page.clock.runFor(100);
+      const { farmer } = await state(page);
+      const gone = Math.hypot(farmer.x - from.x, farmer.z - from.z);
+      expect(gone).toBeGreaterThan(FARMER_SPEED * 0.06);
+      expect(gone).toBeLessThan(FARMER_SPEED * 0.14);
+      await closeUp(page, `walk-${frame}`, farmer, 240, 220);
+      from = farmer;
+    }
+    expect(problems).toEqual([]);
+  });
+});
+
+test('a picked hen is back on the ground as soon as she must look like the rest', async ({
+  page,
+}) => {
+  test.slow();
+  await page.setViewportSize({ width: 375, height: 667 });
+  const problems = watchForProblems(page);
+  await open(page);
+  await pickByKeys(page, 0);
+  await page.waitForTimeout(PICKED_LOOKS_ALIKE_WITHIN_SECONDS * 1000 + 50);
+  const { hens, picked } = await state(page);
+  expect(picked).toEqual([0]);
+  expect(hens.map((hen) => hen.lift)).toEqual(hens.map(() => 0));
+  await evidence(page, 'after-pick');
+  expect(problems).toEqual([]);
+});
