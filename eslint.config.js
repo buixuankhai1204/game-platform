@@ -12,7 +12,10 @@ export default tseslint.config(
   {
     files: ['src/logic/**/*.ts'],
     rules: {
-      'no-restricted-imports': ['error', { patterns: ['phaser', 'phaser/*', '**/scenes/*'] }],
+      'no-restricted-imports': [
+        'error',
+        { patterns: ['phaser', 'phaser/*', 'three', 'three/*', '**/scenes/*', '**/farm/*'] },
+      ],
     },
   },
 );

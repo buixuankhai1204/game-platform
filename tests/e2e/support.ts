@@ -25,7 +25,7 @@ export async function state(page: Page): Promise<State> {
 }
 
 export async function open(page: Page) {
-  await page.goto('/');
+  await page.goto('/coin-room.html');
   await expect.poll(async () => (await state(page)).total).toBeGreaterThan(0);
 }
 
