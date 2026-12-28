@@ -1,13 +1,21 @@
-import { KIND_MIX, MODE_SECONDS } from './rules';
+import { KIND_MIX, MODE_SECONDS, PECK_DUE_SECONDS } from './rules';
 
 export type Kind = (typeof KIND_MIX)[number];
 export type Mode = 'walk' | 'stand' | 'peck';
 
 export const NEXT_MODE: Record<Mode, Mode> = { walk: 'peck', peck: 'stand', stand: 'walk' };
 
+type Span = readonly [shortest: number, longest: number];
+
+const within = ([shortest, longest]: Span, random: () => number) =>
+  shortest + random() * (longest - shortest);
+
 export function modeSeconds(kind: Kind, mode: Mode, random: () => number): number {
-  const [shortest, longest] = MODE_SECONDS[kind][mode];
-  return shortest + random() * (longest - shortest);
+  return within(MODE_SECONDS[kind][mode], random);
+}
+
+export function secondsUntilPeckIsDue(random: () => number): number {
+  return within(PECK_DUE_SECONDS, random);
 }
 
 export function kindsFor(count: number, random: () => number): Kind[] {
