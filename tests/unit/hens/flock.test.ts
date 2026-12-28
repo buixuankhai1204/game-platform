@@ -102,8 +102,8 @@ function watch(count: number, seed: number, walking: Farmer) {
 }
 
 describe('a wandering flock', () => {
-  it.each([5, MOST_HENS])('keeps %i hens fenced, apart and pecking for 60 seconds', (count) => {
-    for (const seed of SEEDS) {
+  describe.each([5, MOST_HENS])('of %i hens', (count) => {
+    it.each(SEEDS)('stays fenced, apart and pecking for 60 seconds, seed %i', (seed) => {
       for (const farmer of FARMERS) {
         const { worst } = watch(count, seed, farmer);
         expect(worst.crowded).toBeLessThan(CROWDED_SECONDS_LIMIT);
@@ -111,7 +111,7 @@ describe('a wandering flock', () => {
         expect(worst.outside).toBeLessThanOrEqual(1e-9);
         expect(worst.speed).toBeLessThanOrEqual(1 + 1e-9);
       }
-    }
+    });
   });
 
   it.each([5, MOST_HENS])('of %i covers ground by kind: dawdler, wanderer, sprinter', (count) => {
