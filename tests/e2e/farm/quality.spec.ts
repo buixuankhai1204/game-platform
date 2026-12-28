@@ -1,0 +1,79 @@
+import { expect, test, type Page } from '@playwright/test';
+import { HEN_SPEED_LIMIT } from '../../../src/logic/hens/rules';
+import { watchForProblems } from '../support';
+import {
+  evidence,
+  frames,
+  frameTakes,
+  hideTab,
+  loaded,
+  open,
+  ownFrameClock,
+  state,
+  walkUpAndTap,
+  type FarmState,
+} from './support';
+
+const SLOW_FRAME_MS = 100;
+
+test.use({ viewport: { width: 375, height: 667 }, deviceScaleFactor: 2, hasTouch: true });
+test.beforeEach(({ page }) => ownFrameClock(page));
+
+const canvasWidth = (page: Page) =>
+  page.locator('canvas').evaluate((canvas: HTMLCanvasElement) => canvas.width);
+
+test('slow play makes the picture lighter and keeps the round, a pause does not', async ({
+  page,
+}) => {
+  test.slow();
+  const problems = watchForProblems(page);
+  await page.goto('/');
+  await loaded(page);
+  await walkUpAndTap(page);
+  await page.keyboard.press('p');
+  await frameTakes(page, SLOW_FRAME_MS);
+  await frames(page, 15);
+  await hideTab(page, true);
+  await hideTab(page, false);
+  await frames(page, 2);
+  expect((await state(page)).quality).toBe('full');
+  expect(await canvasWidth(page)).toBe(750);
+
+  await page.evaluate(() => {
+    let last: FarmState;
+    new MutationObserver((_, observer) => {
+      const now: FarmState = JSON.parse(document.body.dataset.state!);
+      if (now.quality === 'lighter') {
+        Object.assign(window, { switched: [last, now] });
+        observer.disconnect();
+      }
+      last = now;
+    }).observe(document.body, { attributes: true });
+  });
+  await page.keyboard.press('p');
+  await expect.poll(async () => (await state(page)).quality, { timeout: 30_000 }).toBe('lighter');
+  const [before, after] = await page.evaluate(
+    () => (window as unknown as { switched: [FarmState, FarmState] }).switched,
+  );
+  expect(after.picked).toEqual(before.picked);
+  expect(after.picked).toHaveLength(1);
+  expect(after.rings.yellow).toEqual(before.rings.yellow);
+  expect(after.hens).toHaveLength(before.hens.length);
+  after.hens.forEach(({ x, z }, id) => {
+    const hen = before.hens[id]!;
+    expect(Math.hypot(x - hen.x, z - hen.z)).toBeLessThan((HEN_SPEED_LIMIT * SLOW_FRAME_MS) / 900);
+  });
+  expect(await canvasWidth(page)).toBe(375);
+  await expect(page.getByText('Level 1 · Picked 1/5')).toBeVisible();
+  await evidence(page, 'lighter-375');
+  expect(problems).toEqual([]);
+});
+
+test('an address that asks for the full picture keeps it', async ({ page }) => {
+  test.slow();
+  await open(page, 'full');
+  await frameTakes(page, SLOW_FRAME_MS);
+  await frames(page, 15);
+  expect((await state(page)).quality).toBe('full');
+  expect(await canvasWidth(page)).toBe(750);
+});

@@ -2,7 +2,7 @@ import { hasPassed, outcome, pick, startRound, type Outcome, type Round } from '
 import { hensIn, ROUND_OVER_WAIT_SECONDS } from './rules';
 
 export interface Game {
-  name: Outcome | 'loading' | 'loadFailed';
+  name: Outcome | 'paused' | 'loading' | 'loadFailed';
   level: number;
   round: Round;
   endedAt: number | null;
@@ -11,6 +11,8 @@ export interface Game {
 export type GameEvent =
   | { type: 'pick'; hen: number; time: number }
   | { type: 'press'; time: number }
+  | { type: 'pause' }
+  | { type: 'restart' }
   | { type: 'loaded' }
   | { type: 'loadFailed' };
 
@@ -34,7 +36,14 @@ export function advance(game: Game, event: GameEvent): Game {
   if (game.name === 'loadFailed') {
     return event.type === 'press' ? { ...game, name: 'loading' } : game;
   }
-  if (event.type === 'loaded' || event.type === 'loadFailed') return game;
+  if (game.name === 'paused') {
+    if (event.type === 'press') return { ...game, name: 'playing' };
+    return event.type === 'restart' ? startGame(1) : game;
+  }
+  if (event.type === 'pause') return game.name === 'playing' ? { ...game, name: 'paused' } : game;
+  if (event.type === 'loaded' || event.type === 'loadFailed' || event.type === 'restart') {
+    return game;
+  }
   if (event.type === 'press') {
     const over =
       game.endedAt !== null && hasPassed(ROUND_OVER_WAIT_SECONDS, game.endedAt, event.time);

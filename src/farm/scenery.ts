@@ -319,6 +319,10 @@ export function createScenery(renderer: WebGLRenderer, scene: Scene): Scenery {
     picture(picture) {
       const full = picture === 'full';
       sun.castShadow = full;
+      if (!full) {
+        sun.shadow.map?.dispose();
+        sun.shadow.map = null;
+      }
       renderer.setPixelRatio(
         Math.min(window.devicePixelRatio, full ? FULL_PIXEL_RATIO : LIGHTER_PIXEL_RATIO),
       );

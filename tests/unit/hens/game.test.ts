@@ -78,3 +78,38 @@ describe('a game', () => {
     expect(advance(failed, { type: 'press', time: 9 })).toEqual(startLoading(2));
   });
 });
+
+describe('pause', () => {
+  const paused = advance(startGame(2), { type: 'pause' });
+  const press = { type: 'press', time: 0 } as const;
+
+  it('stops a round, and a press goes on with the same one', () => {
+    expect(paused.name).toBe('paused');
+    const resumed = advance(paused, press);
+    expect(resumed.name).toBe('playing');
+    expect(resumed.round).toBe(paused.round);
+  });
+
+  it('takes no pick and no second pause', () => {
+    expect(advance(paused, { type: 'pick', hen: 0, time: 1 })).toBe(paused);
+    expect(advance(paused, { type: 'pause' })).toBe(paused);
+  });
+
+  it('can start over from level 1, which nothing else can', () => {
+    expect(advance(paused, { type: 'restart' })).toEqual(startGame(1));
+    const playing = startGame(2);
+    expect(advance(playing, { type: 'restart' })).toBe(playing);
+  });
+
+  it('does nothing while loading, after a failed load or once the round is over', () => {
+    const failed = advance(startLoading(1), { type: 'loadFailed' });
+    const lost = [0, 1].reduce(
+      (game, time) => advance(game, { type: 'pick', hen: 0, time }),
+      startGame(1),
+    );
+    expect(lost.name).toBe('lost');
+    for (const game of [startLoading(1), failed, lost]) {
+      expect(advance(game, { type: 'pause' })).toBe(game);
+    }
+  });
+});
