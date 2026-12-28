@@ -1,21 +1,48 @@
 import { expect, test } from '@playwright/test';
+import { open, pointAt, state, watchForProblems } from './support';
 
-test('the room loads without errors and the player can move', async ({ page }) => {
-  const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => {
-    const bad = m.type() === 'error' || m.type() === 'warning';
-    if (bad && !m.text().includes('GL Driver Message')) errors.push(m.text());
-  });
+const ROUTE = [
+  { x: 104, y: 40 },
+  { x: 200, y: 40 },
+  { x: 248, y: 72 },
+  { x: 280, y: 152 },
+];
 
-  await page.goto('/');
-  const body = page.locator('body');
-  await expect(body).toHaveAttribute('data-player', /\d+,\d+/);
-  const start = await body.getAttribute('data-player');
+test('the arrow keys move the player and walls stop it', async ({ page }) => {
+  const problems = watchForProblems(page);
+  await open(page);
+  const start = await state(page);
 
-  await page.keyboard.down('ArrowRight');
-  await expect(body).not.toHaveAttribute('data-player', start ?? '');
-  await page.keyboard.up('ArrowRight');
+  await page.keyboard.down('ArrowLeft');
+  await expect.poll(async () => (await state(page)).x).toBeLessThan(start.x - 8);
+  await page.waitForTimeout(500);
+  expect((await state(page)).x).toBeGreaterThanOrEqual(21);
+  await page.keyboard.up('ArrowLeft');
 
-  expect(errors).toEqual([]);
+  expect(problems).toEqual([]);
+});
+
+test('a player using only a pointer can win and play again', async ({ page }) => {
+  const problems = watchForProblems(page);
+  await open(page);
+
+  await pointAt(page, 40, 104);
+  await page.mouse.down();
+  for (const stop of ROUTE) {
+    await pointAt(page, stop.x, stop.y);
+    await expect
+      .poll(async () => {
+        const s = await state(page);
+        return Math.hypot(s.x - stop.x, s.y - stop.y) < 12 || s.collected === s.total;
+      })
+      .toBe(true);
+  }
+  await expect.poll(async () => (await state(page)).collected).toBe(3);
+  await page.mouse.up();
+
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect.poll(async () => (await state(page)).collected).toBe(0);
+
+  expect(problems).toEqual([]);
 });

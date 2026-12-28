@@ -1,11 +1,19 @@
+import { createHash } from 'node:crypto';
 import { defineConfig } from '@playwright/test';
+
+const checkout = createHash('sha256').update(process.cwd()).digest().readUInt16BE();
+const port = Number(process.env.E2E_PORT) || 20000 + (checkout % 10000);
+const baseURL = `http://localhost:${port}`;
 
 export default defineConfig({
   testDir: 'tests/e2e',
-  use: { baseURL: 'http://localhost:8080', channel: 'chrome' },
+  fullyParallel: true,
+  workers: 2,
+  forbidOnly: !!process.env.CI,
+  use: { baseURL, channel: 'chrome', screenshot: 'only-on-failure', trace: 'retain-on-failure' },
   webServer: {
-    command: 'npm run dev',
-    url: 'http://localhost:8080',
-    reuseExistingServer: !process.env.CI,
+    command: `vite build --mode e2e --outDir dist-e2e && vite preview --outDir dist-e2e --port ${port} --strictPort`,
+    url: baseURL,
+    reuseExistingServer: false,
   },
 });

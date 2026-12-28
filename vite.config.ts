@@ -2,6 +2,6 @@ import { defineConfig } from 'vite';
 
 export default defineConfig({
   base: './',
-  server: { port: 8080, strictPort: true },
+  server: { port: Number(process.env.PORT) || 8080, strictPort: true },
   build: { chunkSizeWarningLimit: 1600 },
 });
