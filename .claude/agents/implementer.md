@@ -49,7 +49,8 @@ You build one unit of work. Your prompt says which kind:
 3. Commit `<type>: <summary>` with this session's attribution lines, using the author email of
    `git log origin/main -1 --format=%ae`. Push; never force.
 4. Write the description from the `pr-writeup` template,
-   `python3 scripts/check-pr-body.py --head <branch> --body-file <file>`, then `gh pr create`.
+   `python3 scripts/check-pr-body.py --head <branch> --body-file <file>`, then
+   `gh pr create --base <epic/<id> for a task, main for an issue> --head <branch> --body-file <file>`.
 
 ## Fix rounds
 

@@ -21,7 +21,11 @@ def run(*cmd, check=True):
 def load_reports(directory):
     reports = {}
     for path in sorted(Path(directory).glob("*.json")):
-        reports[path.stem] = json.loads(path.read_text())
+        text = path.read_text()
+        try:
+            reports[path.stem] = json.loads(text[text.index("{") : text.rindex("}") + 1])
+        except ValueError:
+            sys.exit(f"{path} is not a JSON report")
     ordered = {name: reports.pop(name) for name in ORDER if name in reports}
     ordered.update(reports)
     return ordered
@@ -50,15 +54,15 @@ def problems(reports, head):
 
 
 def shorten(text, size=90):
-    text = " ".join(str(text).split())
-    return text if len(text) <= size else text[: size - 1].rstrip() + "…"
+    text = " ".join(str(text).replace("`", "'").replace("|", "/").split())
+    return f"`{text}`" if len(text) <= size else f"`{text[: size - 1].rstrip()}…`"
 
 
 def table_row(name, report, notes):
     if name == "verifier":
         checks = report.get("checks", [])
         skipped = [c for c in checks if c.get("result") == "skipped"]
-        passed = sum(1 for c in checks if c.get("result") == "pass")
+        passed = sum(1 for c in checks if str(c.get("result", "")).startswith("pass"))
         summary = f"{passed} checks pass" + (f", {len(skipped)} skipped" if skipped else "")
     else:
         minors = [shorten(f.get("problem", f.get("summary", ""))) for f in report.get("findings", [])]
@@ -87,8 +91,10 @@ def replace_review(body, section):
 
 def evidence_problems(head_ref, worktree):
     parts = head_ref.split("/")
-    if not worktree or len(parts) != 3 or parts[0] != "task":
+    if len(parts) != 3 or parts[0] != "task":
         return []
+    if not worktree:
+        return ["a task PR needs --review-worktree, to check its evidence"]
     check = run("python3", "scripts/evidence.py", "check", "--root", worktree, "--epic", parts[1], "--task", parts[2], check=False)
     return [] if check.returncode == 0 else [(check.stderr or check.stdout).strip()]
 
@@ -127,7 +133,7 @@ def main():
     bad = [c["name"] for c in states if c["state"] not in ("SUCCESS", "SKIPPED")]
     if bad:
         sys.exit("checks not green: " + ", ".join(bad))
-    run("gh", "pr", "merge", str(args.pr), "--merge" if args.merge_commit else "--squash", "--delete-branch", check=False)
+    run("gh", "pr", "merge", str(args.pr), "--merge" if args.merge_commit else "--squash", "--match-head-commit", info["headRefOid"], "--delete-branch", check=False)
     state = json.loads(run("gh", "pr", "view", str(args.pr), "--json", "state,mergeCommit").stdout)
     if state["state"] != "MERGED":
         sys.exit(f"PR is {state['state']}, not merged")

@@ -8,6 +8,9 @@ description: Play the game in a browser like a player would and report what brea
 Use the build, not the dev server: `npx vite build --mode e2e --outDir <scratch>/play` and
 `npx vite preview --outDir <scratch>/play --port <free port> --strictPort`, in the background. Stop it by
 its process id when done. Drive it with a Playwright script (`channel: 'chrome'`) or the browser tool.
+A script
+outside the checkout imports it by path:
+`import { chromium } from '<checkout>/node_modules/@playwright/test/index.mjs'`.
 `document.body.dataset.state` holds the game state, so wait on that, not on time.
 
 1. Load it. Read the console: a Phaser warning usually means an asset or layer did not load.

@@ -50,7 +50,9 @@ class RiskTest(unittest.TestCase):
 
     def test_hooks_are_high_game_code_is_medium_docs_are_low(self):
         self.assertEqual(self.risk(".claude/hooks/a.sh"), "risk: high")
+        self.assertEqual(self.risk("package-lock.json"), "risk: high")
         self.assertEqual(self.risk("src/scenes/A.ts"), "risk: medium")
+        self.assertEqual(self.risk("index.html"), "risk: medium")
         self.assertEqual(self.risk("docs/a.md"), "risk: low")
 
 

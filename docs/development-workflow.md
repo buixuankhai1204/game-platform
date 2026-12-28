@@ -32,7 +32,7 @@ GitHub is the state, so any command can be run again to resume. `/epic-status` s
 | Rule | Enforced by |
 |---|---|
 | no push to `main`, force-push or admin merge | deny rules in `.claude/settings.json` |
-| lint, format, types, assets and scenes pass before a commit | `hooks/pre-commit-check.sh`, then CI |
+| lint, format, types, assets and scenes pass before a commit | `hooks/pre-commit-check.py`, then CI |
 | common removed Phaser 3 calls | `hooks/phaser-v3-check.sh`; the full list is in Phaser's skills |
 | rules stay out of scenes | ESLint: `src/logic` cannot import Phaser |
 | a level loads and can be won, assets are credited | `npm run check:assets` |

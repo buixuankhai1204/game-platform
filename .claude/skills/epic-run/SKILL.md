@@ -11,7 +11,8 @@ Epic: `$ARGUMENTS`
 
 Typing this command approves the spec as it is on `origin/epic/<id>` now; nothing else does. You
 orchestrate and write no product code. GitHub is the state: start every session, and every turn after
-a compaction, with `python3 scripts/epic-state.py <id>` from the epic worktree.
+a compaction, with `python3 scripts/epic-state.py <id> --root .claude/worktrees/epic-<id>`.
+Run commands from the main checkout.
 
 - Requirements and flows do not change after approval; a needed change goes back to the user (step 6).
 - Never push to `main`, force-push, use `--admin`, or merge red or unverified work.
@@ -55,7 +56,9 @@ python3 scripts/merge-task.py <pr> --issue <t> --reports <scratch>/reports/<pr> 
   --review-worktree .claude/worktrees/review-<id>-T<k>
 ```
 
-It checks the reports, the evidence, the description and CI, then merges and closes the issue.
+Run it from the main checkout: it checks the reports, the evidence, the description and CI, merges exactly
+the commit that was checked, and closes the issue. Then
+`git -C .claude/worktrees/epic-<id> pull --ff-only`, so the next state you read is current.
 
 ## 5. Integrate and finish
 

@@ -9,10 +9,13 @@ export function fromCode(sources, main) {
     const name = source.match(/class (\w+) extends/)?.[1];
     if (!key || !name) continue;
     keys.set(name, key);
-    for (const m of source.matchAll(/\.scene\.(?:start|launch|switch|run)\(\s*['"](\w+)['"]/g)) {
+    for (const m of source.matchAll(/\.scene\s*\.(?:start|launch|switch|run)\(\s*['"](\w+)['"]/g)) {
       flows.add(`${key} --> ${m[1]}`);
     }
-    if (/\.scene\.restart\(/.test(source)) flows.add(`${key} --> ${key}`);
+    for (const m of source.matchAll(/\.scene\s*\.(start|launch|switch|run)\(\s*(?!['"\s])/g)) {
+      flows.add(`${key} --> ? (scene.${m[1]} needs a literal scene key)`);
+    }
+    if (/\.scene\s*\.restart\(/.test(source)) flows.add(`${key} --> ${key}`);
   }
   const first = main.match(/scene:\s*\[\s*(\w+)/)?.[1];
   if (first) flows.add(`[*] --> ${keys.get(first) ?? first}`);
@@ -33,7 +36,7 @@ export function compare(code, diagram) {
 }
 
 export function checkScenes(sceneDir, mainFile, diagramFile) {
-  const sources = readdirSync(sceneDir)
+  const sources = readdirSync(sceneDir, { recursive: true })
     .filter((f) => f.endsWith('.ts'))
     .map((f) => readFileSync(join(sceneDir, f), 'utf8'));
   const code = fromCode(sources, readFileSync(mainFile, 'utf8'));

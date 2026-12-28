@@ -14,7 +14,7 @@ BLOCKING: the game cannot start, be won or be restarted. MAJOR: a player gets st
 something needed, or sees an error. MINOR: polish. Each finding has the steps that reproduce it. Say
 what you did not try.
 
-End with one `json` block shaped like the code-reviewer's, plus `"not_tried":[]`.
+The file holds bare JSON, no code fence. End with one `json` block shaped like the code-reviewer's, plus `"not_tried":[]`.
 
 When your prompt gives `Report file: <path>`, write the `json` block there (create the folder) and
 reply with one line: `<agent>: <verdict>, <n> open blocking or major, <path>`.

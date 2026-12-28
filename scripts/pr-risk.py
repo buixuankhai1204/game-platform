@@ -13,6 +13,7 @@ HIGH_PATHS = [
     (".claude/settings.json", "agent permissions and hooks"),
     (".claude/hooks/*", "agent permissions and hooks"),
     ("package.json", "dependencies or build scripts"),
+    ("package-lock.json", "dependencies that ship"),
     ("scripts/assets.mjs", "asset license gate"),
     ("scripts/pr-risk.py", "merge risk rules"),
 ]
@@ -20,6 +21,7 @@ HIGH_PATHS = [
 MEDIUM_PATHS = [
     ("public/assets/*", "shipped assets and their licenses"),
     ("src/*", "game behaviour"),
+    ("index.html", "game page"),
     ("*.config.*", "build and test configuration"),
     (".claude/*", "agent instructions"),
     ("scripts/*", "repository scripts"),
