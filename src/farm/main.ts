@@ -1,4 +1,4 @@
-import { FARMER_START, startingFlock, type Hen } from '../logic/hens/flock';
+import { FARMER_START, startingFlock, stepFlock, type Hen } from '../logic/hens/flock';
 import { advance, startGame, type GameEvent } from '../logic/hens/game';
 import { marks, ringedHen, touchedHen } from '../logic/hens/picking';
 import { HEN_LENGTH, YARD } from '../logic/hens/rules';
@@ -126,7 +126,9 @@ function open(container: HTMLElement, message: HTMLElement, overlay: HTMLElement
   view.animate((now) => {
     for (const step of steps((now - (last ?? now)) / 1000)) {
       view.step(step);
-      if (game.name === 'playing') farmer = move(farmer, input, view, step);
+      if (game.name !== 'playing') continue;
+      farmer = move(farmer, input, view, step);
+      hens = stepFlock(hens, farmer, step, Math.random);
     }
     last = now;
     show();

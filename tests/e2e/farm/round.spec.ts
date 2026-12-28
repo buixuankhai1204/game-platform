@@ -8,7 +8,15 @@ import {
   SMALLEST_TEXT_PX,
 } from '../../../src/logic/hens/rules';
 import { watchForProblems } from '../support';
-import { evidence, nextFrames, open, pickByPointer, state, walkByKeys } from './support';
+import {
+  evidence,
+  nextFrames,
+  open,
+  pickByKeys,
+  pickByPointer,
+  state,
+  walkByKeys,
+} from './support';
 
 const PHONE = { width: 375, height: 667 };
 
@@ -28,9 +36,8 @@ test('a round is won with keys, and a later press starts another', async ({ page
   await expect(hint).toBeVisible();
   const before = await places(page);
   for (let id = 0; id < before.length; id++) {
-    await walkByKeys(page, id);
     await wait(page, PICK_GAP_SECONDS);
-    await page.keyboard.press('Space');
+    await pickByKeys(page, id);
     if (id === 0) {
       await page.waitForFunction(() => JSON.parse(document.body.dataset.state!).hens[0].lift > 0.2);
       await expect(page.getByText('Picked 1/5')).toBeVisible();
@@ -69,12 +76,16 @@ test('a round is won with a pointer alone', async ({ page }) => {
 test('a repeated hen loses, by pointer and by keys, but not by a double press', async ({
   page,
 }) => {
+  test.slow();
   const problems = watchForProblems(page);
   await open(page);
-  await walkByKeys(page, 0);
-  await page.keyboard.press('Space');
-  await page.keyboard.press('Space');
-  await expect.poll(() => picked(page)).toEqual([0]);
+  await expect(async () => {
+    await walkByKeys(page, 0);
+    await page.keyboard.press('Space');
+    await page.keyboard.press('Space');
+    await nextFrames(page);
+    expect(await picked(page)).toEqual([0]);
+  }).toPass();
   expect((await state(page)).name).toBe('Playing');
   await wait(page, PICK_GAP_SECONDS);
   await pickByPointer(page, 1);
@@ -83,6 +94,9 @@ test('a repeated hen loses, by pointer and by keys, but not by a double press', 
   await expect.poll(async () => (await state(page)).name).toBe('Lost');
   expect((await state(page)).rings).toEqual({ white: null, red: 1, yellow: [0] });
   await expect(page.getByText('Same hen twice!')).toBeVisible();
+  const stopped = await places(page);
+  await nextFrames(page);
+  expect(await places(page)).toEqual(stopped);
   await evidence(page, 'lost');
   await wait(page, ROUND_OVER_WAIT_SECONDS);
   await page.mouse.click(PHONE.width / 2, PHONE.height / 2);
@@ -94,16 +108,37 @@ test('a repeated hen loses, by pointer and by keys, but not by a double press', 
   await wait(page, ROUND_OVER_WAIT_SECONDS);
   await page.mouse.click(PHONE.width / 2, PHONE.height / 2);
   await expect.poll(async () => (await state(page)).name).toBe('Playing');
+  await expect(async () => {
+    await walkByKeys(page, 0);
+    await page.keyboard.down('Space');
+    await nextFrames(page);
+    const now = await picked(page);
+    if (now.length === 0) await page.keyboard.up('Space');
+    expect(now).toEqual([0]);
+  }).toPass();
+  await wait(page, PICK_GAP_SECONDS);
   await walkByKeys(page, 0);
   await page.keyboard.down('Space');
-  await wait(page, PICK_GAP_SECONDS);
-  await page.keyboard.down('Space');
   await page.keyboard.up('Space');
-  await wait(page, 0.2);
+  await nextFrames(page);
   expect((await state(page)).name).toBe('Playing');
   expect(await picked(page)).toEqual([0]);
-  await page.keyboard.press('Space');
+  await pickByKeys(page, 0);
   await expect.poll(async () => (await state(page)).name).toBe('Lost');
+  expect(problems).toEqual([]);
+});
+
+test('the flock wanders while the round is played', async ({ page }) => {
+  test.slow();
+  const problems = watchForProblems(page);
+  await open(page);
+  const before = await places(page);
+  await evidence(page, 'flock-start');
+  if (process.env.EVIDENCE_DIR) await wait(page, 10);
+  await expect
+    .poll(async () => (await places(page)).filter((at, id) => `${at}` !== `${before[id]}`).length)
+    .toBe(before.length);
+  await evidence(page, 'flock-after-10s');
   expect(problems).toEqual([]);
 });
 
@@ -163,10 +198,9 @@ test('the hint and the end panel are readable and off the yard in every shape', 
     await expect(page.getByText('Arrows + space, or hold + tap')).toBeVisible();
     await expectReadable(page);
   }
-  await walkByKeys(page, 0);
-  await page.keyboard.press('Space');
+  await pickByKeys(page, 0);
   await wait(page, PICK_GAP_SECONDS);
-  await page.keyboard.press('Space');
+  await pickByKeys(page, 0);
   for (const size of SIZES) {
     await page.setViewportSize(size);
     await expect(page.getByText('Tap or space to try again')).toBeVisible();
