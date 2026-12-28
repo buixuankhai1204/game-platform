@@ -1,0 +1,38 @@
+export const YARD = { width: 9, length: 14 };
+export const FENCE_HEIGHT = 0.7;
+
+export const FIRST_LEVEL_HENS = 5;
+export const MOST_HENS = 30;
+
+export const FARMER_SPEED = 3;
+export const HEN_LENGTH = 0.8;
+export const HEN_SPEED_LIMIT = 2;
+export const HEN_SPEEDS = { wanderer: 0.8, dawdler: 0.5, sprinter: 1.8, shy: 1.2 };
+export const KIND_MIX = ['wanderer', 'wanderer', 'dawdler', 'sprinter', 'shy'] as const;
+export const SHY_DISTANCE = 2;
+export const KEEP_APART = 0.7;
+export const CROWDED_SECONDS_LIMIT = 1;
+export const PECK_AT_LEAST_EVERY_SECONDS = 15;
+
+export const REACH = 1.2;
+export const TOUCH_REACH_PX = 28;
+export const PICK_GAP_SECONDS = 0.6;
+export const ROUND_OVER_WAIT_SECONDS = 0.5;
+
+export const LONGEST_STEP_SECONDS = 1 / 30;
+export const LONGEST_FRAME_SECONDS = 0.25;
+
+export const HUD_BAR_PX = 64;
+export const BUTTON_PX = 48;
+export const SMALLEST_BUTTON_PX = 44;
+export const SMALLEST_TEXT_PX = 14;
+
+export const FULL_PIXEL_RATIO = 2;
+export const LIGHTER_PIXEL_RATIO = 1;
+export const SLOW_FRAMES_PER_SECOND = 30;
+export const SLOW_SECONDS = 2;
+export const LARGEST_DOWNLOAD_BYTES = 6_000_000;
+
+export function hensIn(level: number): number {
+  return Math.min(FIRST_LEVEL_HENS + level - 1, MOST_HENS);
+}
