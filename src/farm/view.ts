@@ -123,6 +123,7 @@ export function createView(container: HTMLElement, first: Picture): View | null 
     scenery.picture('lighter');
     renderer.render(scene, camera);
     scenery.picture(picture);
+    renderer.render(scene, camera);
   }
 
   return {

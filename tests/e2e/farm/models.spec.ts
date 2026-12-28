@@ -1,8 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
-import { FARMER_SPEED, PICKED_LOOKS_ALIKE_WITHIN_SECONDS } from '../../../src/logic/hens/rules';
+import {
+  FARMER_SPEED,
+  PICK_GAP_SECONDS,
+  PICKED_LOOKS_ALIKE_WITHIN_SECONDS,
+} from '../../../src/logic/hens/rules';
 import { watchForProblems } from '../support';
 import {
   evidence,
+  nextFrames,
   open,
   pickByKeys,
   skipDrawing,
@@ -80,6 +85,19 @@ test.describe('close up', () => {
     }
     expect(problems).toEqual([]);
   });
+});
+
+test('a pick and then a repeat are really drawn in a small window', async ({ page }) => {
+  test.slow();
+  await page.setViewportSize({ width: 320, height: 480 });
+  const problems = watchForProblems(page);
+  await open(page);
+  await pickByKeys(page, 0);
+  await page.waitForTimeout(PICK_GAP_SECONDS * 1000 + 50);
+  await pickByKeys(page, 0);
+  expect(await state(page)).toMatchObject({ name: 'Lost', rings: { red: 0 } });
+  await nextFrames(page);
+  expect(problems).toEqual([]);
 });
 
 test('a picked hen is back on the ground as soon as she must look like the rest', async ({
