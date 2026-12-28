@@ -26,6 +26,8 @@ export interface FarmState {
   level: number;
   picked: number[];
   rings: { white: number | null; red: number | null; yellow: number[] };
+  quality: 'full' | 'lighter';
+  milliseconds: number;
 }
 
 export async function state(page: Page): Promise<FarmState> {
@@ -45,6 +47,32 @@ export async function open(page: Page, quality: 'full' | 'lighter' = 'lighter') 
   await page.goto(`/?quality=${quality}`);
   await loaded(page);
 }
+
+export const ownFrameClock = (page: Page) =>
+  page.addInitScript(() => {
+    const real = window.requestAnimationFrame.bind(window);
+    const clocks = new WeakMap<FrameRequestCallback, number>();
+    Object.assign(window, { frameMs: 1000 / 60 });
+    window.requestAnimationFrame = (frame) =>
+      real(() => {
+        const time = (clocks.get(frame) ?? 0) + (window as unknown as { frameMs: number }).frameMs;
+        clocks.set(frame, time);
+        frame(time);
+      });
+  });
+
+export const frameTakes = (page: Page, frameMs: number) =>
+  page.evaluate((ms) => Object.assign(window, { frameMs: ms }), frameMs);
+
+export async function frames(page: Page, pairs: number) {
+  for (let i = 0; i < pairs; i++) await nextFrames(page);
+}
+
+export const hideTab = (page: Page, hidden: boolean) =>
+  page.evaluate((value) => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => value });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, hidden);
 
 export async function evidence(page: Page, name: string) {
   const folder = process.env.EVIDENCE_DIR;
@@ -136,22 +164,27 @@ export async function expectReadable(page: Page) {
   const size = page.viewportSize()!;
   await expect.poll(async () => (await state(page)).width).toBe(size.width);
   const wide = size.width > size.height;
-  const count = (await page.locator('#bar').boundingBox())!;
-  const panel = (await page.locator('#panel').boundingBox())!;
+  const count = (await page.locator('#count').boundingBox())!;
+  const panel = await page.locator('#panel').boundingBox();
   const room = wide ? HUD_BAR_PX : HUD_BAR_PX + HUD_STRIP_PX;
-  expect(panel.y + panel.height).toBeLessThanOrEqual(room);
+  if (panel) expect(panel.y + panel.height).toBeLessThanOrEqual(room);
+  for (const line of await page.locator('#bar span:visible').all()) {
+    const box = (await line.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(size.width - 2 * BUTTON_PX - 16);
+    expect(box.y + box.height).toBeLessThanOrEqual(HUD_BAR_PX);
+  }
   for (const corner of (await state(page)).corners) expect(corner.y).toBeGreaterThan(room);
-  if (wide) {
+  if (wide && panel) {
     expect(panel.x).toBeGreaterThanOrEqual(count.x + count.width);
     expect(panel.x + panel.width).toBeLessThanOrEqual(size.width - 2 * BUTTON_PX);
   }
-  for (const text of await page.locator('#bar, #panel span').all()) {
+  for (const text of await page.locator('#bar span:visible, #panel span:visible').all()) {
     const box = (await text.boundingBox())!;
     const font = await text.evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
     expect(font).toBeGreaterThanOrEqual(SMALLEST_TEXT_PX);
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(size.width);
-    if ((await text.getAttribute('id')) !== 'bar') expect(box.height).toBeLessThan(2 * font);
+    expect(box.height).toBeLessThan(2 * font);
   }
 }
 

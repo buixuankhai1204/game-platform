@@ -1,3 +1,5 @@
+import type { Bests } from './timing';
+
 export interface Store {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
@@ -5,6 +7,7 @@ export interface Store {
 
 export interface Save {
   level: number;
+  bests: Bests;
 }
 
 export const SAVE_KEY = 'same-hen-twice';
@@ -17,10 +20,20 @@ function fields(text: string | null): Partial<Record<keyof Save, unknown>> {
   }
 }
 
+function isCount(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 1;
+}
+
+function parseBests(value: unknown): Bests {
+  const readable = Object.entries(Object(value)).filter(
+    ([level, time]) => isCount(Number(level)) && isCount(time),
+  );
+  return Object.fromEntries(readable) as Bests;
+}
+
 function parseSave(text: string | null): Save {
-  const { level } = fields(text);
-  const readable = typeof level === 'number' && Number.isSafeInteger(level) && level >= 1;
-  return { level: readable ? level : 1 };
+  const { level, bests } = fields(text);
+  return { level: isCount(level) ? level : 1, bests: parseBests(bests) };
 }
 
 export function readSave(store: () => Store): Save {
