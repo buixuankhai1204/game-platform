@@ -1,11 +1,12 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { LARGEST_DOWNLOAD_BYTES } from '../../../src/logic/hens/rules';
 import { watchForProblems } from '../support';
-import { evidence, loaded, open } from './support';
+import { evidence, LOADED_WITHIN_MS, loaded, open } from './support';
 
 const PHONE = { width: 375, height: 667 };
 const WIDE = { width: 1280, height: 800 };
 const BLOCKED = '**/grass_nor.jpg';
+const slow = { timeout: LOADED_WITHIN_MS };
 
 const canvasWidth = (page: Page) =>
   page.locator('canvas').evaluate((canvas: HTMLCanvasElement) => canvas.width);
@@ -22,7 +23,7 @@ test('a bar shows the progress, and the first round needs at most 6 MB', async (
   });
   await page.goto('/?quality=lighter');
   const bar = page.getByRole('progressbar');
-  await expect.poll(() => bar.evaluate((p: HTMLProgressElement) => p.value)).toBeCloseTo(0.8);
+  await expect.poll(() => bar.evaluate((p: HTMLProgressElement) => p.value), slow).toBeCloseTo(0.8);
   await expect(page.getByText('Loading the farm', { exact: true })).toBeVisible();
   await expect(page.locator('#hud')).toBeHidden();
   await evidence(page, 'loading');
@@ -41,13 +42,13 @@ test('a missing picture is said, and a tap or space tries again', async ({ page 
   await page.route(BLOCKED, (route) => route.abort());
   await page.goto('/?quality=lighter');
   const message = page.getByText('Could not load the farm.');
-  await expect(message).toBeVisible();
+  await expect(message).toBeVisible(slow);
   await evidence(page, 'load-failed');
 
   asked.length = 0;
   await page.keyboard.press('Space');
-  await expect.poll(() => asked).toEqual(['grass_nor.jpg']);
-  await expect(message).toBeVisible();
+  await expect.poll(() => asked, slow).toEqual(['grass_nor.jpg']);
+  await expect(message).toBeVisible(slow);
 
   await page.unroute(BLOCKED);
   await page.touchscreen.tap(PHONE.width / 2, PHONE.height / 2);

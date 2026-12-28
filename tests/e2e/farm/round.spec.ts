@@ -174,7 +174,7 @@ test('the hint and the end panel are readable and off the yard in every shape', 
   await pickByKeys(page, 0);
   for (const size of SIZES) {
     await page.setViewportSize(size);
-    await expect(page.getByText('Tap or space to try again')).toBeVisible();
+    await expect(page.locator('#panel').getByText('Tap or space to try again')).toBeVisible();
     await expectReadable(page);
   }
 });

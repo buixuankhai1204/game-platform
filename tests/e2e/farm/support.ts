@@ -32,7 +32,7 @@ export async function state(page: Page): Promise<FarmState> {
   return JSON.parse(json ?? '{}');
 }
 
-const LOADED_WITHIN_MS = 20_000;
+export const LOADED_WITHIN_MS = 20_000;
 
 export async function loaded(page: Page) {
   await expect
