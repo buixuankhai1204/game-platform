@@ -308,3 +308,8 @@ game live in `tests/e2e/farm/`, sharing `tests/e2e/farm/support.ts`.
   changes `touchedHen`.
 - 28 December 2026: the user approved using and shipping the five Poly Haven files in design.md, for T9.
   They are in `raw-assets/farm/` of the main checkout, which git ignores.
+- 28 December 2026, T5: once a round is over the farmer stands still and the white ring is hidden. The hint
+  and the end panel have their own room: in the bar when the window is wider than high, else in a strip under
+  it (`HUD_STRIP_PX`), so they cover no hen. T5 also changed `rules.ts`, `framing.ts`, their tests and
+  `walk.spec.ts`.
+- 28 December 2026: at the user's wish, tasks start ahead on files no other task is changing. T6, T8 and T9 did.

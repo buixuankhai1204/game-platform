@@ -48,6 +48,10 @@ reads `src/scenes/` only.
 | no merge with an open finding, stale check or missing screenshot | `scripts/merge-task.py` |
 | who may merge | `scripts/pr-risk.py`, read from `origin/main` so a PR cannot lower its own risk |
 
+An epic runs as much side by side as it safely can. A task that waits for another still starts on the files
+nobody else is changing, stops at `PREPARED` without a PR, and is finished, checked and merged once the tasks
+before it are in. At most four implementers run at once.
+
 Parallel agents do not collide: each has its own worktree, a cloned `node_modules`, and a browser-test port
 derived from its folder.
 

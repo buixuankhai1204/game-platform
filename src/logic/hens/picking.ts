@@ -50,8 +50,21 @@ export function touchedHen<T extends HenOnScreen>(
   farmer: Vector,
   hens: readonly T[],
 ): T | undefined {
-  const reachable = hens.filter((hen) => apart(farmer, hen.place) <= REACH);
-  return nearest(reachable, (hen) => apart(finger, hen.pixel), TOUCH_REACH_PX);
+  const meant = nearest(hens, (hen) => apart(finger, hen.pixel), TOUCH_REACH_PX);
+  return meant && apart(farmer, meant.place) <= REACH ? meant : undefined;
+}
+
+export interface Marks {
+  white: number | null;
+  red: number | null;
+  yellow: readonly number[];
+}
+
+export function marks(round: Round, ringed: number | undefined): Marks {
+  const now = outcome(round);
+  if (now === 'playing') return { white: ringed ?? null, red: null, yellow: [] };
+  const yellow = now === 'lost' ? round.picked.filter((id) => id !== round.repeated) : [];
+  return { white: null, red: round.repeated, yellow };
 }
 
 export function startRound(hens: number): Round {

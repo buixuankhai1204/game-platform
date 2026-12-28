@@ -1,11 +1,12 @@
 import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { CAMERA_FOV_DEGREES, frame } from '../../../src/logic/hens/framing';
+import { CAMERA_FOV_DEGREES, frame, keptClear } from '../../../src/logic/hens/framing';
 import {
   FENCE_HEIGHT,
   FENCE_POST_WIDTH,
   HEN_LENGTH,
   HUD_BAR_PX,
+  HUD_STRIP_PX,
   SMALLEST_FAR_HEN_PX,
   YARD,
 } from '../../../src/logic/hens/rules';
@@ -16,7 +17,7 @@ const outerX = x + FENCE_POST_WIDTH / 2;
 const outerZ = z + FENCE_POST_WIDTH / 2;
 
 function screen(width: number, height: number) {
-  const framing = frame(width, height, HUD_BAR_PX);
+  const framing = frame(width, height, keptClear(width, height));
   const camera = new PerspectiveCamera(CAMERA_FOV_DEGREES, width / height, 0.5, 500);
   camera.position.copy(framing.position);
   camera.lookAt(framing.target.x, framing.target.y, framing.target.z);
@@ -47,18 +48,26 @@ describe.each(WINDOWS)('a %i by %i window', (width, height, side) => {
     expect(along).toBeCloseTo(0);
   });
 
-  it('shows ground and fence whole below the bar, and fills the room it has', () => {
+  it('shows ground and fence whole below the room kept for text, and fills the room it has', () => {
     const points = [-outerX, outerX].flatMap((px) =>
       [-outerZ, outerZ].flatMap((pz) => [0, FENCE_HEIGHT].map((py) => pixel(px, py, pz))),
     );
     const left = Math.min(...points.map((p) => p.x));
     const right = width - Math.max(...points.map((p) => p.x));
-    const top = Math.min(...points.map((p) => p.y)) - HUD_BAR_PX;
+    const top = Math.min(...points.map((p) => p.y)) - keptClear(width, height);
     const bottom = height - Math.max(...points.map((p) => p.y));
     expect(Math.min(left, right, top, bottom)).toBeGreaterThan(0);
     expect(Math.min(left + right, top + bottom)).toBeLessThan(20);
     expect(Math.abs(top - bottom)).toBeLessThan(2);
   });
+});
+
+it.each([
+  [375, 667, HUD_BAR_PX + HUD_STRIP_PX],
+  [600, 600, HUD_BAR_PX + HUD_STRIP_PX],
+  [601, 600, HUD_BAR_PX],
+])('keeps room for text at the top of a %i by %i window', (width, height, room) => {
+  expect(keptClear(width, height)).toBe(room);
 });
 
 describe.each([
