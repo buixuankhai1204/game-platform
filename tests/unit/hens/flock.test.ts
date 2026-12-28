@@ -18,7 +18,7 @@ import {
   SHY_DISTANCE,
   YARD,
 } from '../../../src/logic/hens/rules';
-import { walk, type Spot } from '../../../src/logic/hens/steering';
+import { walk, walkTowards, type Spot } from '../../../src/logic/hens/steering';
 
 function seeded(seed: number): () => number {
   let state = seed;
@@ -63,22 +63,36 @@ it('draws as many hens as the latest round has, each in her place', () => {
 
 const FRAME = 1 / 30;
 const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8];
-const circling = (time: number) => ({ x: 3 * Math.sin(time / 2), z: 5 * Math.cos(time / 2) });
+type Farmer = (time: number, hens: readonly FlockHen[], at: Spot) => Spot;
+
+const still: Farmer = () => FARMER_START;
+const circling: Farmer = (time) => ({ x: 3 * Math.sin(time / 2), z: 5 * Math.cos(time / 2) });
+const afterTheShyHen: Farmer = (_, hens, at) =>
+  walkTowards(
+    at,
+    hens.find((hen) => hen.kind === 'shy')!,
+    FRAME,
+  );
+const afterEachHen: Farmer = (time, hens, at) =>
+  walkTowards(at, hens[Math.floor(time / 6) % hens.length]!, FRAME);
+const FARMERS = [still, circling, afterTheShyHen, afterEachHen];
 
 function lone(hen: Partial<FlockHen>): FlockHen {
-  const still = { id: 0, x: 0, z: 0, kind: 'wanderer', heading: 0, mode: 'walk' } as const;
-  return { ...still, walked: 0, left: 10, ...hen };
+  const standing = { id: 0, x: 0, z: 0, kind: 'wanderer', heading: 0, mode: 'walk' } as const;
+  return { ...standing, walked: 0, left: 10, due: 10, ...hen };
 }
 
-function watch(count: number, seed: number, farmerAt: (time: number) => Spot) {
+function watch(count: number, seed: number, walking: Farmer) {
   const random = seeded(seed);
   let hens = startingFlock(count, random);
+  let farmer = FARMER_START;
   const crowded = new Map<string, number>();
   const pecking = hens.map(() => 0);
   const pecked = hens.map(() => 0);
   const worst = { crowded: 0, unpecked: 0, outside: 0, speed: 0 };
   for (let time = FRAME; time <= 60; time += FRAME) {
-    const next = stepFlock(hens, farmerAt(time), FRAME, random);
+    farmer = walking(time, hens, farmer);
+    const next = stepFlock(hens, farmer, FRAME, random);
     for (const [at, hen] of next.entries()) {
       const moved = apart(hen, hens[at]!);
       worst.speed = Math.max(worst.speed, moved / FRAME / HEN_SPEEDS[hen.kind]);
@@ -105,7 +119,7 @@ function watch(count: number, seed: number, farmerAt: (time: number) => Spot) {
 describe('a wandering flock', () => {
   it.each([5, MOST_HENS])('keeps %i hens fenced, apart and pecking for 60 seconds', (count) => {
     for (const seed of SEEDS) {
-      for (const farmer of [() => FARMER_START, circling]) {
+      for (const farmer of FARMERS) {
         const { worst } = watch(count, seed, farmer);
         expect(worst.crowded).toBeLessThan(CROWDED_SECONDS_LIMIT);
         expect(worst.unpecked).toBeLessThan(PECK_AT_LEAST_EVERY_SECONDS);
@@ -117,7 +131,7 @@ describe('a wandering flock', () => {
 
   it.each([5, MOST_HENS])('of %i covers ground by kind: dawdler, wanderer, sprinter', (count) => {
     for (const seed of SEEDS) {
-      const { hens } = watch(count, seed, () => FARMER_START);
+      const { hens } = watch(count, seed, still);
       const mean = (kind: string) => {
         const some = hens.filter((hen) => hen.kind === kind);
         return some.reduce((sum, hen) => sum + hen.walked, 0) / some.length;
@@ -154,6 +168,15 @@ describe('a wandering flock', () => {
     let hens = [lone({ mode: 'peck' })];
     for (let frame = 0; frame < 30; frame++) hens = stepFlock(hens, farmer, FRAME, seeded(1));
     expect(apart(hens[0]!, farmer)).toBeGreaterThanOrEqual(KEEP_APART);
+  });
+
+  it('keeps room between hens before it leaves the farmer behind one of them', () => {
+    let hens = [lone({}), lone({ id: 1, x: 0.5 })];
+    for (let frame = 0; frame < 30; frame++) {
+      const behind = { x: hens[0]!.x - 0.3, z: hens[0]!.z };
+      hens = stepFlock(hens, behind, FRAME, seeded(1));
+    }
+    expect(apart(hens[0]!, hens[1]!)).toBeGreaterThanOrEqual(KEEP_APART);
   });
 
   it('has a shy hen, and only her, leave a farmer closer than 2 metres', () => {

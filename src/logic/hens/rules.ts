@@ -24,6 +24,7 @@ export const SHY_DISTANCE = 2;
 export const KEEP_APART = 0.7;
 export const CROWDED_SECONDS_LIMIT = 1;
 export const PECK_AT_LEAST_EVERY_SECONDS = 15;
+export const PECK_DUE_SECONDS = [7, 11] as const;
 
 export const REACH = 1.2;
 export const TOUCH_REACH_PX = 28;
