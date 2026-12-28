@@ -119,7 +119,11 @@ function open(container: HTMLElement) {
   };
   const load = () =>
     view.load(hud.progress).then(
-      () => dispatch({ type: 'loaded' }),
+      () => {
+        view.draw(farmer, hens, { white: null, red: null, yellow: [] });
+        view.waitUntilDrawn();
+        dispatch({ type: 'loaded' });
+      },
       (error) => {
         console.warn(error);
         dispatch({ type: 'loadFailed' });
