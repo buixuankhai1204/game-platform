@@ -8,9 +8,9 @@ const hen = (x: number): HenLook => ({
   x,
   z: 0,
   heading: 0,
-  mode: 'stand',
   walked: 0,
-  pecking: 0,
+  effort: 0,
+  dip: 0,
 });
 
 const drawn = (flock: ReturnType<typeof createHenFlock>) =>

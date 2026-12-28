@@ -16,7 +16,6 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { henPose } from '../logic/hens/gait';
-import type { Mode } from '../logic/hens/kinds';
 import { MOST_HENS } from '../logic/hens/rules';
 
 export type Ring = [y: number, z: number, wide: number, tall: number, x?: number];
@@ -26,9 +25,9 @@ export interface HenLook {
   x: number;
   z: number;
   heading: number;
-  mode: Mode;
   walked: number;
-  pecking: number;
+  effort: number;
+  dip: number;
   sincePick?: number;
 }
 
@@ -146,20 +145,21 @@ function feather(u: number, v: number) {
   return [shade, shade, shade];
 }
 
-const BROWN = new Color(0xbe6a30);
-const GOLD = new Color(0xf0c488);
+const BROWN = new Color(0xcc7a38);
+const GOLD = new Color(0xf8d8a4);
 const RUSSET = new Color(0x82320f);
 const DARK = new Color(0x17100e);
 const RED = new Color(0xc4161c);
 const YELLOW = new Color(0xe3a61f);
 const HORN = new Color(0xd9a441);
+const NECK = new Color(0x7a2d10);
 
 const blend = (from: Color, to: Color, start: number, end: number, value: number) =>
   from.clone().lerp(to, Math.min(Math.max((value - start) / (end - start), 0), 1));
 
 const coat: Paint = ({ x, y, z }) =>
   blend(
-    blend(BROWN, GOLD, 0, 0.2, z - (y - 0.36) * 0.6),
+    blend(BROWN, GOLD, -0.08, 0.14, z - (y - 0.36) * 0.9),
     RUSSET,
     0.4,
     0.52,
@@ -243,7 +243,7 @@ function neckShape() {
         [0.675, 0.325, 0.045, 0.048],
         [0.665, 0.355, 0, 0],
       ],
-      (point) => blend(coat(point), GOLD, 0.44, 0.6, point.y),
+      (point) => blend(coat(point), NECK, 0.42, 0.52, point.y),
       [4, 5],
     ),
     paint(new ConeGeometry(0.026, 0.075, 10).rotateX(1.75).translate(0, 0.655, 0.377), HORN),
@@ -300,9 +300,6 @@ const footShape = () =>
     }),
   );
 
-const move = (x: number, y: number, z: number) => new Matrix4().makeTranslation(x, y, z);
-const pitch = (angle: number) => new Matrix4().makeRotationX(angle);
-
 export function createHenFlock() {
   const plumage = pattern(128, feather);
   const material = new MeshStandardMaterial({
@@ -323,41 +320,34 @@ export function createHenFlock() {
   const legs = part(legShape(), 2);
   const feet = part(footShape(), 2);
   const meshes = [bodies, necks, legs, feet];
+  const root = new Matrix4();
+  const body = new Matrix4();
+  const limb = new Matrix4();
+  const step = new Matrix4();
+  const move = (to: Matrix4, x: number, y: number, z: number) =>
+    to.multiply(step.makeTranslation(x, y, z));
+  const pitch = (to: Matrix4, angle: number) => to.multiply(step.makeRotationX(angle));
+  const stretch = (to: Matrix4, y: number, z: number) => to.multiply(step.makeScale(1, y, z));
 
   return {
     object: new Group().add(...meshes),
     show(hens: readonly HenLook[]) {
-      hens.forEach(({ x, z, heading, mode, walked, pecking, sincePick }, i) => {
-        const pose = henPose(walked, mode, pecking, sincePick);
-        const root = move(x, pose.hop, z).multiply(new Matrix4().makeRotationY(heading));
-        const body = root
-          .clone()
-          .multiply(move(0, HIP.y + pose.bob, 0))
-          .multiply(pitch(pose.tilt))
-          .multiply(move(0, -HIP.y, 0));
+      hens.forEach(({ x, z, heading, walked, effort, dip, sincePick }, i) => {
+        const pose = henPose(walked, effort, dip, sincePick);
+        root.makeRotationY(heading).setPosition(x, pose.hop, z);
+        move(body.copy(root), 0, HIP.y + pose.bob, 0);
+        move(pitch(body, pose.tilt), 0, -HIP.y, 0);
         bodies.setMatrixAt(i, body);
-        const neck = body
-          .clone()
-          .multiply(move(PIVOT.x, PIVOT.y, PIVOT.z + pose.thrust))
-          .multiply(pitch(pose.neck))
-          .multiply(new Matrix4().makeScale(1, pose.stretch, pose.stretch));
-        necks.setMatrixAt(i, neck);
+        move(limb.copy(body), PIVOT.x, PIVOT.y, PIVOT.z + pose.thrust);
+        necks.setMatrixAt(i, stretch(pitch(limb, pose.neck), pose.stretch, pose.stretch));
         pose.feet.forEach(({ forward, lift }, side) => {
           const out = side === 0 ? HIP.x : -HIP.x;
           const drop = HIP.y + pose.bob - lift;
-          const leg = root
-            .clone()
-            .multiply(move(out, HIP.y + pose.bob, 0))
-            .multiply(pitch(-Math.atan2(forward, drop)))
-            .multiply(new Matrix4().makeScale(1, Math.hypot(forward, drop) / HIP.y, 1));
-          legs.setMatrixAt(i * 2 + side, leg);
-          feet.setMatrixAt(
-            i * 2 + side,
-            root
-              .clone()
-              .multiply(move(out, lift, forward))
-              .multiply(pitch(lift * 8)),
-          );
+          move(limb.copy(root), out, HIP.y + pose.bob, 0);
+          pitch(limb, -Math.atan2(forward, drop));
+          legs.setMatrixAt(i * 2 + side, stretch(limb, Math.hypot(forward, drop) / HIP.y, 1));
+          move(limb.copy(root), out, lift, forward);
+          feet.setMatrixAt(i * 2 + side, pitch(limb, lift * 8));
         });
       });
       meshes.forEach((mesh, i) => {

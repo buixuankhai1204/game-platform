@@ -33,7 +33,7 @@ import {
   YARD,
 } from '../logic/hens/rules';
 import type { Hen } from '../logic/hens/flock';
-import { followed, HOP, hopHeight, pecked, type Walker } from '../logic/hens/gait';
+import { drawnHen, followed, HOP, hopHeight, type DrawnHen, type Walker } from '../logic/hens/gait';
 import type { Marks } from '../logic/hens/picking';
 import type { Spot } from '../logic/hens/steering';
 import { createFarmer } from './farmer-model';
@@ -170,7 +170,7 @@ export function createView(container: HTMLElement): View | null {
   scene.add(hens.object, farmer.object, white.mesh, red.mesh, yellow.mesh);
   const hops = new Map<number, number>();
   const lift = (id: number) => hopHeight(hops.get(id));
-  let pecks = new Map<number, number>();
+  let drawn = new Map<number, DrawnHen>();
   let walker: Walker | undefined;
   let flockDrawn: readonly Hen[] = [];
   let unseen = 0;
@@ -199,17 +199,13 @@ export function createView(container: HTMLElement): View | null {
     draw(at, flock, marks) {
       const facing = side === 'short' ? 0 : Math.PI / 2;
       walker = followed(walker ?? { ...at, heading: facing, walked: 0, effort: 0 }, at, unseen);
-      if (flock !== flockDrawn) pecks = pecked(pecks, flock, unseen);
+      if (flock !== flockDrawn) {
+        drawn = new Map(flock.map((hen) => [hen.id, drawnHen(drawn.get(hen.id), hen, unseen)]));
+      }
       flockDrawn = flock;
       unseen = 0;
       farmer.show(walker);
-      hens.show(
-        flock.map((hen) => ({
-          ...hen,
-          pecking: pecks.get(hen.id) ?? 0,
-          sincePick: hops.get(hen.id),
-        })),
-      );
+      hens.show(flock.map(({ id }) => ({ ...drawn.get(id)!, sincePick: hops.get(id) })));
       white.show(flock, [marks.white]);
       red.show(flock, [marks.red]);
       yellow.show(flock, marks.yellow);
@@ -226,6 +222,8 @@ export function createView(container: HTMLElement): View | null {
     reset() {
       hops.clear();
       walker = undefined;
+      drawn.clear();
+      flockDrawn = [];
     },
     lift,
     side: () => side,

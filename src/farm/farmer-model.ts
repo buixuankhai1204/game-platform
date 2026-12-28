@@ -5,6 +5,7 @@ import {
   LatheGeometry,
   Mesh,
   MeshStandardMaterial,
+  SRGBColorSpace,
   Vector2,
   type BufferGeometry,
   type Texture,
@@ -86,7 +87,9 @@ export function createFarmer() {
     material.bumpScale = 1;
     return material;
   };
-  const shirt = textured(pattern(64, check));
+  const checks = pattern(64, check);
+  checks.colorSpace = SRGBColorSpace;
+  const shirt = textured(checks);
   const straw = textured(pattern(128, weave));
   straw.emissive.set(0x2e2208);
   const mesh = (parts: BufferGeometry[], material = cloth) => {
