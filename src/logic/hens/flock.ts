@@ -1,5 +1,14 @@
-import { FENCE_ROOM, kindsFor, modeSeconds, NEXT_MODE, ROOM, type Kind, type Mode } from './kinds';
-import { HEN_LENGTH, HEN_SPEEDS, KEEP_APART, REACH, SHY_DISTANCE, YARD } from './rules';
+import { kindsFor, modeSeconds, NEXT_MODE, type Kind, type Mode } from './kinds';
+import {
+  FENCE_ROOM,
+  HEN_LENGTH,
+  HEN_SPEEDS,
+  KEEP_APART,
+  REACH,
+  SHY_DISTANCE,
+  TURN_AWAY_DISTANCE,
+  YARD,
+} from './rules';
 import { steps, type Spot } from './steering';
 
 export interface Hen extends Spot {
@@ -44,7 +53,7 @@ function push(hen: FlockHen, from: Spot, within: number): Spot {
 }
 
 function urge(hen: FlockHen, others: readonly FlockHen[], farmer: Spot): number | undefined {
-  const room = hen.mode === 'walk' ? ROOM : KEEP_APART;
+  const room = hen.mode === 'walk' ? TURN_AWAY_DISTANCE : KEEP_APART;
   const near = others.filter((other) => other.id !== hen.id && apart(hen, other) < room);
   const crowded = near.some((other) => apart(hen, other) < KEEP_APART);
   const shy = hen.kind === 'shy' && !crowded;

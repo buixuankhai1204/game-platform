@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { kindsFor, MODE_SECONDS } from '../../../src/logic/hens/kinds';
+import { kindsFor } from '../../../src/logic/hens/kinds';
 import {
   HEN_SPEED_LIMIT,
   HEN_SPEEDS,
+  MODE_SECONDS,
   PECK_AT_LEAST_EVERY_SECONDS,
 } from '../../../src/logic/hens/rules';
 
