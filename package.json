@@ -17,7 +17,9 @@
     "test": "vitest run",
     "check:assets": "node scripts/check-assets.mjs",
     "test:e2e": "playwright test",
-    "check": "npm run lint && npm run format:check && npm run typecheck && npm run check:assets && npm test && npm run build"
+    "check": "npm run lint && npm run format:check && npm run typecheck && npm run check:assets && npm run check:scenes && npm test && npm run test:scripts && npm run build",
+    "check:scenes": "node scripts/check-scenes.mjs",
+    "test:scripts": "python3 -m unittest discover -s tests/scripts"
   },
   "dependencies": {
     "phaser": "^4.3.0"

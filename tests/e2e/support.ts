@@ -37,3 +37,8 @@ export async function pointAt(page: Page, x: number, y: number) {
     box.y + (y / GAME.height) * box.height,
   );
 }
+
+export async function evidence(page: Page, name: string) {
+  const folder = process.env.EVIDENCE_DIR;
+  if (folder) await page.screenshot({ path: `${folder}/${name}.png` });
+}

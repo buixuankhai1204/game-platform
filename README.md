@@ -19,3 +19,5 @@ to go. `PORT=9000 npm run dev` uses another port.
 Every file in `public/assets/` needs an entry in `public/assets/credits.json`. Levels are
 [Tiled](https://www.mapeditor.org/) JSON maps with embedded tilesets and CSV layers;
 `npm run check:assets` rejects a map Phaser cannot load or a player cannot win.
+
+The agent commands (`/epic`, `/issue`, `/playtest`, ...) are in [docs/development-workflow.md](docs/development-workflow.md).

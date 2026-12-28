@@ -1,0 +1,19 @@
+name: Epic
+description: A new game, or a feature bigger than one pull request. /epic turns it into a spec for you to review.
+title: 'Epic: '
+labels: [epic]
+body:
+  - type: textarea
+    id: outcome
+    attributes: { label: What the player can do when this is done }
+    validations: { required: true }
+  - type: textarea
+    id: feel
+    attributes:
+      {
+        label: How it should feel,
+        description: 'Genre, pace, session length. Games you like are fine as reference; ours will be original.',
+      }
+  - type: textarea
+    id: scope
+    attributes: { label: In and out of scope }

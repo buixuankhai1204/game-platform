@@ -1,0 +1,34 @@
+# CLAUDE.md
+
+HTML games on Phaser 4.3, TypeScript 6 and Vite. One game so far: a top-down coin room.
+
+| Path | Holds |
+|---|---|
+| `src/logic/` | game rules as pure functions: no Phaser, DOM, clock or `Math.random`; pass those in |
+| `src/scenes/` | Phaser scenes: load, draw, input, physics. They ask `logic`, they do not decide |
+| `public/assets/` | art, sound, Tiled maps; every file is listed in `credits.json` |
+| `docs/scenes.md` | the scene flow, checked against the code |
+| `scripts/` | asset, scene, PR and epic tooling |
+
+`npm run dev` · `npm run check` (all but the browser) · `npm run test:e2e` (plays the build in Chrome).
+
+## Rules
+
+- **Phaser 4, not 3.** Most Phaser code in memory and on the web is v3. Load the `phaser` skill before
+  writing any.
+- **No comments in code**; names carry the intent.
+- **Playable by touch and by keyboard**, readable at 375 px wide, and restartable.
+- **Frame-rate independent**: velocities, tweens, timer events or `delta`, never per-frame steps.
+- **Original work.** Names, characters, levels, art and music are ours or licensed: CC0, CC BY with
+  credit in the game, never NC. No copies of existing games.
+- **Downloads** of assets need the user's yes, each time.
+- **No keys or tokens** in the repo or the game: everything shipped is public.
+
+## Workflow
+
+- Bigger than one PR: `/epic`, the user's review of the draft PR, then `/epic-run`, the only approval.
+- One PR: `/issue <n>`; the backlog: `/issues`. Branches are `issue/`, `task/` and `epic/`.
+- By hand: `/new-level`, `/add-asset`, `/playtest`, `/trailer`, `/pr-writeup`.
+- Never push to `main`. A new convention updates this file and the skill or agent it affects.
+
+How it fits together: `docs/development-workflow.md`. Why these tools: `docs/research/game-tools.md`.

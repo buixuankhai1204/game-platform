@@ -1,0 +1,19 @@
+name: Bug
+description: Something in a game does not work as it should.
+labels: [bug, 'status: needs-triage']
+body:
+  - type: textarea
+    id: actual
+    attributes: { label: What happens }
+    validations: { required: true }
+  - type: textarea
+    id: expected
+    attributes: { label: What should happen }
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes: { label: How to trigger it }
+    validations: { required: true }
+  - type: input
+    id: device
+    attributes: { label: Device and browser, placeholder: 'iPhone, Safari, touch' }
