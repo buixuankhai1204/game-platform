@@ -231,7 +231,7 @@ test('starting again keeps a best that another tab has stored since', async ({ p
   await page.getByRole('button', { name: 'Pause' }).tap();
   await page.getByRole('button', { name: 'Start from level 1' }).tap();
   await expect(page.getByText('Best 0:00.5')).toBeVisible();
-  expect(await kept(page)).toEqual({ level: 1, bests: { 1: 500 } });
+  expect(await kept(page)).toEqual({ level: 1, bests: { 1: 500 }, sound: true });
   expect(problems).toEqual([]);
 });
 
