@@ -1,12 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import {
-  BUTTON_PX,
-  HUD_BAR_PX,
-  HUD_STRIP_PX,
-  PICK_GAP_SECONDS,
-  ROUND_OVER_WAIT_SECONDS,
-  SMALLEST_TEXT_PX,
-} from '../../../src/logic/hens/rules';
+import { PICK_GAP_SECONDS, ROUND_OVER_WAIT_SECONDS } from '../../../src/logic/hens/rules';
 import { watchForProblems } from '../support';
 import {
   evidence,
@@ -16,6 +9,7 @@ import {
   pickByPointer,
   state,
   walkByKeys,
+  expectReadable,
 } from './support';
 
 const PHONE = { width: 375, height: 667 };
@@ -164,29 +158,6 @@ const SIZES = [
   { width: 667, height: 375 },
   { width: 568, height: 320 },
 ];
-
-async function expectReadable(page: Page) {
-  const size = page.viewportSize()!;
-  await expect.poll(async () => (await state(page)).width).toBe(size.width);
-  const wide = size.width > size.height;
-  const count = (await page.locator('#bar').boundingBox())!;
-  const panel = (await page.locator('#panel').boundingBox())!;
-  const room = wide ? HUD_BAR_PX : HUD_BAR_PX + HUD_STRIP_PX;
-  expect(panel.y + panel.height).toBeLessThanOrEqual(room);
-  for (const corner of (await state(page)).corners) expect(corner.y).toBeGreaterThan(room);
-  if (wide) {
-    expect(panel.x).toBeGreaterThanOrEqual(count.x + count.width);
-    expect(panel.x + panel.width).toBeLessThanOrEqual(size.width - 2 * BUTTON_PX);
-  }
-  for (const text of await page.locator('#bar, #panel span').all()) {
-    const box = (await text.boundingBox())!;
-    const font = await text.evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
-    expect(font).toBeGreaterThanOrEqual(SMALLEST_TEXT_PX);
-    expect(box.x).toBeGreaterThanOrEqual(0);
-    expect(box.x + box.width).toBeLessThanOrEqual(size.width);
-    if ((await text.getAttribute('id')) !== 'bar') expect(box.height).toBeLessThan(2 * font);
-  }
-}
 
 test('the hint and the end panel are readable and off the yard in every shape', async ({
   page,
