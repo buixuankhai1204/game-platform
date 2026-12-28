@@ -4,171 +4,298 @@
 
 | ID | Title | Area | Kind | Depends on | Wave | Size | Reviewers | Issue |
 |---|---|---|---|---|---|---|---|---|
-| T1 | Turn the coin room into a hen yard | gameplay | scene | — | 1 | M | game-reviewer | |
-| T2 | Pick every hen once, win or lose | gameplay | scene | T1 | 2 | M | game-reviewer | |
-| T3 | Make the hens wander | gameplay | logic | T2 | 3 | M | game-reviewer | |
-| T4 | Draw the farm and survive a failed load | assets | asset | T3 | 4 | M | game-reviewer, asset-reviewer | |
-| T5 | Give hens personalities | gameplay | logic | T3 | 4 | S | game-reviewer | |
-| T6 | Pause by key, button and hidden tab | gameplay | scene | T4 | 5 | S | game-reviewer | |
-| T7 | Time the round and keep the best | gameplay | scene | T6 | 6 | M | game-reviewer | |
-| T8 | Add sounds, feathers and a sound button | gameplay | scene | T5, T7 | 7 | M | game-reviewer, asset-reviewer | |
+| T1 | Open a 3D yard beside the coin room | gameplay | scene | — | 1 | M | game-reviewer | |
+| T2 | Teach the workflow about Three.js | tooling | docs | — | 1 | S | — | |
+| T3 | Walk the farmer among standing hens | gameplay | scene | T1, T2 | 2 | M | game-reviewer | |
+| T4 | Decide picks, wins and losses | gameplay | logic | T1 | 2 | S | — | |
+| T5 | Play a round from pick to retry | gameplay | scene | T3, T4 | 3 | M | game-reviewer | |
+| T6 | Make four kinds of hen wander | gameplay | logic | T5 | 4 | M | game-reviewer | |
+| T7 | Add a hen with every level | gameplay | scene | T6 | 5 | M | game-reviewer | |
+| T8 | Model and animate the hens and the farmer | gameplay | scene | T6 | 5 | M | game-reviewer | |
+| T9 | Make the yard look like a sunny farm | assets | asset | T7, T8 | 6 | M | game-reviewer, asset-reviewer | |
+| T10 | Pause, and keep up on slow devices | gameplay | scene | T9 | 7 | M | game-reviewer | |
+| T11 | Time each level and keep the best | gameplay | scene | T10 | 8 | M | game-reviewer | |
+| T12 | Add sounds, feathers and a sound button | gameplay | scene | T11 | 9 | M | game-reviewer, asset-reviewer | |
 
 Kinds: `logic`, `scene`, `level`, `asset`, `tooling`, `docs`. `verifier` and `code-reviewer` always run.
 
-T4 and T5 can run side by side; the rest all change `GameScene.ts`, so they go one after another.
+T1 with T2, T3 with T4, and T7 with T8 can run side by side. The rest change `src/farm/main.ts`, so they go
+one after another. T1 opens the yard and T3 is the first task with something to play: a new engine, a second
+page and the first walk do not fit in one PR.
 
-## T1 - Turn the coin room into a hen yard
+For "three" under Skill, read `.claude/skills/three/SKILL.md` in the task's own branch. Browser tests of the
+game live in `tests/e2e/farm/`, sharing `tests/e2e/farm/support.ts`.
 
-- **Goal:** the page opens on an upright yard where the farmer walks among ten standing hens.
-- **Requirements:** R1, R3 (farmer), R11 (size)
-- **Flows:** D1 (farmer only)
-- **Skill:** none
-- **Files:** `src/logic/movement.ts`, `src/logic/flock.ts` (new, start positions only),
-  `src/logic/round.ts` (removed), `src/scenes/GameScene.ts`, `src/scenes/PreloadScene.ts`,
-  `src/main.ts`, `index.html`, `docs/scenes.md`, `scripts/make-placeholder-art.py`,
-  `public/assets/maps/room.json` (moved to `tests/fixtures/room.json`), `public/assets/credits.json`,
-  `tests/unit/assets.test.ts` (path only), `tests/unit/movement.test.ts`, `tests/unit/flock.test.ts`
-  (new), `tests/unit/round.test.ts` (removed), `tests/e2e/smoke.spec.ts`, `tests/e2e/support.ts`,
-  `CLAUDE.md`, `README.md`, `.claude/skills/new-level/SKILL.md` (path of the example map)
+## T1 - Open a 3D yard beside the coin room
+
+- **Goal:** the page opens on a plain 3D yard, seen whole in any window, and the coin room has its own page.
+- **Requirements:** R14, R20, R32 (ESLint, two pages)
+- **Flows:** D5 (no WebGL 2)
+- **Skill:** none; read the "three" row under Workflow in design.md, as T2 is built at the same time
+- **Files:** `package.json`, `package-lock.json`, `vite.config.ts`, `eslint.config.js`,
+  `playwright.config.ts`, `index.html`, `coin-room.html` (new, the old page), `src/farm/main.ts` (new),
+  `src/farm/view.ts` (new), `src/logic/hens/rules.ts` (new, every number in design.md and epic.md, with
+  `hensIn`), `src/logic/hens/framing.ts` (new), `tests/unit/hens/rules.test.ts` (new),
+  `tests/unit/hens/framing.test.ts` (new), `tests/unit/eslint.test.ts` (new),
+  `tests/e2e/farm/yard.spec.ts` (new), `tests/e2e/farm/support.ts` (new), `tests/e2e/support.ts`
+  (address of the coin room only)
 - **Done when:**
-  - [ ] ten hens stand at random places inside the fence, at least 20 units apart and none in reach of
-        the farmer's start
-  - [ ] the farmer walks at 90 units per second by key and by pointer, and stops at the fence
-  - [ ] at 375 by 667 the canvas fits without scrolling
-  - [ ] `docs/scenes.md` drops the `Game --> Game` arrow, which T2 brings back
-  - [ ] the page title is "Same Hen Twice" and no doc still calls the coin room the game
+  - [ ] `three` 0.188.0 and its types are the only new packages, pinned exactly
+  - [ ] the coin room plays as before at `coin-room.html`; its page does not load Three.js, nor the farm
+        page Phaser
+  - [ ] ground and fence show whole at 375 by 667, 667 by 375, 768 by 1024 and 1440 by 900, and after a
+        resize, and the far fence passes the length check of R14
+  - [ ] without WebGL 2 the message shows and nothing is thrown
+  - [ ] an import of `three` or `src/farm` in `src/logic/` fails the lint
+  - [ ] evidence pictures of the farm are saved as `.jpg`, as `scripts/evidence.py` refuses over 400 kB
+  - [ ] the browser tests pass in CI, which has no graphics card
 - **Verify:** `npm run check`, `npm run test:e2e`
-- **Evidence:** `yard-375`
-- **Out of scope:** picking, moving hens, new art
+- **Evidence:** `yard-375`, `yard-wide`, `no-webgl`
+- **Out of scope:** farmer, hens, textures, shadows
 
-## T2 - Pick every hen once, win or lose
+## T2 - Teach the workflow about Three.js
 
-- **Goal:** a full round can be played: pick, win, lose, restart.
-- **Requirements:** R4, R5, R6, R7, R8, R9, R10, R11 (text)
-- **Flows:** D2 (without sound and feathers), D3 (without the best time)
+- **Goal:** a person or an agent opening this repo knows which engine a game uses and what its rules are.
+- **Requirements:** R32 (rules, skill, agents)
+- **Flows:** none (Workflow in design.md)
 - **Skill:** none
-- **Files:** `src/logic/picking.ts` (new), `src/scenes/GameScene.ts`, `docs/scenes.md`,
-  `tests/unit/picking.test.ts` (new), `tests/e2e/smoke.spec.ts`, `tests/e2e/support.ts`
+- **Files:** `CLAUDE.md`, `README.md`, `docs/development-workflow.md`, `docs/research/game-tools.md`,
+  `.claude/skills/three/SKILL.md` (new), `.claude/skills/phaser/SKILL.md`,
+  `.claude/skills/testing/SKILL.md`, `.claude/skills/playtest/SKILL.md`, `.claude/skills/epic/SKILL.md`, `.claude/skills/add-asset/SKILL.md`,
+  `.claude/agents/implementer.md`, `.claude/agents/code-reviewer.md`, `.claude/agents/asset-reviewer.md`
 - **Done when:**
+  - [ ] every row for T2 in the Workflow table of design.md is done
+  - [ ] the `three` skill is under 60 lines, and each API it names exists in `three` 0.188.0
+  - [ ] the Phaser rules, hook and checks for the coin room are kept
+  - [ ] `docs/research/game-tools.md` has a row for Three.js and one for Poly Haven, with sources
+  - [ ] no permission, hook or merge rule changes
+- **Verify:** `npm run check`
+- **Evidence:** `none` (documents only)
+- **Out of scope:** game code, `.claude/settings.json`, `.claude/hooks/`, `scripts/`
+
+## T3 - Walk the farmer among standing hens
+
+- **Goal:** the farmer walks the yard by key and by finger, among five plain hens.
+- **Requirements:** R1, R3 (farmer)
+- **Flows:** D1 (farmer only)
+- **Skill:** three
+- **Files:** `src/farm/main.ts`, `src/farm/input.ts` (new), `src/farm/view.ts`,
+  `src/logic/hens/steering.ts` (new), `src/logic/hens/flock.ts` (new, start positions only),
+  `tests/unit/hens/steering.test.ts` (new), `tests/unit/hens/flock.test.ts` (new),
+  `tests/e2e/farm/walk.spec.ts` (new), `tests/e2e/farm/support.ts`
+- **Done when:**
+  - [ ] the farmer walks 3 metres per second by key and by pointer and stops at the fence
+  - [ ] "up" is up on the screen in both window shapes
+  - [ ] five hens stand at random places, at least 0.7 metres apart, none in reach of the start
+  - [ ] the view draws however many hens it is given, including a different number in the next round
+  - [ ] the state holds the farmer and, for each hen, her id, place and pixel on the screen
+- **Verify:** `npm run check`, `npm run test:e2e`
+- **Evidence:** `walk-375`, `walk-wide`
+- **Out of scope:** picking, moving hens, models
+
+## T4 - Decide picks, wins and losses
+
+- **Goal:** the rules of a round exist as tested functions, ready for T5 to draw.
+- **Requirements:** R4, R5, R7, R8, R9, R11 (same level)
+- **Flows:** D2, D3 (rules only)
+- **Skill:** none
+- **Files:** `src/logic/hens/picking.ts` (new), `src/logic/hens/game.ts` (new),
+  `tests/unit/hens/picking.test.ts` (new), `tests/unit/hens/game.test.ts` (new)
+- **Done when:**
+  - [ ] the ringed hen is the nearest in reach, picked or not, and there is none out of reach
+  - [ ] a touch means the hen nearest the finger within 28 CSS px, and only if she is in reach
+  - [ ] a pick after 0.59 seconds is ignored, and one after 0.6 seconds counts
+  - [ ] the last new hen wins, a repeated hen loses and is named
+  - [ ] a press less than 0.5 seconds after the end changes nothing; a later one starts the same level
+- **Verify:** `npm run check`
+- **Evidence:** `none` (no screen uses it before T5)
+- **Out of scope:** drawing, input, pause, next level
+
+## T5 - Play a round from pick to retry
+
+- **Goal:** a full round can be played with standing hens: pick, win, lose, go again.
+- **Requirements:** R4, R5, R6, R7, R8, R9, R11 (same level), R15 (text)
+- **Flows:** D2 (without sound and feathers), D3 (without levels, times and storage)
+- **Skill:** three
+- **Files:** `src/farm/main.ts`, `src/farm/input.ts`, `src/farm/view.ts`, `src/farm/hud.ts` (new),
+  `index.html`, `docs/scenes.md`, `tests/e2e/farm/round.spec.ts` (new), `tests/e2e/farm/support.ts`
+- **Done when:**
+  - [ ] a white ring lies under the hen Space would pick
+  - [ ] a first pick makes the hen hop and raises "Picked 1/5"
   - [ ] a round can be won and lost with keys alone and with a pointer alone
   - [ ] a double press of Space picks one hen and does not lose
-  - [ ] a loss shows a red ring on the repeated hen and a yellow dot above each picked one
-  - [ ] a press in the first 0.5 seconds after the end does not restart; a later one does
+  - [ ] a loss shows a red ring under the repeated hen and yellow rings under the other picked ones
+  - [ ] a press at once after the end does nothing; a later one starts a new round
+  - [ ] hops move only by the steps and pick events `main.ts` hands to the view
   - [ ] the two-line hint shows until the first input
-  - [ ] at 375 by 667 all text is at least 14 CSS pixels high and none is cut off
+  - [ ] all text is at least 14 CSS px high and none is cut off, at 375 by 667 and 667 by 375
+  - [ ] `docs/scenes.md` has the state diagram of design.md, and `npm run check:scenes` passes
 - **Verify:** `npm run check`, `npm run test:e2e`
 - **Evidence:** `playing-375`, `won`, `lost`
-- **Out of scope:** moving hens, new art, pause, timer, sound
+- **Out of scope:** moving hens, levels, pause, timer, sound
 
-## T3 - Make the hens wander
+## T6 - Make four kinds of hen wander
 
-- **Goal:** hens walk, peck, keep apart and stay inside the fence, so the player has to track them.
-- **Requirements:** R2, R3
+- **Goal:** hens walk, peck and keep apart, each in her own way, so the player has to track them.
+- **Requirements:** R2, R3, R27, R28
 - **Flows:** D1
-- **Skill:** none
-- **Files:** `src/logic/flock.ts`, `src/scenes/GameScene.ts`, `tests/unit/flock.test.ts`,
-  `tests/e2e/smoke.spec.ts`, `tests/e2e/support.ts`
+- **Skill:** three
+- **Files:** `src/logic/hens/rules.ts` (speeds and times of each kind), `src/logic/hens/flock.ts`,
+  `src/logic/hens/kinds.ts` (new), `src/farm/main.ts`,
+  `tests/unit/hens/flock.test.ts`, `tests/unit/hens/kinds.test.ts` (new),
+  `tests/e2e/farm/round.spec.ts`, `tests/e2e/farm/support.ts`
 - **Done when:**
-  - [ ] the flock step takes the flock, the farmer, delta and a random source, and returns a new flock
-  - [ ] 60 simulated seconds pass the checks in R2, at 30 and at 120 steps per second
-  - [ ] one stretch of a hen walking ends within 1 unit at both step rates
-  - [ ] hens step aside from the farmer instead of standing under them
-  - [ ] hens stop when the round is over
+  - [ ] the flock step takes the flock, the farmer, a time step and a random source, and returns a new
+        flock in which each hen has a kind, a heading, a mode and the distance she walked
+  - [ ] 60 simulated seconds pass the checks in R2, with 5 and with 30 hens of mixed kinds
+  - [ ] one stretch of a hen walking ends within 0.05 metres at 4, 30 and 120 advances per second
+  - [ ] of every five hens two are wanderers and one each a dawdler, a sprinter and shy, in random places
+  - [ ] in 60 simulated seconds a dawdler covers less ground than a wanderer, and a sprinter more
+  - [ ] a shy hen moves away from a farmer closer than 2 metres, and a farmer walking at her reaches her
+  - [ ] hens step aside from the farmer, and stop when the round is over
   - [ ] the browser tests still win and lose by following hens through the state
 - **Verify:** `npm run check`, `npm run test:e2e`
 - **Evidence:** `flock-start`, `flock-after-10s`
-- **Out of scope:** different kinds of hens
+- **Out of scope:** any visible difference between kinds, leg movement
 
-## T4 - Draw the farm and survive a failed load
+## T7 - Add a hen with every level
 
-- **Goal:** the yard, the farmer and the hens look like a farm, and a failed image load can be retried.
-- **Requirements:** R6 (looks the same after a pick), R12
-- **Flows:** D2, D5 (images)
-- **Skill:** add-asset
-- **Files:** `scripts/make-placeholder-art.py`, `public/assets/tiles/farm.png`,
-  `public/assets/sprites/farmer.png`, `public/assets/sprites/hen.png`, `public/assets/sprites/ui.png`,
-  `public/assets/tiles/basic.png` (removed), `public/assets/credits.json`,
-  `src/scenes/PreloadScene.ts`, `src/scenes/GameScene.ts`, `docs/scenes.md`,
-  `tests/e2e/loading.spec.ts` (new), `tests/e2e/smoke.spec.ts`, `tests/e2e/support.ts`
+- **Goal:** winning leads to a level with one hen more, and the level reached is kept.
+- **Requirements:** R10, R11, R12, R26 (level)
+- **Flows:** D3 (without times)
+- **Skill:** three
+- **Files:** `src/logic/hens/game.ts`, `src/logic/hens/save.ts` (new),
+  `src/farm/main.ts`, `src/farm/hud.ts`, `tests/unit/hens/game.test.ts`,
+  `tests/unit/hens/save.test.ts` (new), `tests/e2e/farm/levels.spec.ts` (new),
+  `tests/e2e/farm/support.ts`
 - **Done when:**
-  - [ ] every image comes from the script, is listed as `original`, and copies no existing character
-  - [ ] the farmer and hens have a walk animation, and hens a peck
-  - [ ] 0.6 seconds after a pick, the picked hen uses the same texture, tint and scale as the rest
-  - [ ] with an image request blocked the message shows; unblocked, a tap or Space starts the round
+  - [ ] level 1 has 5 hens, level 2 has 6, level 26 and later have 30
+  - [ ] a win leads to the next level, a loss to the same one, each with hens in new places
+  - [ ] after a reload the game starts at the level reached
+  - [ ] with storage blocked, or holding nonsense, the game starts at level 1
+  - [ ] with 30 hens at 375 by 667 a hen can still be picked by touch
 - **Verify:** `npm run check`, `npm run test:e2e`
-- **Evidence:** `farm-375`, `after-pick`, `load-failed`
-- **Out of scope:** sounds, feathers, button icons in use
+- **Evidence:** `level-2`, `level-26-375`
+- **Out of scope:** `view.ts` and the models (T8 changes them at the same time), a level list
 
-## T5 - Give hens personalities
+## T8 - Model and animate the hens and the farmer
 
-- **Goal:** four kinds of hen move differently, which gives the player something to remember.
-- **Requirements:** R18, R19
-- **Flows:** D1
-- **Skill:** none
-- **Files:** `src/logic/flock.ts`, `tests/unit/flock.test.ts`
+- **Goal:** the plain shapes become a farmer and hens that walk, peck and hop.
+- **Requirements:** R6 (looks the same after a pick), R17
+- **Flows:** D1, D2
+- **Skill:** three
+- **Files:** `src/farm/hen-model.ts` (new), `src/farm/farmer-model.ts` (new), `src/farm/view.ts`,
+  `src/logic/hens/gait.ts` (new), `tests/unit/hens/gait.test.ts` (new),
+  `tests/unit/farm/models.test.ts` (new), `tests/e2e/farm/models.spec.ts` (new)
 - **Done when:**
-  - [ ] every flock has four wanderers, two dawdlers, two sprinters and two shy hens, in random places
-  - [ ] in 60 simulated seconds a dawdler covers less ground than a wanderer, and a sprinter more
-  - [ ] a shy hen moves away from a farmer closer than 60 units, and a farmer walking at 90 units per
-        second still reaches her
-  - [ ] no kind reaches 60 units per second, and the checks in R2 still pass for all kinds
+  - [ ] hen and farmer match the Look table of design.md, and copy no existing character
+  - [ ] legs move with the distance walked, and `walk-1` to `walk-4` show the steps
+  - [ ] a hen pecks when her mode says so, and hops for under 0.6 seconds when first picked
+  - [ ] 0.6 seconds after a pick, the picked hen has the same colour, size and pose rules as the rest
+  - [ ] the unit test builds 5 and 30 hens, without a browser, and finds the same number of drawn objects
 - **Verify:** `npm run check`, `npm run test:e2e`
-- **Evidence:** `none` (a personality shows only in motion; game-reviewer watches it)
-- **Out of scope:** any visible difference between kinds, any change to a scene
+- **Evidence:** `hen-close`, `farmer-close`, `after-pick`, `walk-1`, `walk-2`, `walk-3`, `walk-4` (the last four 0.1
+  seconds apart)
+- **Out of scope:** grass, sky, shadows; `main.ts`, `hud.ts` and `flock.ts`
 
-## T6 - Pause by key, button and hidden tab
+## T9 - Make the yard look like a sunny farm
 
-- **Goal:** the player can stop at any moment and go on from exactly there.
-- **Requirements:** R11 (button size), R13, R14
-- **Flows:** D4
-- **Skill:** none
-- **Files:** `src/scenes/GameScene.ts`, `tests/e2e/pause.spec.ts` (new), `tests/e2e/support.ts`
+- **Goal:** real sky, grass, wood, sunlight and soft shadows, with a loading bar and a way back from a
+  failed load.
+- **Requirements:** R16, R18, R19
+- **Flows:** D5
+- **Skill:** add-asset, three
+- **Before it starts:** the orchestrator labels the task issue `needs-human`, shows the user the five Poly
+  Haven files in the Assets table of design.md, and starts the implementer only after a yes in chat.
+  Without it, T9 and the tasks after it wait. The implementer then downloads those five files and no others.
+- **Files:** `public/assets/farm/sky.hdr`, `public/assets/farm/grass_diff.jpg`,
+  `public/assets/farm/grass_nor.jpg`, `public/assets/farm/wood_diff.jpg`,
+  `public/assets/farm/wood_nor.jpg`, `public/assets/credits.json`, `src/farm/scenery.ts` (new),
+  `src/farm/view.ts`, `src/farm/main.ts`, `src/farm/hud.ts`, `src/logic/hens/game.ts`,
+  `tests/unit/hens/game.test.ts`, `tests/e2e/farm/loading.spec.ts` (new), `tests/e2e/farm/support.ts`
+- **Done when:**
+  - [ ] light, ground and fence match the Look table of design.md, and shadows fall away from the sun in
+        the sky
+  - [ ] hens, rings and text stand out from the grass in both window shapes
+  - [ ] everything before the first round adds up to at most 6 MB, and a bar shows the progress
+  - [ ] with a texture blocked the message shows; unblocked, a tap or Space starts the round
+  - [ ] `?quality=full` draws shadows and up to 2 pixels per CSS px, `?quality=lighter` no shadows and at most 1,
+        and browser tests use the lighter one
+  - [ ] the screenshots are posted in a comment on the epic PR, for the user to look at
+- **Verify:** `npm run check`, `npm run test:e2e`
+- **Evidence:** `farm-375`, `farm-wide`, `loading`, `load-failed`
+- **Out of scope:** switching the picture by itself, other weather or times of day
+
+## T10 - Pause, and keep up on slow devices
+
+- **Goal:** the player can stop at any moment and go on from exactly there or from level 1, and an older
+  phone gets a smooth game in place of the prettiest one.
+- **Requirements:** R13, R15 (button size), R21, R22, R23
+- **Flows:** D4, D7
+- **Skill:** three
+- **Files:** `src/logic/hens/game.ts`, `src/logic/hens/quality.ts` (new), `src/farm/main.ts`,
+  `src/farm/hud.ts`, `src/farm/input.ts`, `src/farm/view.ts`, `src/farm/scenery.ts`,
+  `tests/unit/hens/game.test.ts`, `tests/unit/hens/quality.test.ts` (new),
+  `tests/e2e/farm/pause.spec.ts` (new), `tests/e2e/farm/quality.spec.ts` (new),
+  `tests/e2e/farm/support.ts`
 - **Done when:**
   - [ ] P, the pause button and a hidden tab each freeze farmer, hens and the hop of a picked hen
   - [ ] P, Space and a tap each go on, and that press neither picks nor walks
   - [ ] a key held before the pause does not walk the farmer afterwards
+  - [ ] "Start from level 1" works by tap and by keyboard focus, and Space on it does not also go on
+  - [ ] after a tap on the pause button and a tap to go on, Space picks a hen and does not pause
   - [ ] hiding the tab after the round is over changes nothing
-  - [ ] listeners on game events are removed on shutdown, so ten restarts leave one
+  - [ ] 2 seconds of play under 30 frames per second switch to the lighter picture once; one slow frame, a
+        pause, or coming back to a hidden tab does not
+  - [ ] the switch does not move a hen, lose a ring or restart the round, and never happens when the
+        address fixes the picture
 - **Verify:** `npm run check`, `npm run test:e2e`
-- **Evidence:** `paused-375`
-- **Out of scope:** a menu, settings
+- **Evidence:** `paused-375`, `lighter-375`
+- **Out of scope:** a menu, a level list, a settings screen
 
-## T7 - Time the round and keep the best
+## T11 - Time each level and keep the best
 
-- **Goal:** a won round has a time to beat.
-- **Requirements:** R13 (timer), R15, R16, R17
+- **Goal:** every level has a time to beat.
+- **Requirements:** R22 (timer), R24, R25, R26 (bests)
 - **Flows:** D3, D4
-- **Skill:** none
-- **Files:** `src/logic/timing.ts` (new), `src/scenes/GameScene.ts`, `tests/unit/timing.test.ts` (new),
-  `tests/e2e/timer.spec.ts` (new), `tests/e2e/support.ts`
+- **Skill:** three
+- **Files:** `src/logic/hens/timing.ts` (new), `src/logic/hens/save.ts`, `src/farm/main.ts`,
+  `src/farm/hud.ts`, `tests/unit/hens/timing.test.ts` (new), `tests/unit/hens/save.test.ts`,
+  `tests/e2e/farm/timer.spec.ts` (new), `tests/e2e/farm/support.ts`
 - **Done when:**
   - [ ] the timer reads 0:00.0 until the first move or pick, stops while paused and at the end
-  - [ ] a first or faster win shows "New best!" and survives a reload; a slower one leaves the best
-  - [ ] a kept best shows beside the timer from the start of a round, and nothing shows without one
-  - [ ] a loss never changes the best
-  - [ ] blocked storage and a broken stored value both play as if there were no best
+  - [ ] a first or faster win of a level shows "New best!" and survives a reload; a slower one leaves it
+  - [ ] a kept best shows beside the timer from the start of a round of that level, and nothing without one
+  - [ ] a loss and "Start from level 1" never change a best
+  - [ ] storage written by T7, without bests, is still read
+  - [ ] with storage blocked a level can be started and won
 - **Verify:** `npm run check`, `npm run test:e2e`
 - **Evidence:** `timer-375`, `new-best`
 - **Out of scope:** a time limit, a list of scores, sharing
 
-## T8 - Add sounds, feathers and a sound button
+## T12 - Add sounds, feathers and a sound button
 
 - **Goal:** picks, wins and losses can be heard and felt, and sound can be turned off.
-- **Requirements:** R11 (button size), R20, R21, R22
+- **Requirements:** R15 (button size), R26 (sound), R29, R30, R31
 - **Flows:** D2, D5 (sounds), D6
-- **Skill:** add-asset
+- **Skill:** add-asset, three
 - **Files:** `scripts/make-sounds.py` (new), `public/assets/audio/pick.wav`,
   `public/assets/audio/win.wav`, `public/assets/audio/lose.wav`, `public/assets/credits.json`,
-  `src/scenes/PreloadScene.ts`, `src/scenes/GameScene.ts`, `tests/e2e/sound.spec.ts` (new),
-  `tests/e2e/support.ts`, `README.md`
+  `src/farm/sound.ts` (new), `src/farm/feathers.ts` (new), `src/farm/view.ts`, `src/farm/main.ts`,
+  `src/farm/hud.ts`, `src/farm/input.ts`, `src/logic/hens/save.ts`, `tests/unit/hens/save.test.ts`,
+  `tests/e2e/farm/sound.spec.ts` (new), `tests/e2e/farm/support.ts`, `README.md`
 - **Done when:**
   - [ ] pick, win and lose each play their own sound, made by the script and listed as `original`
   - [ ] a first pick throws feathers that are gone within 0.6 seconds, so they mark no hen for longer
   - [ ] M and the button turn sound off and on, and the choice survives a reload
-  - [ ] with the sound files blocked a round can still be played, with no uncaught error
   - [ ] the sound button does nothing else while paused and after a round
+  - [ ] after a click on the sound button, Space picks a hen and leaves the sound as it is
+  - [ ] with the sound files blocked a round can still be played, with no uncaught error
 - **Verify:** `npm run check`, `npm run test:e2e`
 - **Evidence:** `feathers`, `sound-off-375`
 - **Out of scope:** music, volume control
 
 ## Change log
+
+- 28 December 2026, before approval: natural 3D on Three.js and levels that each add a hen, from the user's
+  comment on the epic PR. The coin room stays on its own page.
