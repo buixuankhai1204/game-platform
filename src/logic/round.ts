@@ -12,5 +12,7 @@ export function isWon(round: Round): boolean {
 }
 
 export function label(round: Round): string {
-  return isWon(round) ? 'You win! Tap or space' : `Coins ${round.collected}/${round.total}`;
+  if (isWon(round)) return 'You win! Tap or space';
+  const coins = `Coins ${round.collected}/${round.total}`;
+  return round.collected === 0 ? `${coins} - arrows or hold` : coins;
 }
