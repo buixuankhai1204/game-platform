@@ -9,6 +9,7 @@ import { watchForProblems } from '../support';
 import {
   evidence,
   expectReadable,
+  loaded,
   nextFrames,
   open,
   pickByPointer,
@@ -58,6 +59,7 @@ test('a win is kept, so a reload starts at the next level', async ({ page }) => 
   await winLevel1(page);
   await expect(page.getByText('Tap or space for level 2')).toBeVisible();
   await page.reload();
+  await loaded(page);
   await expect.poll(() => now(page)).toEqual(playing(2, 6));
   expect(problems).toEqual([]);
 });

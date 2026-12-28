@@ -32,6 +32,7 @@ export interface View {
   resize(): void;
   animate(frame: (milliseconds: number) => void): void;
   draw(farmer: Spot, hens: readonly Hen[], marks: Marks): void;
+  waitUntilDrawn(): void;
   hop(id: number): void;
   step(seconds: number): void;
   reset(): void;
@@ -132,6 +133,8 @@ export function createView(container: HTMLElement): View | null {
       yellow.show(flock, marks.yellow);
       renderer.render(scene, camera);
     },
+    waitUntilDrawn: () =>
+      context.readPixels(0, 0, 1, 1, context.RGBA, context.UNSIGNED_BYTE, new Uint8Array(4)),
     hop: (id) => hops.set(id, 0),
     step(seconds) {
       unseen += seconds;
