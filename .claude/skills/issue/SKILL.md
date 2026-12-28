@@ -47,13 +47,14 @@ git worktree add --detach .claude/worktrees/review-issue-<n> origin/issue/<n>-<s
 ```
 
 In parallel, each given the worktree path, base, PR number, done-when list and
-`Report file: <scratch>/reports/<pr>/<agent>.json`: `verifier` and `code-reviewer` always;
+`Report file: <scratch>/reports/<pr>/r<round>/<agent>.json`: `verifier` and `code-reviewer` always;
 `game-reviewer` when a player can notice the change; `asset-reviewer` when `public/assets/` changed.
 Label `status: in-review`.
 
 Clean means verifier `PASS` on the current head and no open BLOCKING or MAJOR. Otherwise send the
 findings verbatim to the same implementer (SendMessage), recreate the worktree at the new head, and
-re-run the verifier and every reviewer that had findings. `INCOMPLETE` is not a pass. After three
+re-run the verifier and every reviewer that had findings, with the next round number, so that no earlier
+report is overwritten. `INCOMPLETE` is not a pass. After three
 rounds: step 5.
 
 ## 4. Merge or hand over
@@ -65,12 +66,15 @@ python3 -I <scratch>/pr-risk.py --repo .claude/worktrees/review-issue-<n> --base
 
 - **low**: `python3 scripts/merge-task.py <pr> --issue <n> --reports <scratch>/reports/<pr>
   --review-worktree .claude/worktrees/review-issue-<n>`. It refuses when anything is open.
-- **medium or high**: comment "Ready for your review and merge" with the two or three places worth a
-  look, and stop. Anything under `src/` is at least medium: a person plays it first.
+- **medium or high**: `python3 scripts/retro.py record <pr> --reports <scratch>/reports/<pr>`, then
+  comment "Ready for your review and merge" with the two or three places worth a look, and stop. Anything under `src/` is at least medium: a person plays it first.
 
 ## 5. Escalate
 
 Label issue and PR `needs-human`; comment what was tried, the finding verbatim, the decision needed and
 your recommendation. Tell the user.
+
+After a merge, run `/retro <pr>` without asking. A PR the user merges later gets one when the next session
+starts, or as soon as they say here that they merged it.
 
 Report: the PR, merged or not, risk and why, what was not verified, what waits on the user.
