@@ -31,7 +31,8 @@ GitHub is the state, so any command can be run again to resume. `/epic-status` s
 
 Each game uses one engine: the coin room Phaser (`src/scenes/`), Same Hen Twice Three.js (`src/farm/`).
 Both keep their rules in `src/logic/`. Agents read the `phaser` or `three` skill to match the files they
-touch; the Phaser hook and the scene check cover Phaser code only.
+touch; the Phaser hook looks for removed Phaser 3 names in every `src/**/*.ts` file, and the scene check
+reads `src/scenes/` only.
 
 ## What enforces the rules
 
