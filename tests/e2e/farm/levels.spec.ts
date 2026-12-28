@@ -1,5 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
-import { PICK_GAP_SECONDS, ROUND_OVER_WAIT_SECONDS } from '../../../src/logic/hens/rules';
+import {
+  HEN_SPEED_LIMIT,
+  PICK_GAP_SECONDS,
+  ROUND_OVER_WAIT_SECONDS,
+} from '../../../src/logic/hens/rules';
 import { SAVE_KEY } from '../../../src/logic/hens/save';
 import { watchForProblems } from '../support';
 import {
@@ -15,7 +19,6 @@ import {
 const PHONE = { width: 375, height: 667 };
 
 const wait = (page: Page, seconds: number) => page.waitForTimeout(seconds * 1000 + 50);
-const places = async (page: Page) => (await state(page)).hens.map(({ x, z }) => [x, z]);
 
 async function now(page: Page) {
   const { name, level, hens, picked } = await state(page);
@@ -30,6 +33,17 @@ async function winLevel1(page: Page) {
     await pickByPointer(page, id);
   }
   await expect.poll(async () => (await state(page)).name).toBe('Won');
+}
+
+async function expectFreshFlock(page: Page, restart: () => Promise<void>, level: number) {
+  const stood = (await state(page)).hens;
+  const since = Date.now();
+  await restart();
+  await expect.poll(() => now(page)).toEqual(playing(level, level + 4));
+  const { hens } = await state(page);
+  const couldWalk = (HEN_SPEED_LIMIT * (Date.now() - since)) / 1000;
+  const moved = stood.map((hen, id) => Math.hypot(hens[id]!.x - hen.x, hens[id]!.z - hen.z));
+  expect(Math.max(...moved)).toBeGreaterThan(couldWalk);
 }
 
 const keep = (page: Page, text: string) =>
@@ -56,15 +70,12 @@ test('a loss by touch leads to the same level, with hens in new places', async (
   await expect.poll(() => now(page)).toEqual(playing(2, 6));
   await expect(page.getByText('Level 2 · Picked 0/6')).toBeVisible();
   await evidence(page, 'level-2');
-  const before = await places(page);
   await walkUpAndTap(page);
   await wait(page, PICK_GAP_SECONDS);
   await walkUpAndTap(page);
   expect((await state(page)).name).toBe('Lost');
   await wait(page, ROUND_OVER_WAIT_SECONDS);
-  await page.keyboard.press('Space');
-  await expect.poll(() => now(page)).toEqual(playing(2, 6));
-  expect(await places(page)).not.toEqual(before);
+  await expectFreshFlock(page, () => page.keyboard.press('Space'), 2);
   expect(problems).toEqual([]);
 });
 
@@ -80,15 +91,12 @@ test('with storage blocked a game starts at level 1 and a win still leads on', a
   );
   await open(page);
   await expect.poll(() => now(page)).toEqual(playing(1, 5));
-  const before = await places(page);
   await winLevel1(page);
   await page.setViewportSize({ width: 568, height: 320 });
   await nextFrames(page);
   await expectReadable(page);
   await wait(page, ROUND_OVER_WAIT_SECONDS);
-  await page.touchscreen.tap(284, 200);
-  await expect.poll(() => now(page)).toEqual(playing(2, 6));
-  expect((await places(page)).slice(0, 5)).not.toEqual(before);
+  await expectFreshFlock(page, () => page.touchscreen.tap(284, 200), 2);
   expect(problems).toEqual([]);
 });
 
