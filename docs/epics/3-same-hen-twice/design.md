@@ -212,7 +212,7 @@ sequenceDiagram
         V->>Q: time since the last frame
         Q-->>V: full, or lighter after 2 s under 30 per second
     end
-    V->>V: shadows off, one pixel per CSS px, for the rest of the visit
+    V->>V: soft spots for cast shadows, one pixel per CSS px, for the rest of the visit
 ```
 
 ## Logic and state
