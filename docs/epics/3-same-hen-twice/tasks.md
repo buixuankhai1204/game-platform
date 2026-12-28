@@ -331,3 +331,6 @@ game live in `tests/e2e/farm/`, sharing `tests/e2e/farm/support.ts`.
 - 28 December 2026: T9 was merged with three late commits that no reviewer saw: the flock test split by seed
   (c2727e7), the first drawing behind the loading bar (106ca47) and two browser workers on GitHub (30ffe8d).
   The final check reviews them.
+- 28 December 2026: T11 also changes `index.html` (the time line in the bar) and `tests/e2e/farm/pause.spec.ts`
+  (the timer stands still in a pause), beyond its file list. No other task works on them at the same time
+  except T12, which builds on T11's branch.
