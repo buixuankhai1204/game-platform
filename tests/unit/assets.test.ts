@@ -30,6 +30,13 @@ describe('checkMap', () => {
     expect(problemsAfter((m) => (m.layers[0].data[5] = 99))).toContain('no tileset: 99');
   });
 
+  it('rejects a required layer inside a group, which Phaser renames to "group/walls"', () => {
+    const group = (m: ReturnType<typeof room>) => {
+      m.layers[1] = { type: 'group', name: 'group', layers: [m.layers[1]] };
+    };
+    expect(problemsAfter(group)).toContain('no tile layer "walls"');
+  });
+
   it('rejects a room that cannot be won', () => {
     const wallOff = (m: ReturnType<typeof room>) => {
       for (let y = 0; y < m.height; y++) m.layers[1].data[y * m.width + 10] = 2;

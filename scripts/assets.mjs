@@ -24,8 +24,11 @@ export function checkCredits(files, entries) {
   return problems;
 }
 
-function flatten(layers) {
-  return layers.flatMap((l) => (l.type === 'group' ? flatten(l.layers ?? []) : [l]));
+function flatten(layers, group = '') {
+  return layers.flatMap((l) => {
+    const name = group + l.name;
+    return l.type === 'group' ? flatten(l.layers ?? [], `${name}/`) : [{ ...l, name }];
+  });
 }
 
 function checkTilesets(map, imageExists) {

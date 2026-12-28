@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { open, pointAt, state, watchForProblems } from './support';
 
 const ROUTE = [
@@ -22,27 +22,36 @@ test('the arrow keys move the player and walls stop it', async ({ page }) => {
   expect(problems).toEqual([]);
 });
 
-test('a player using only a pointer can win and play again', async ({ page }) => {
-  const problems = watchForProblems(page);
-  await open(page);
+const replays = {
+  tap: async (page: Page) => {
+    await page.mouse.down();
+    await page.mouse.up();
+  },
+  space: async (page: Page) => page.keyboard.press('Space'),
+};
 
-  await pointAt(page, 40, 104);
-  await page.mouse.down();
-  for (const stop of ROUTE) {
-    await pointAt(page, stop.x, stop.y);
-    await expect
-      .poll(async () => {
-        const s = await state(page);
-        return Math.hypot(s.x - stop.x, s.y - stop.y) < 12 || s.collected === s.total;
-      })
-      .toBe(true);
-  }
-  await expect.poll(async () => (await state(page)).collected).toBe(3);
-  await page.mouse.up();
+for (const [name, replay] of Object.entries(replays)) {
+  test(`a player can win with a pointer and play again with ${name}`, async ({ page }) => {
+    const problems = watchForProblems(page);
+    await open(page);
 
-  await page.mouse.down();
-  await page.mouse.up();
-  await expect.poll(async () => (await state(page)).collected).toBe(0);
+    await pointAt(page, 40, 104);
+    await page.mouse.down();
+    for (const stop of ROUTE) {
+      await pointAt(page, stop.x, stop.y);
+      await expect
+        .poll(async () => {
+          const s = await state(page);
+          return Math.hypot(s.x - stop.x, s.y - stop.y) < 12 || s.collected === s.total;
+        })
+        .toBe(true);
+    }
+    await expect.poll(async () => (await state(page)).collected).toBe(3);
+    await page.mouse.up();
 
-  expect(problems).toEqual([]);
-});
+    await replay(page);
+    await expect.poll(async () => (await state(page)).collected).toBe(0);
+
+    expect(problems).toEqual([]);
+  });
+}
