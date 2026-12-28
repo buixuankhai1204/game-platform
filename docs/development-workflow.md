@@ -4,6 +4,7 @@
 |---|---|---|
 | A new game, or more than one PR | `/epic`, then `/epic-run` | review one spec, approve with one command, play the result |
 | One PR | `/issue <n>`, or `/issues` for the backlog | open the issue, review PRs that are not low risk |
+| Looking back | `/retro`, after each merge or epic | say what annoyed you, merge or refuse its PR |
 
 ```mermaid
 sequenceDiagram
@@ -47,6 +48,21 @@ before it are in. At most four implementers run at once.
 
 Parallel agents do not collide: each has its own worktree, a cloned `node_modules`, and a browser-test port
 derived from its folder.
+
+## Getting better
+
+Each merge leaves facts behind, and `/retro` reads them:
+
+1. **Keep.** Every review round is recorded on its PR by `merge-task.py`, or by `retro.py record` when you
+   merge.
+2. **Measure.** `python3 scripts/retro.py facts --epic <id>` shows time to merge, commits after opening, red CI,
+   serious findings per round, agent minutes and tokens, and names the PRs that stand out.
+3. **Change.** A cause seen twice, or once and costly, becomes at most three changes in a `retro/` PR.
+4. **Judge.** `docs/retro/log.md` says which number each change should move. The next `/retro` compares, and
+   removes what did not help.
+
+A new session names the merged PRs that had no retrospective yet. Agent minutes and tokens exist only on the
+machine that ran the agents.
 
 ## Starting
 
