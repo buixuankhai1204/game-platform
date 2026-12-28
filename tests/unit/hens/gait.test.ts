@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest';
 import {
   bend,
   farmerPose,
+  followed,
   foot,
   FARMER_STRIDE,
   HEN_STRIDE,
   henPose,
   HOP,
+  pecked,
 } from '../../../src/logic/hens/gait';
 import { PICKED_LOOKS_ALIKE_WITHIN_SECONDS } from '../../../src/logic/hens/rules';
 
@@ -37,6 +39,20 @@ describe('gait', () => {
     expect(HOP.seconds).toBeLessThan(PICKED_LOOKS_ALIKE_WITHIN_SECONDS);
     expect(henPose(0, 'stand', 0, HOP.seconds / 2).hop).toBeCloseTo(HOP.height);
     expect(henPose(1, 'walk', 0, PICKED_LOOKS_ALIKE_WITHIN_SECONDS)).toEqual(henPose(1, 'walk', 0));
+  });
+
+  it('turns a walker the way she went and settles her when she stops', () => {
+    const start = { x: 0, z: 0, heading: 2, walked: 1, effort: 0 };
+    const gone = followed(start, { x: 0.3, z: 0 }, 1);
+    expect(gone).toMatchObject({ heading: Math.PI / 2, walked: 1.3, effort: 1 });
+    expect(followed(gone, gone, 1)).toMatchObject({ heading: Math.PI / 2, effort: 0 });
+  });
+
+  it('times each peck from its start', () => {
+    const first = pecked(new Map(), [{ id: 3, mode: 'peck' }], 0.1);
+    expect(first.get(3)).toBe(0);
+    expect(pecked(first, [{ id: 3, mode: 'peck' }], 0.1).get(3)).toBeCloseTo(0.1);
+    expect(pecked(first, [{ id: 3, mode: 'walk' }], 0.1).size).toBe(0);
   });
 
   it('bends a knee so that the ankle lands where the foot is', () => {

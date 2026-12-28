@@ -1,8 +1,6 @@
 import {
   BoxGeometry,
-  CapsuleGeometry,
   Color,
-  ConeGeometry,
   DirectionalLight,
   HemisphereLight,
   InstancedMesh,
@@ -16,12 +14,10 @@ import {
   Raycaster,
   RingGeometry,
   Scene,
-  SphereGeometry,
   Vector2,
   Vector3,
   WebGLRenderer,
 } from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   CAMERA_FOV_DEGREES,
   frame,
@@ -33,13 +29,15 @@ import {
   FENCE_HEIGHT,
   FENCE_POST_WIDTH,
   FULL_PIXEL_RATIO,
-  HEN_LENGTH,
   MOST_HENS,
   YARD,
 } from '../logic/hens/rules';
 import type { Hen } from '../logic/hens/flock';
+import { followed, HOP, hopHeight, pecked, type Walker } from '../logic/hens/gait';
 import type { Marks } from '../logic/hens/picking';
 import type { Spot } from '../logic/hens/steering';
+import { createFarmer } from './farmer-model';
+import { createHenFlock } from './hen-model';
 
 export interface View {
   resize(): void;
@@ -54,11 +52,10 @@ export interface View {
   toGround(pixel: { x: number; y: number }): Spot | null;
 }
 
-export const HEN_MIDDLE_HEIGHT = 0.3;
+export const HEN_MIDDLE_HEIGHT = 0.36;
 
 const POSTS_APART = 1.2;
 const RAIL = { thickness: 0.06, depth: 0.1, heights: [0.35, 0.8] };
-const HOP = { seconds: 0.5, height: 0.5 };
 const RING_HEIGHT = 0.02;
 
 function ground(width: number, length: number, color: number, y: number): Mesh {
@@ -123,30 +120,6 @@ function fence(): InstancedMesh {
   return mesh;
 }
 
-export function createHenDrawing() {
-  const body = new SphereGeometry(HEN_LENGTH / 2)
-    .scale(0.75, 0.7, 1)
-    .translate(0, HEN_MIDDLE_HEIGHT, 0);
-  const head = new SphereGeometry(0.14).translate(0, 0.62, 0.3);
-  const brown = new MeshLambertMaterial({ color: 0xa0522d });
-  const mesh = new InstancedMesh(mergeGeometries([body, head]), brown, MOST_HENS);
-  mesh.frustumCulled = false;
-  mesh.count = 0;
-  const place = new Object3D();
-  return {
-    mesh,
-    show(hens: readonly Hen[], lift: (id: number) => number = () => 0) {
-      mesh.count = hens.length;
-      hens.forEach(({ id, x, z }, i) => {
-        place.position.set(x, lift(id), z);
-        place.updateMatrix();
-        mesh.setMatrixAt(i, place.matrix);
-      });
-      mesh.instanceMatrix.needsUpdate = true;
-    },
-  };
-}
-
 function ring(inner: number, outer: number, color: number) {
   const mesh = new InstancedMesh(
     new RingGeometry(inner, outer, 32).rotateX(-Math.PI / 2),
@@ -171,20 +144,6 @@ function ring(inner: number, outer: number, color: number) {
   };
 }
 
-function farmerShape(): Object3D {
-  const body = new Mesh(
-    new CapsuleGeometry(0.3, 0.6, 6, 16),
-    new MeshLambertMaterial({ color: 0x2f5fb3 }),
-  );
-  body.position.y = 0.6;
-  const hat = new Mesh(
-    new ConeGeometry(0.42, 0.3, 16),
-    new MeshLambertMaterial({ color: 0xf0d264 }),
-  );
-  hat.position.y = 1.35;
-  return new Object3D().add(body, hat);
-}
-
 export function createView(container: HTMLElement): View | null {
   const canvas = document.createElement('canvas');
   const context = canvas.getContext('webgl2', { antialias: true });
@@ -203,14 +162,18 @@ export function createView(container: HTMLElement): View | null {
     ground(YARD.width, YARD.length, 0xa8b95c, 0),
     fence(),
   );
-  const hens = createHenDrawing();
-  const farmer = farmerShape();
+  const hens = createHenFlock();
+  const farmer = createFarmer();
   const white = ring(0.46, 0.56, 0xffffff);
   const red = ring(0.4, 0.64, 0xd81e1e);
   const yellow = ring(0.46, 0.56, 0xffd21f);
-  scene.add(hens.mesh, farmer, white.mesh, red.mesh, yellow.mesh);
+  scene.add(hens.object, farmer.object, white.mesh, red.mesh, yellow.mesh);
   const hops = new Map<number, number>();
-  const lift = (id: number) => HOP.height * Math.sin((Math.PI * (hops.get(id) ?? 0)) / HOP.seconds);
+  const lift = (id: number) => hopHeight(hops.get(id));
+  let pecks = new Map<number, number>();
+  let walker: Walker | undefined;
+  let flockDrawn: readonly Hen[] = [];
+  let unseen = 0;
   const raycaster = new Raycaster();
   const floor = new Plane(new Vector3(0, 1, 0), 0);
 
@@ -230,11 +193,23 @@ export function createView(container: HTMLElement): View | null {
       camera.lookAt(framing.target.x, framing.target.y, framing.target.z);
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld();
+      if (walker?.walked === 0) walker = undefined;
     },
     animate: (frame) => renderer.setAnimationLoop(frame),
     draw(at, flock, marks) {
-      farmer.position.set(at.x, 0, at.z);
-      hens.show(flock, lift);
+      const facing = side === 'short' ? 0 : Math.PI / 2;
+      walker = followed(walker ?? { ...at, heading: facing, walked: 0, effort: 0 }, at, unseen);
+      if (flock !== flockDrawn) pecks = pecked(pecks, flock, unseen);
+      flockDrawn = flock;
+      unseen = 0;
+      farmer.show(walker);
+      hens.show(
+        flock.map((hen) => ({
+          ...hen,
+          pecking: pecks.get(hen.id) ?? 0,
+          sincePick: hops.get(hen.id),
+        })),
+      );
       white.show(flock, [marks.white]);
       red.show(flock, [marks.red]);
       yellow.show(flock, marks.yellow);
@@ -242,12 +217,16 @@ export function createView(container: HTMLElement): View | null {
     },
     hop: (id) => hops.set(id, 0),
     step(seconds) {
+      unseen += seconds;
       for (const [id, time] of hops) {
         if (time + seconds < HOP.seconds) hops.set(id, time + seconds);
         else hops.delete(id);
       }
     },
-    reset: () => hops.clear(),
+    reset() {
+      hops.clear();
+      walker = undefined;
+    },
     lift,
     side: () => side,
     toScreen(point) {

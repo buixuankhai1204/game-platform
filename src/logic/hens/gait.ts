@@ -1,9 +1,16 @@
-export type Mode = 'walk' | 'stand' | 'peck';
+import type { Mode } from './kinds';
+import type { Spot } from './steering';
 
 export interface Stride {
   cycle: number;
   grounded: number;
   lift: number;
+}
+
+export interface Walker extends Spot {
+  heading: number;
+  walked: number;
+  effort: number;
 }
 
 export interface Foot {
@@ -16,6 +23,7 @@ export const FARMER_STRIDE: Stride = { cycle: 1.5, grounded: 0.45, lift: 0.2 };
 export const HOP = { seconds: 0.5, height: 0.5 };
 export const PECK_SECONDS = 0.8;
 
+const EFFORT_SECONDS = 0.12;
 const STILL: Foot = { forward: 0, lift: 0 };
 const HEAD_HOLD = 0.65;
 const HEAD_REACH = HEAD_HOLD * HEN_STRIDE.cycle * 0.25;
@@ -71,6 +79,27 @@ export function farmerPose(walked: number, effort: number) {
     arms: feet.map(({ forward }) => (-0.8 * forward) / half),
     lean: 0.12 * effort,
   };
+}
+
+export function followed(last: Walker, { x, z }: Spot, seconds: number): Walker {
+  const distance = Math.hypot(x - last.x, z - last.z);
+  const change = (distance > 0 ? seconds : -seconds) / EFFORT_SECONDS;
+  return {
+    x,
+    z,
+    heading: distance > 0 ? Math.atan2(x - last.x, z - last.z) : last.heading,
+    walked: last.walked + distance,
+    effort: Math.min(Math.max(last.effort + change, 0), 1),
+  };
+}
+
+export function pecked(
+  times: ReadonlyMap<number, number>,
+  hens: readonly { id: number; mode: Mode }[],
+  seconds: number,
+): Map<number, number> {
+  const pecking = hens.filter((hen) => hen.mode === 'peck');
+  return new Map(pecking.map(({ id }) => [id, (times.get(id) ?? -seconds) + seconds]));
 }
 
 export function bend(forward: number, drop: number, thigh: number, shin: number) {

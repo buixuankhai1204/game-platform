@@ -15,7 +15,8 @@ import {
   Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { henPose, type Mode } from '../logic/hens/gait';
+import { henPose } from '../logic/hens/gait';
+import type { Mode } from '../logic/hens/kinds';
 import { MOST_HENS } from '../logic/hens/rules';
 
 export type Ring = [y: number, z: number, wide: number, tall: number, x?: number];

@@ -16,11 +16,14 @@ const hen = (x: number): HenLook => ({
 const drawn = (flock: ReturnType<typeof createHenFlock>) =>
   flock.object.children as InstancedMesh[];
 
-it('draws 5 and 30 hens as the same number of objects', () => {
+it('draws 5 and 30 hens as the same number of objects, each in her place', () => {
   const flock = createHenFlock();
   const counts = [5, MOST_HENS, 6].map((count) => {
     flock.show(Array.from({ length: count }, (_, i) => hen(i)));
     expect(drawn(flock).map((mesh) => mesh.count)).toEqual([count, count, count * 2, count * 2]);
+    const matrix = new Matrix4();
+    drawn(flock)[0]!.getMatrixAt(count - 1, matrix);
+    expect(new Vector3().setFromMatrixPosition(matrix).x).toBeCloseTo(count - 1);
     return drawn(flock).length;
   });
   expect(new Set(counts).size).toBe(1);
