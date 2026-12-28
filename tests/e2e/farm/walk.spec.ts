@@ -61,7 +61,11 @@ test('a finger walks the farmer to it, a second one is ignored', async ({ browse
   for (const size of [PHONE, { width: 667, height: 375 }]) {
     await page.setViewportSize(size);
     await expect.poll(async () => (await state(page)).width).toBe(size.width);
+    const { hens } = await state(page);
     const first = { x: size.width * 0.3, y: size.height * 0.7 };
+    while (hens.some(({ screen }) => Math.hypot(screen.x - first.x, screen.y - first.y) <= 28)) {
+      first.x += 10;
+    }
     await send('touchStart', first);
     await send('touchStart', first, { x: size.width * 0.8, y: size.height * 0.3 });
     await expect.poll(offBy(page, first)).toBeLessThan(1);
