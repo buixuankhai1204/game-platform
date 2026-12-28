@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   bend,
+  drawnHen,
+  type DrawnHen,
   farmerPose,
   followed,
   foot,
@@ -8,7 +10,6 @@ import {
   HEN_STRIDE,
   henPose,
   HOP,
-  pecked,
 } from '../../../src/logic/hens/gait';
 import { PICKED_LOOKS_ALIKE_WITHIN_SECONDS } from '../../../src/logic/hens/rules';
 
@@ -22,23 +23,64 @@ describe('gait', () => {
     }
   });
 
-  it('moves legs with distance, not with time, and only when walking', () => {
-    expect(henPose(0.13, 'walk', 0).feet).toEqual(henPose(0.13, 'walk', 9).feet);
-    expect(henPose(0.13, 'walk', 0).feet).not.toEqual(henPose(0.21, 'walk', 0).feet);
-    expect(henPose(0.13, 'stand', 0)).toEqual(henPose(0.21, 'stand', 0));
-    expect(farmerPose(0.4, 0)).toEqual({ ...farmerPose(0.9, 0), arms: expect.any(Array) });
+  const hen = { x: 0, z: 0, heading: 0, mode: 'walk' as const };
+  const after = (seconds: number, step: (time: number) => Partial<typeof hen>) => {
+    const frames: DrawnHen[] = [drawnHen(undefined, { ...hen, ...step(0) }, 0)];
+    for (let time = 1 / 60; time <= seconds; time += 1 / 60) {
+      frames.push(drawnHen(frames.at(-1), { ...hen, ...step(time) }, 1 / 60));
+    }
+    return frames;
+  };
+
+  it('moves legs with distance, not with time', () => {
+    expect(henPose(0.13, 1, 0)).toEqual(henPose(0.13, 1, 0));
+    expect(henPose(0.13, 1, 0).feet).not.toEqual(henPose(0.21, 1, 0).feet);
+    expect(JSON.stringify(henPose(0.13, 0, 0))).toBe(JSON.stringify(henPose(0.21, 0, 0)));
+    expect(JSON.stringify(farmerPose(0.4, 0))).toBe(JSON.stringify(farmerPose(0.9, 0)));
   });
 
-  it('lowers the head only while pecking', () => {
-    expect(henPose(0, 'peck', 0.28).neck).toBeGreaterThan(1);
-    expect(henPose(0, 'walk', 0.28).neck).toBe(0);
-    expect(henPose(0, 'peck', 0).neck).toBe(0);
+  it('turns a hen round over several frames and fades her walk out', () => {
+    const frames = after(2, (time) => {
+      if (time < 0.5) return { z: time };
+      return { z: 0.5 - (Math.min(time, 1.5) - 0.5), heading: Math.PI };
+    });
+    for (const [at, frame] of frames.slice(1).entries()) {
+      expect(Math.abs(frame.heading - frames[at]!.heading)).toBeLessThan(0.2);
+      expect(Math.abs(frame.effort - frames[at]!.effort)).toBeLessThan(0.2);
+    }
+    expect(Math.abs(frames[60]!.heading)).toBeCloseTo(Math.PI);
+    expect(frames.at(-1)!.effort).toBe(0);
+  });
+
+  it.each([1, 3, 6, 11])('does not tremble when her heading flips every %i frames', (held) => {
+    const flips = (time: number) => Math.floor((time * 60 + 0.5) / held) % 2;
+    let z = 0;
+    const frames = after(1.8, (time) => {
+      z += (time === 0 ? 0 : flips(time) ? -1 : 1) * (1.8 / 60);
+      return { z, heading: flips(time) * Math.PI };
+    });
+    const turns = frames.slice(1).map((frame, at) => frame.heading - frames[at]!.heading);
+    expect(turns.reduce((sum, turn) => sum + Math.abs(turn), 0)).toBeLessThan(0.1);
+  });
+
+  it('lets a peck cut short rise over a few frames', () => {
+    const frames = after(0.6, (time) => ({ mode: time < 0.3 ? 'peck' : 'walk' }) as typeof hen);
+    expect(Math.max(...frames.map((frame) => frame.dip))).toBeGreaterThan(0.9);
+    for (const [at, frame] of frames.slice(1).entries()) {
+      expect(frames[at]!.dip - frame.dip).toBeLessThan(0.2);
+    }
+    expect(frames.at(-1)!.dip).toBe(0);
+  });
+
+  it('lowers the head only with the dip', () => {
+    expect(henPose(0, 0, 1).neck).toBeGreaterThan(1);
+    expect(henPose(0, 0, 0).neck).toBe(0);
   });
 
   it('hops after a pick, then poses like any other hen', () => {
     expect(HOP.seconds).toBeLessThan(PICKED_LOOKS_ALIKE_WITHIN_SECONDS);
-    expect(henPose(0, 'stand', 0, HOP.seconds / 2).hop).toBeCloseTo(HOP.height);
-    expect(henPose(1, 'walk', 0, PICKED_LOOKS_ALIKE_WITHIN_SECONDS)).toEqual(henPose(1, 'walk', 0));
+    expect(henPose(0, 0, 0, HOP.seconds / 2).hop).toBeCloseTo(HOP.height);
+    expect(henPose(1, 1, 0, PICKED_LOOKS_ALIKE_WITHIN_SECONDS)).toEqual(henPose(1, 1, 0));
   });
 
   it('turns a walker the way she went and settles her when she stops', () => {
@@ -46,13 +88,8 @@ describe('gait', () => {
     const gone = followed(start, { x: 0.3, z: 0 }, 1);
     expect(gone).toMatchObject({ heading: Math.PI / 2, walked: 1.3, effort: 1 });
     expect(followed(gone, gone, 1)).toMatchObject({ heading: Math.PI / 2, effort: 0 });
-  });
-
-  it('times each peck from its start', () => {
-    const first = pecked(new Map(), [{ id: 3, mode: 'peck' }], 0.1);
-    expect(first.get(3)).toBe(0);
-    expect(pecked(first, [{ id: 3, mode: 'peck' }], 0.1).get(3)).toBeCloseTo(0.1);
-    expect(pecked(first, [{ id: 3, mode: 'walk' }], 0.1).size).toBe(0);
+    const turning = followed(gone, { x: 0, z: 0 }, 1 / 60);
+    expect(Math.abs(turning.heading - gone.heading)).toBeLessThan(0.25);
   });
 
   it('bends a knee so that the ankle lands where the foot is', () => {
