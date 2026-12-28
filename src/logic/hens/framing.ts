@@ -1,4 +1,4 @@
-import { FENCE_HEIGHT, YARD } from './rules';
+import { FENCE_HEIGHT, FENCE_POST_WIDTH, YARD } from './rules';
 
 export type ViewSide = 'short' | 'long';
 
@@ -31,9 +31,9 @@ const AXES = {
 const OUTLINE: Point3[] = [-1, 1].flatMap((i) =>
   [-1, 1].flatMap((j) =>
     [0, FENCE_HEIGHT].map((y) => ({
-      x: (i * YARD.width) / 2,
+      x: (i * (YARD.width + FENCE_POST_WIDTH)) / 2,
       y,
-      z: (j * YARD.length) / 2,
+      z: (j * (YARD.length + FENCE_POST_WIDTH)) / 2,
     })),
   ),
 );

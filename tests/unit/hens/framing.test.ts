@@ -1,10 +1,19 @@
 import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { CAMERA_FOV_DEGREES, frame } from '../../../src/logic/hens/framing';
-import { FENCE_HEIGHT, HEN_LENGTH, HUD_BAR_PX, YARD } from '../../../src/logic/hens/rules';
+import {
+  FENCE_HEIGHT,
+  FENCE_POST_WIDTH,
+  HEN_LENGTH,
+  HUD_BAR_PX,
+  SMALLEST_FAR_HEN_PX,
+  YARD,
+} from '../../../src/logic/hens/rules';
 
 const x = YARD.width / 2;
 const z = YARD.length / 2;
+const outerX = x + FENCE_POST_WIDTH / 2;
+const outerZ = z + FENCE_POST_WIDTH / 2;
 
 function screen(width: number, height: number) {
   const framing = frame(width, height, HUD_BAR_PX);
@@ -24,6 +33,9 @@ const WINDOWS = [
   [667, 375, 'long'],
   [768, 1024, 'short'],
   [1440, 900, 'long'],
+  [1024, 1366, 'short'],
+  [2560, 1440, 'long'],
+  [3840, 2160, 'long'],
 ] as const;
 
 describe.each(WINDOWS)('a %i by %i window', (width, height, side) => {
@@ -36,8 +48,8 @@ describe.each(WINDOWS)('a %i by %i window', (width, height, side) => {
   });
 
   it('shows ground and fence whole below the bar, and fills the room it has', () => {
-    const points = [-x, x].flatMap((px) =>
-      [-z, z].flatMap((pz) => [0, FENCE_HEIGHT].map((py) => pixel(px, py, pz))),
+    const points = [-outerX, outerX].flatMap((px) =>
+      [-outerZ, outerZ].flatMap((pz) => [0, FENCE_HEIGHT].map((py) => pixel(px, py, pz))),
     );
     const left = Math.min(...points.map((p) => p.x));
     const right = width - Math.max(...points.map((p) => p.x));
@@ -53,13 +65,13 @@ describe.each([
   [375, 667],
   [667, 375],
 ])('a %i by %i phone', (width, height) => {
-  it('draws a hen length at the far fence at least 20 CSS px long', () => {
+  it('draws a hen length at the far fence at least the smallest readable length', () => {
     const { framing, pixel } = screen(width, height);
     const half = HEN_LENGTH / 2;
     const [a, b] =
       framing.side === 'short'
         ? [pixel(-half, 0, -z), pixel(half, 0, -z)]
         : [pixel(-x, 0, -half), pixel(-x, 0, half)];
-    expect(Math.hypot(b.x - a.x, b.y - a.y)).toBeGreaterThanOrEqual(20);
+    expect(Math.hypot(b.x - a.x, b.y - a.y)).toBeGreaterThanOrEqual(SMALLEST_FAR_HEN_PX);
   });
 });

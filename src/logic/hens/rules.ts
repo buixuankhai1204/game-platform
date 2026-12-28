@@ -1,11 +1,13 @@
 export const YARD = { width: 9, length: 14 };
 export const FENCE_HEIGHT = 0.7;
+export const FENCE_POST_WIDTH = 0.14;
 
 export const FIRST_LEVEL_HENS = 5;
 export const MOST_HENS = 30;
 
 export const FARMER_SPEED = 3;
 export const HEN_LENGTH = 0.8;
+export const SMALLEST_FAR_HEN_PX = 20;
 export const HEN_SPEED_LIMIT = 2;
 export const HEN_SPEEDS = { wanderer: 0.8, dawdler: 0.5, sprinter: 1.8, shy: 1.2 };
 export const KIND_MIX = ['wanderer', 'wanderer', 'dawdler', 'sprinter', 'shy'] as const;
@@ -17,7 +19,9 @@ export const PECK_AT_LEAST_EVERY_SECONDS = 15;
 export const REACH = 1.2;
 export const TOUCH_REACH_PX = 28;
 export const PICK_GAP_SECONDS = 0.6;
+export const PICKED_LOOKS_ALIKE_WITHIN_SECONDS = 0.6;
 export const ROUND_OVER_WAIT_SECONDS = 0.5;
+export const NEXT_ROUND_WITHIN_SECONDS = 1;
 
 export const LONGEST_STEP_SECONDS = 1 / 30;
 export const LONGEST_FRAME_SECONDS = 0.25;

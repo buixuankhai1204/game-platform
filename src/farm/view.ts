@@ -14,7 +14,13 @@ import {
   WebGLRenderer,
 } from 'three';
 import { CAMERA_FOV_DEGREES, frame, type Point3, type ViewSide } from '../logic/hens/framing';
-import { FENCE_HEIGHT, FULL_PIXEL_RATIO, HUD_BAR_PX, YARD } from '../logic/hens/rules';
+import {
+  FENCE_HEIGHT,
+  FENCE_POST_WIDTH,
+  FULL_PIXEL_RATIO,
+  HUD_BAR_PX,
+  YARD,
+} from '../logic/hens/rules';
 
 export interface View {
   resize(): void;
@@ -23,7 +29,6 @@ export interface View {
   toScreen(point: Point3): { x: number; y: number };
 }
 
-const POST = 0.14;
 const POSTS_APART = 1.2;
 const RAIL = { thickness: 0.06, depth: 0.1, heights: [0.35, 0.8] };
 
@@ -59,7 +64,14 @@ function fence(): InstancedMesh {
     const posts = Math.ceil(length / POSTS_APART);
     for (let i = 0; i < posts; i++) {
       const along = i / posts;
-      part(from[0] + dx * along, FENCE_HEIGHT / 2, from[1] + dz * along, POST, FENCE_HEIGHT, POST);
+      part(
+        from[0] + dx * along,
+        FENCE_HEIGHT / 2,
+        from[1] + dz * along,
+        FENCE_POST_WIDTH,
+        FENCE_HEIGHT,
+        FENCE_POST_WIDTH,
+      );
     }
     for (const height of RAIL.heights) {
       part(

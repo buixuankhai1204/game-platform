@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { SMALLEST_FAR_HEN_PX } from '../../../src/logic/hens/rules';
 import { watchForProblems } from '../support';
 import { evidence, open, state } from './support';
 
@@ -31,7 +32,7 @@ for (const size of [PHONE, { width: 667, height: 375 }, { width: 768, height: 10
     await open(page);
     await expectWholeYard(page, size);
     if (size.width === 375 || size.height === 375) {
-      expect((await state(page)).farHenLength).toBeGreaterThanOrEqual(20);
+      expect((await state(page)).farHenLength).toBeGreaterThanOrEqual(SMALLEST_FAR_HEN_PX);
     }
     if (size === PHONE) await evidence(page, 'yard-375');
     if (size === WIDE) await evidence(page, 'yard-wide');
