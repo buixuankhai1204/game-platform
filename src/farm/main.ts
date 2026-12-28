@@ -1,7 +1,8 @@
-import { FARMER_START, startingFlock, type Hen } from '../logic/hens/flock';
-import { advance, startGame, type GameEvent } from '../logic/hens/game';
+import { FARMER_START, startingFlock, stepFlock, type Hen } from '../logic/hens/flock';
+import { advance, levelReached, startGame, type GameEvent } from '../logic/hens/game';
 import { marks, ringedHen, touchedHen } from '../logic/hens/picking';
 import { HEN_LENGTH, YARD } from '../logic/hens/rules';
+import { readSave, writeSave } from '../logic/hens/save';
 import { steps, turned, walk, walkTowards, type Spot } from '../logic/hens/steering';
 import { fromKeys } from '../logic/movement';
 import { createHud } from './hud';
@@ -63,6 +64,8 @@ function measure(view: View, container: HTMLElement, farmer: Spot, hens: Hen[]) 
   };
 }
 
+const storage = () => localStorage;
+
 const NAMES = { playing: 'Playing', won: 'Won', lost: 'Lost' };
 
 function open(container: HTMLElement, message: HTMLElement, overlay: HTMLElement) {
@@ -73,7 +76,7 @@ function open(container: HTMLElement, message: HTMLElement, overlay: HTMLElement
     return;
   }
   const hud = createHud(overlay);
-  let game = startGame(1);
+  let game = startGame(readSave(storage).level);
   let farmer = FARMER_START;
   let hens = startingFlock(game.round.hens, Math.random);
   let last: number | undefined;
@@ -87,6 +90,9 @@ function open(container: HTMLElement, message: HTMLElement, overlay: HTMLElement
       farmer = FARMER_START;
       hens = startingFlock(next.round.hens, Math.random);
       view.reset();
+    }
+    if (next.name === 'won' && game.name !== 'won') {
+      writeSave(storage, { level: levelReached(next) });
     }
     game = next;
   };
@@ -126,7 +132,9 @@ function open(container: HTMLElement, message: HTMLElement, overlay: HTMLElement
   view.animate((now) => {
     for (const step of steps((now - (last ?? now)) / 1000)) {
       view.step(step);
-      if (game.name === 'playing') farmer = move(farmer, input, view, step);
+      if (game.name !== 'playing') continue;
+      farmer = move(farmer, input, view, step);
+      hens = stepFlock(hens, farmer, step, Math.random);
     }
     last = now;
     show();

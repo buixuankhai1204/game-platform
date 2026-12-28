@@ -1,11 +1,12 @@
-import type { Game } from '../logic/hens/game';
+import { levelReached, type Game } from '../logic/hens/game';
 
 function write(element: Element, text: string) {
   if (element.textContent !== text) element.textContent = text;
 }
 
 function panelLines(game: Game, untouched: boolean): [string, string] | null {
-  if (game.name === 'won') return [`Level ${game.level} done!`, 'Tap or space to play again'];
+  if (game.name === 'won')
+    return [`Level ${game.level} done!`, `Tap or space for level ${levelReached(game)}`];
   if (game.name === 'lost') return ['Same hen twice!', 'Tap or space to try again'];
   if (game.level === 1 && untouched) {
     return ['Pick every hen once', 'Arrows + space, or hold + tap'];
