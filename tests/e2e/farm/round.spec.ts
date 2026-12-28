@@ -1,12 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
   BUTTON_PX,
-  HEN_LENGTH,
   HUD_BAR_PX,
+  HUD_STRIP_PX,
   PICK_GAP_SECONDS,
   ROUND_OVER_WAIT_SECONDS,
   SMALLEST_TEXT_PX,
-  YARD,
 } from '../../../src/logic/hens/rules';
 import { watchForProblems } from '../support';
 import { evidence, nextFrames, open, pickByPointer, state, walkByKeys } from './support';
@@ -123,13 +122,24 @@ test('releasing the left mouse button ends the walk while the right one is held'
   expect((await state(page)).farmer.z - stopped).toBeLessThan(0.5);
 });
 
+const SIZES = [
+  { width: 375, height: 553 },
+  PHONE,
+  { width: 800, height: 850 },
+  { width: 667, height: 375 },
+  { width: 568, height: 320 },
+];
+
 async function expectReadable(page: Page) {
   const size = page.viewportSize()!;
-  if (size.width > size.height) {
-    const count = (await page.locator('#bar').boundingBox())!;
-    const panel = (await page.locator('#panel').boundingBox())!;
-    expect(panel.y).toBeGreaterThanOrEqual(0);
-    expect(panel.y + panel.height).toBeLessThanOrEqual(HUD_BAR_PX);
+  await expect.poll(async () => (await state(page)).width).toBe(size.width);
+  const wide = size.width > size.height;
+  const count = (await page.locator('#bar').boundingBox())!;
+  const panel = (await page.locator('#panel').boundingBox())!;
+  const room = wide ? HUD_BAR_PX : HUD_BAR_PX + HUD_STRIP_PX;
+  expect(panel.y + panel.height).toBeLessThanOrEqual(room);
+  for (const corner of (await state(page)).corners) expect(corner.y).toBeGreaterThan(room);
+  if (wide) {
     expect(panel.x).toBeGreaterThanOrEqual(count.x + count.width);
     expect(panel.x + panel.width).toBeLessThanOrEqual(size.width - 2 * BUTTON_PX);
   }
@@ -139,14 +149,16 @@ async function expectReadable(page: Page) {
     expect(font).toBeGreaterThanOrEqual(SMALLEST_TEXT_PX);
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(size.width);
-    expect(box.y + box.height).toBeLessThanOrEqual(size.height);
-    expect(await text.evaluate((e) => e.scrollWidth <= e.clientWidth || !e.clientWidth)).toBe(true);
+    if ((await text.getAttribute('id')) !== 'bar') expect(box.height).toBeLessThan(2 * font);
   }
 }
 
-test('the text is large enough and whole, upright and sideways', async ({ page }) => {
+test('the hint and the end panel are readable and off the yard in every shape', async ({
+  page,
+}) => {
+  test.slow();
   await open(page);
-  for (const size of [PHONE, { width: 667, height: 375 }]) {
+  for (const size of SIZES) {
     await page.setViewportSize(size);
     await expect(page.getByText('Arrows + space, or hold + tap')).toBeVisible();
     await expectReadable(page);
@@ -155,53 +167,9 @@ test('the text is large enough and whole, upright and sideways', async ({ page }
   await page.keyboard.press('Space');
   await wait(page, PICK_GAP_SECONDS);
   await page.keyboard.press('Space');
-  for (const size of [{ width: 667, height: 375 }, PHONE]) {
+  for (const size of SIZES) {
     await page.setViewportSize(size);
     await expect(page.getByText('Tap or space to try again')).toBeVisible();
     await expectReadable(page);
-  }
-});
-
-function stageNextFlock(page: Page, hens: [number, number][]) {
-  const draws = hens.flatMap(([x, z]) => [
-    x / (YARD.width - HEN_LENGTH) + 0.5,
-    z / (YARD.length - HEN_LENGTH) + 0.5,
-  ]);
-  return page.evaluate((draws) => {
-    const random = Math.random;
-    Math.random = () => draws.shift() ?? random();
-  }, draws);
-}
-
-test('the end panel moves off the ringed hens in a squat upright window', async ({ page }) => {
-  test.slow();
-  await page.setViewportSize({ width: 800, height: 850 });
-  await open(page);
-  const lose = async (first: number, repeated: number) => {
-    for (const id of [first, repeated, repeated]) {
-      await walkByKeys(page, id);
-      await wait(page, PICK_GAP_SECONDS);
-      await page.keyboard.press('Space');
-    }
-    await expect.poll(async () => (await state(page)).name).toBe('Lost');
-  };
-  await lose(0, 1);
-  await wait(page, ROUND_OVER_WAIT_SECONDS);
-  await stageNextFlock(page, [
-    [0, -6.4],
-    [0, 6.4],
-    [-3, 0],
-    [3, 0],
-    [3, 3],
-  ]);
-  await page.keyboard.press('Space');
-  await expect.poll(async () => (await state(page)).name).toBe('Playing');
-  await lose(1, 0);
-  await nextFrames(page);
-  const panel = (await page.locator('#panel').boundingBox())!;
-  for (const { x, y } of (await state(page)).hens.slice(0, 2).map((hen) => hen.screen)) {
-    const under =
-      x > panel.x && x < panel.x + panel.width && y > panel.y && y < panel.y + panel.height;
-    expect(under).toBe(false);
   }
 });

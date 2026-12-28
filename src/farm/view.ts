@@ -22,13 +22,18 @@ import {
   WebGLRenderer,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CAMERA_FOV_DEGREES, frame, type Point3, type ViewSide } from '../logic/hens/framing';
+import {
+  CAMERA_FOV_DEGREES,
+  frame,
+  keptClear,
+  type Point3,
+  type ViewSide,
+} from '../logic/hens/framing';
 import {
   FENCE_HEIGHT,
   FENCE_POST_WIDTH,
   FULL_PIXEL_RATIO,
   HEN_LENGTH,
-  HUD_BAR_PX,
   MOST_HENS,
   YARD,
 } from '../logic/hens/rules';
@@ -218,7 +223,7 @@ export function createView(container: HTMLElement): View | null {
       if (width === 0 || height === 0) return;
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, FULL_PIXEL_RATIO));
       renderer.setSize(width, height, false);
-      const framing = frame(width, height, HUD_BAR_PX);
+      const framing = frame(width, height, keptClear(width, height));
       side = framing.side;
       camera.aspect = width / height;
       camera.position.copy(framing.position);
