@@ -1,6 +1,7 @@
 export const YARD = { width: 9, length: 14 };
 export const FENCE_HEIGHT = 0.7;
 export const FENCE_POST_WIDTH = 0.14;
+export const FARMER_HEIGHT = 1.75;
 
 export const FIRST_LEVEL_HENS = 5;
 export const MOST_HENS = 30;

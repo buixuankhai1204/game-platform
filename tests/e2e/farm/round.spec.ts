@@ -18,6 +18,16 @@ const wait = (page: Page, seconds: number) => page.waitForTimeout(seconds * 1000
 const picked = async (page: Page) => (await state(page)).picked;
 const places = async (page: Page) => (await state(page)).hens.map(({ x, z }) => [x, z]);
 
+const watchForHop = (page: Page) =>
+  page.evaluate(() => {
+    const seen = () => {
+      if (JSON.parse(document.body.dataset.state!).hens[0].lift > 0.2) {
+        document.body.dataset.hopped = 'true';
+      }
+    };
+    new MutationObserver(seen).observe(document.body, { attributeFilter: ['data-state'] });
+  });
+
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize(PHONE);
 });
@@ -29,11 +39,12 @@ test('a round is won with keys, and a later press starts another', async ({ page
   const hint = page.getByText('Pick every hen once');
   await expect(hint).toBeVisible();
   const before = await places(page);
+  await watchForHop(page);
   for (let id = 0; id < before.length; id++) {
     await wait(page, PICK_GAP_SECONDS);
     await pickByKeys(page, id);
     if (id === 0) {
-      await page.waitForFunction(() => JSON.parse(document.body.dataset.state!).hens[0].lift > 0.2);
+      await expect(page.locator('body')).toHaveAttribute('data-hopped', 'true');
       await expect(page.getByText('Picked 1/5')).toBeVisible();
       await expect(hint).toBeHidden();
       await expect.poll(async () => (await state(page)).hens[0]!.lift).toBe(0);

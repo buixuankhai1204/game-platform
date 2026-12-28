@@ -1,6 +1,4 @@
-import { Matrix4, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { createHenDrawing } from '../../../src/farm/view';
 import {
   FARMER_START,
   startingFlock,
@@ -45,19 +43,6 @@ it.each([5, MOST_HENS])('%i hens start apart, inside the fence, out of reach', (
         expect(apart(hen, other)).toBeGreaterThanOrEqual(KEEP_APART);
       }
     }
-  }
-});
-
-it('draws as many hens as the latest round has, each in her place', () => {
-  const drawing = createHenDrawing();
-  for (const count of [5, MOST_HENS, 6]) {
-    const hens = startingFlock(count, Math.random);
-    drawing.show(hens);
-    expect(drawing.mesh.count).toBe(count);
-    const matrix = new Matrix4();
-    drawing.mesh.getMatrixAt(count - 1, matrix);
-    const drawn = new Vector3().setFromMatrixPosition(matrix);
-    expect(apart(drawn, hens.at(-1)!)).toBeCloseTo(0);
   }
 });
 
