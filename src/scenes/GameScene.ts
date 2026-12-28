@@ -1,13 +1,17 @@
-import { Scene, type Physics, type Types } from 'phaser';
-import { velocityFor } from '../logic/movement';
+import { Input, Scene, type GameObjects, type Physics, type Types } from 'phaser';
+import { fromKeys, towards, velocity } from '../logic/movement';
+import { collect, isWon, label, type Round } from '../logic/round';
 
 const SPEED = 80;
+const POINTER_DEAD_ZONE = 3;
 const PLAYER_FRAME = 2;
 const COIN_FRAME = 3;
 
 export class GameScene extends Scene {
   private player!: Physics.Arcade.Sprite;
-  private cursors!: Types.Input.Keyboard.CursorKeys;
+  private cursors?: Types.Input.Keyboard.CursorKeys;
+  private status!: GameObjects.Text;
+  private round!: Round;
 
   constructor() {
     super('Game');
@@ -24,7 +28,8 @@ export class GameScene extends Scene {
 
     const objects = map.getObjectLayer('objects')?.objects ?? [];
     const spawn = objects.find((o) => o.name === 'spawn');
-    this.player = this.physics.add.sprite(spawn?.x ?? 24, spawn?.y ?? 24, 'tiles', PLAYER_FRAME);
+    if (!spawn) throw new Error('object "spawn" is missing from room.json');
+    this.player = this.physics.add.sprite(spawn.x ?? 0, spawn.y ?? 0, 'tiles', PLAYER_FRAME);
     this.player.setSize(12, 12);
     this.physics.add.collider(this.player, walls);
 
@@ -32,29 +37,48 @@ export class GameScene extends Scene {
     for (const o of objects.filter((o) => o.name === 'coin')) {
       coins.create(o.x ?? 0, o.y ?? 0, 'tiles', COIN_FRAME);
     }
-    const total = coins.getLength();
-    let collected = 0;
-    const score = this.add.text(20, 2, `Coins 0/${total}`, { fontSize: '10px' });
+    this.round = { collected: 0, total: coins.getLength() };
+    this.status = this.add.text(20, 2, label(this.round), { fontSize: '12px' });
     this.physics.add.overlap(this.player, coins, (_player, coin) => {
       (coin as Physics.Arcade.Sprite).destroy();
-      collected += 1;
-      score.setText(collected === total ? 'You win' : `Coins ${collected}/${total}`);
+      this.onCoin();
     });
 
-    const keyboard = this.input.keyboard;
-    if (!keyboard) throw new Error('keyboard input is disabled');
-    this.cursors = keyboard.createCursorKeys();
+    this.cursors = this.input.keyboard?.createCursorKeys();
   }
 
   update() {
-    const { left, right, up, down } = this.cursors;
-    const v = velocityFor(
-      { left: left.isDown, right: right.isDown, up: up.isDown, down: down.isDown },
-      SPEED,
-    );
+    const won = isWon(this.round);
+    const v = velocity(won ? { x: 0, y: 0 } : this.direction(), SPEED);
     this.player.setVelocity(v.x, v.y);
-    if (import.meta.env.DEV) {
-      document.body.dataset.player = `${Math.round(this.player.x)},${Math.round(this.player.y)}`;
+    if (import.meta.env.MODE !== 'production') {
+      const { x, y } = this.player;
+      document.body.dataset.state = JSON.stringify({ x, y, ...this.round });
     }
+  }
+
+  private direction() {
+    const pointer = this.input.activePointer;
+    if (pointer.isDown) {
+      const target = pointer.positionToCamera(this.cameras.main) as { x: number; y: number };
+      return towards(this.player, target, POINTER_DEAD_ZONE);
+    }
+    const c = this.cursors;
+    if (!c) return { x: 0, y: 0 };
+    return fromKeys({
+      left: c.left.isDown,
+      right: c.right.isDown,
+      up: c.up.isDown,
+      down: c.down.isDown,
+    });
+  }
+
+  private onCoin() {
+    this.round = collect(this.round);
+    this.status.setText(label(this.round));
+    if (!isWon(this.round)) return;
+    const restart = () => this.scene.restart();
+    this.input.once(Input.Events.POINTER_DOWN, restart);
+    this.input.keyboard?.once(`${Input.Keyboard.Events.KEY_DOWN}SPACE`, restart);
   }
 }

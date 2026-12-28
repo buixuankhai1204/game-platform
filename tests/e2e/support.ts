@@ -1,0 +1,39 @@
+import { expect, type Page } from '@playwright/test';
+
+export const GAME = { width: 320, height: 192 };
+
+export interface State {
+  x: number;
+  y: number;
+  collected: number;
+  total: number;
+}
+
+export function watchForProblems(page: Page): string[] {
+  const problems: string[] = [];
+  page.on('pageerror', (e) => problems.push(e.message));
+  page.on('console', (m) => {
+    const bad = m.type() === 'error' || m.type() === 'warning';
+    if (bad && !m.text().includes('GL Driver Message')) problems.push(m.text());
+  });
+  return problems;
+}
+
+export async function state(page: Page): Promise<State> {
+  const json = await page.locator('body').getAttribute('data-state');
+  return JSON.parse(json ?? '{}');
+}
+
+export async function open(page: Page) {
+  await page.goto('/');
+  await expect.poll(async () => (await state(page)).total).toBeGreaterThan(0);
+}
+
+export async function pointAt(page: Page, x: number, y: number) {
+  const box = await page.locator('canvas').boundingBox();
+  if (!box) throw new Error('no canvas');
+  await page.mouse.move(
+    box.x + (x / GAME.width) * box.width,
+    box.y + (y / GAME.height) * box.height,
+  );
+}
