@@ -14,7 +14,7 @@ import {
   walkUpAndTap,
 } from './support';
 
-const STILL_MS = 0.1;
+const STILL_MS = 0;
 const FRAME_MS = 1000 / 60;
 
 test.use({ viewport: { width: 375, height: 667 }, hasTouch: true });
@@ -60,6 +60,22 @@ async function openWithSounds(page: Page, quality: 'full' | 'lighter' = 'lighter
   await expect.poll(async () => (await heard(page)).decoded).toBe(3);
 }
 
+const playFrames = (page: Page, count: number, frameMs: number) =>
+  page.evaluate(
+    ([count, frameMs, stillMs]) =>
+      new Promise<void>((done) => {
+        let left = count!;
+        Object.assign(window, { frameMs });
+        const next = () => {
+          if (left-- > 0) return requestAnimationFrame(next);
+          Object.assign(window, { frameMs: stillMs });
+          done();
+        };
+        requestAnimationFrame(next);
+      }),
+    [count, frameMs, STILL_MS],
+  );
+
 async function walkUpTo(page: Page, id: number) {
   await walkByKeys(page, id, -REACH);
 }
@@ -84,10 +100,9 @@ test('a first pick is heard and throws feathers that are soon gone', async ({ pa
   expect((await heard(page)).started).toBe(1);
   expect((await state(page)).feathers).toBeGreaterThan(0);
 
-  await frameTakes(page, 8);
-  await frames(page, 6);
+  await playFrames(page, 12, FRAME_MS);
+  expect((await state(page)).feathers).toBeGreaterThan(0);
   await evidence(page, 'feathers');
-  await frameTakes(page, STILL_MS);
   await page.keyboard.press('p');
   await expect.poll(() => named(page)).toBe('Paused');
   expect((await heard(page)).stopped).toBe(1);

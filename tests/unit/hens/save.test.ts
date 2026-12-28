@@ -70,16 +70,17 @@ describe('what is kept', () => {
   });
 
   it('keeps the faster best of each level when another tab has written too', () => {
-    const held = { level: 3, bests: { 1: 900, 2: 500, 3: 700 } };
-    const stored = { level: 5, bests: { 1: 400, 2: 800, 4: 600 } };
+    const held = { level: 3, bests: { 1: 900, 2: 500, 3: 700 }, sound: false };
+    const stored = { level: 5, bests: { 1: 400, 2: 800, 4: 600 }, sound: true };
     expect(mergeSave(held, stored)).toEqual({
       level: 3,
       bests: { 1: 400, 2: 500, 3: 700, 4: 600 },
+      sound: false,
     });
   });
 
   it('holds on to its bests when nothing can be read back', () => {
-    const held = { level: 2, bests: { 1: 900 } };
+    const held = { level: 2, bests: { 1: 900 }, sound: false };
     expect(mergeSave(held, readSave(refuse))).toEqual(held);
   });
 
