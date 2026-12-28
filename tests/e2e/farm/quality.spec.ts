@@ -9,6 +9,7 @@ import {
   loaded,
   open,
   ownFrameClock,
+  skipDrawing,
   state,
   walkUpAndTap,
   type FarmState,
@@ -27,6 +28,7 @@ test('slow play makes the picture lighter and keeps the round, a pause does not'
 }) => {
   test.slow();
   const problems = watchForProblems(page);
+  if (!process.env.EVIDENCE_DIR) await skipDrawing(page);
   await page.goto('/');
   await loaded(page);
   await walkUpAndTap(page);
@@ -69,66 +71,71 @@ test('slow play makes the picture lighter and keeps the round, a pause does not'
   expect(problems).toEqual([]);
 });
 
-test('the freeze while the farm is first drawn does not count as slow play', async ({ page }) => {
-  await page.addInitScript(() => {
-    const takes: number[] = [];
-    Object.assign(window, { takes, drawnOnce: false });
-    Object.defineProperty(window, 'frameMs', { get: () => takes.shift() ?? 1000 / 60, set() {} });
-    const read = WebGL2RenderingContext.prototype.readPixels;
-    WebGL2RenderingContext.prototype.readPixels = function (...given: unknown[]) {
-      Object.assign(window, { drawnOnce: true });
-      takes.push(5000, ...Array<number>(16).fill(100));
-      read.apply(this, given as Parameters<typeof read>);
-    };
-  });
-  await page.goto('/');
-  await loaded(page);
-  await page.waitForFunction(
-    () => {
-      const { drawnOnce, takes } = window as unknown as { drawnOnce: boolean; takes: number[] };
-      return drawnOnce && takes.length === 0;
-    },
-    undefined,
-    { polling: 100 },
-  );
-  await frames(page, 2);
-  expect((await state(page)).quality).toBe('full');
-});
+test.describe('counting frames', () => {
+  test.use({ viewport: { width: 320, height: 480 }, deviceScaleFactor: 1 });
+  test.beforeEach(({ page }) => skipDrawing(page));
 
-test('a long wait in a hidden tab does not count as slow play', async ({ page }) => {
-  await page.goto('/');
-  await loaded(page);
-  const quality = await page.evaluate(async (slow) => {
-    const frame = () => new Promise((done) => requestAnimationFrame(done));
-    const takes = (frameMs: number) => Object.assign(window, { frameMs });
-    const tab = (hidden: boolean) => {
-      Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
-      document.dispatchEvent(new Event('visibilitychange'));
-    };
-    const press = (code: string) => window.dispatchEvent(new KeyboardEvent('keydown', { code }));
-    const draw = async (count: number) => {
-      for (let i = 0; i < count; i++) await frame();
-    };
-    press('KeyP');
-    await draw(2);
-    press('Space');
-    takes(slow);
-    await draw(5);
-    tab(true);
-    tab(false);
-    press('Space');
-    takes(5000);
-    await draw(1);
-    takes(slow);
-    await draw(12);
-    const state: FarmState = JSON.parse(document.body.dataset.state!);
-    return [state.name, state.quality];
-  }, SLOW_FRAME_MS);
-  expect(quality).toEqual(['Playing', 'full']);
+  test('the freeze while the farm is first drawn does not count as slow play', async ({ page }) => {
+    await page.addInitScript(() => {
+      const takes: number[] = [];
+      Object.assign(window, { takes, drawnOnce: false });
+      Object.defineProperty(window, 'frameMs', { get: () => takes.shift() ?? 1000 / 60, set() {} });
+      const read = WebGL2RenderingContext.prototype.readPixels;
+      WebGL2RenderingContext.prototype.readPixels = function (...given: unknown[]) {
+        Object.assign(window, { drawnOnce: true });
+        takes.push(5000, ...Array<number>(16).fill(100));
+        read.apply(this, given as Parameters<typeof read>);
+      };
+    });
+    await page.goto('/');
+    await loaded(page);
+    await page.waitForFunction(
+      () => {
+        const { drawnOnce, takes } = window as unknown as { drawnOnce: boolean; takes: number[] };
+        return drawnOnce && takes.length === 0;
+      },
+      undefined,
+      { polling: 100 },
+    );
+    await frames(page, 2);
+    expect((await state(page)).quality).toBe('full');
+  });
+
+  test('a long wait in a hidden tab does not count as slow play', async ({ page }) => {
+    await page.goto('/');
+    await loaded(page);
+    const quality = await page.evaluate(async (slow) => {
+      const frame = () => new Promise((done) => requestAnimationFrame(done));
+      const takes = (frameMs: number) => Object.assign(window, { frameMs });
+      const tab = (hidden: boolean) => {
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+        document.dispatchEvent(new Event('visibilitychange'));
+      };
+      const press = (code: string) => window.dispatchEvent(new KeyboardEvent('keydown', { code }));
+      const draw = async (count: number) => {
+        for (let i = 0; i < count; i++) await frame();
+      };
+      press('KeyP');
+      await draw(2);
+      press('Space');
+      takes(slow);
+      await draw(5);
+      tab(true);
+      tab(false);
+      press('Space');
+      takes(5000);
+      await draw(1);
+      takes(slow);
+      await draw(12);
+      const state: FarmState = JSON.parse(document.body.dataset.state!);
+      return [state.name, state.quality];
+    }, SLOW_FRAME_MS);
+    expect(quality).toEqual(['Playing', 'full']);
+  });
 });
 
 test('an address that asks for the full picture keeps it', async ({ page }) => {
-  test.slow();
+  await skipDrawing(page);
   await open(page, 'full');
   await frameTakes(page, SLOW_FRAME_MS);
   await frames(page, 15);

@@ -10,6 +10,7 @@ import {
   pickByKeys,
   state,
   walkByKeys,
+  skipDrawing,
 } from './support';
 
 const PHONE = { width: 375, height: 667 };
@@ -78,6 +79,7 @@ test.describe('the picture', () => {
   }) => {
     test.slow();
     const problems = watchForProblems(page);
+    await skipDrawing(page);
     await open(page, 'full');
     expect((await state(page)).shadows).toBe(true);
     expect(await canvasWidth(page)).toBe(2 * SMALL.width);
