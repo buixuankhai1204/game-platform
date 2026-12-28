@@ -61,4 +61,4 @@ Re-run the checks, push, update the PR's Verification and Review.
 ## Return
 
 End with one `json` block:
-`{"status":"DONE|NEEDS_SPLIT|BLOCKED|CANNOT_REPRODUCE|FAILED","task":"T1 or #n","branch":"","pr":0,"head":"","checks":[{"cmd":"","result":"pass|fail|skipped","detail":""}],"disputed":[],"notes":""}`
+`{"status":"DONE|PREPARED|NEEDS_SPLIT|BLOCKED|CANNOT_REPRODUCE|FAILED","task":"T1 or #n","branch":"","pr":0,"head":"","checks":[{"cmd":"","result":"pass|fail|skipped","detail":""}],"disputed":[],"notes":""}`

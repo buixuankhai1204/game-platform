@@ -1,7 +1,7 @@
 import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { CAMERA_FOV_DEGREES, frame } from '../../../src/logic/hens/framing';
-import { HUD_BAR_PX, YARD } from '../../../src/logic/hens/rules';
+import { CAMERA_FOV_DEGREES, frame, keptClear } from '../../../src/logic/hens/framing';
+import { YARD } from '../../../src/logic/hens/rules';
 import {
   FARMER_HALF_WIDTH,
   steps,
@@ -43,7 +43,7 @@ it.each([
   [375, 667],
   [1440, 900],
 ])('turns the arrows to match the screen in a %i by %i window', (width, height) => {
-  const framing = frame(width, height, HUD_BAR_PX);
+  const framing = frame(width, height, keptClear(width, height));
   const camera = new PerspectiveCamera(CAMERA_FOV_DEGREES, width / height, 0.5, 500);
   camera.position.copy(framing.position);
   camera.lookAt(framing.target.x, framing.target.y, framing.target.z);

@@ -1,7 +1,10 @@
 import { FARMER_START, startingFlock, type Hen } from '../logic/hens/flock';
-import { HEN_LENGTH, hensIn, YARD } from '../logic/hens/rules';
+import { advance, startGame, type GameEvent } from '../logic/hens/game';
+import { marks, ringedHen, touchedHen } from '../logic/hens/picking';
+import { HEN_LENGTH, YARD } from '../logic/hens/rules';
 import { steps, turned, walk, walkTowards, type Spot } from '../logic/hens/steering';
 import { fromKeys } from '../logic/movement';
+import { createHud } from './hud';
 import { createInput, type Input } from './input';
 import { createView, HEN_MIDDLE_HEIGHT, type View } from './view';
 
@@ -15,6 +18,13 @@ function move(farmer: Spot, input: Input, view: View, seconds: number): Spot {
   const finger = input.finger();
   const target = finger && view.toGround(finger);
   return target ? walkTowards(farmer, target, seconds) : farmer;
+}
+
+const onGround = ({ x, z }: Spot) => ({ x, y: z });
+
+function asSeen(view: View, hen: Hen) {
+  const pixel = view.toScreen({ x: hen.x, y: HEN_MIDDLE_HEIGHT, z: hen.z });
+  return { id: hen.id, place: onGround(hen), pixel };
 }
 
 function measure(view: View, container: HTMLElement, farmer: Spot, hens: Hen[]) {
@@ -34,7 +44,6 @@ function measure(view: View, container: HTMLElement, farmer: Spot, hens: Hen[]) 
   const a = view.toScreen(from);
   const b = view.toScreen(to);
   return {
-    name: 'Playing',
     side: view.side(),
     width: container.clientWidth,
     height: container.clientHeight,
@@ -48,25 +57,67 @@ function measure(view: View, container: HTMLElement, farmer: Spot, hens: Hen[]) 
     farmer: { ...farmer, screen: view.toScreen({ ...farmer, y: 0 }) },
     hens: hens.map((hen) => ({
       ...hen,
-      screen: view.toScreen({ ...hen, y: HEN_MIDDLE_HEIGHT }),
+      screen: asSeen(view, hen).pixel,
+      lift: view.lift(hen.id),
     })),
   };
 }
 
-function open(container: HTMLElement, message: HTMLElement) {
+const NAMES = { playing: 'Playing', won: 'Won', lost: 'Lost' };
+
+function open(container: HTMLElement, message: HTMLElement, overlay: HTMLElement) {
   const view = createView(container);
   if (!view) {
     message.hidden = false;
     report(() => ({ name: 'Unsupported' }));
     return;
   }
-  const input = createInput(container);
-  const hens = startingFlock(hensIn(1), Math.random);
+  const hud = createHud(overlay);
+  let game = startGame(1);
   let farmer = FARMER_START;
+  let hens = startingFlock(game.round.hens, Math.random);
   let last: number | undefined;
+
+  const dispatch = (event: GameEvent) => {
+    const next = advance(game, event);
+    if (event.type === 'pick' && next.round.picked.length > game.round.picked.length) {
+      view.hop(event.hen);
+    }
+    if (game.name !== 'playing' && next.name === 'playing') {
+      farmer = FARMER_START;
+      hens = startingFlock(next.round.hens, Math.random);
+      view.reset();
+    }
+    game = next;
+  };
+  const seen = () => hens.map((hen) => asSeen(view, hen));
+  const input = createInput(container, {
+    space(time) {
+      if (game.name !== 'playing') return dispatch({ type: 'press', time });
+      const hen = ringedHen(onGround(farmer), seen());
+      if (hen) dispatch({ type: 'pick', hen: hen.id, time });
+    },
+    tap(finger, time) {
+      if (game.name !== 'playing') {
+        dispatch({ type: 'press', time });
+        return { walks: false };
+      }
+      const hen = touchedHen(finger, onGround(farmer), seen());
+      if (hen) dispatch({ type: 'pick', hen: hen.id, time });
+      return { walks: !hen };
+    },
+  });
   const show = () => {
-    view.draw(farmer, hens);
-    report(() => measure(view, container, farmer, hens));
+    const rings = marks(game.round, ringedHen(onGround(farmer), seen())?.id);
+    view.draw(farmer, hens, rings);
+    hud.show(game, !input.used());
+    report(() => ({
+      name: NAMES[game.name],
+      level: game.level,
+      picked: game.round.picked,
+      rings,
+      ...measure(view, container, farmer, hens),
+    }));
   };
   new ResizeObserver(() => {
     view.resize();
@@ -74,11 +125,16 @@ function open(container: HTMLElement, message: HTMLElement) {
   }).observe(container);
   view.animate((now) => {
     for (const step of steps((now - (last ?? now)) / 1000)) {
-      farmer = move(farmer, input, view, step);
+      view.step(step);
+      if (game.name === 'playing') farmer = move(farmer, input, view, step);
     }
     last = now;
     show();
   });
 }
 
-open(document.getElementById('farm')!, document.getElementById('message')!);
+open(
+  document.getElementById('farm')!,
+  document.getElementById('message')!,
+  document.getElementById('hud')!,
+);
