@@ -53,6 +53,7 @@ function measure(view: View, container: HTMLElement, farmer: Spot, hens: Hen[]) 
   const b = view.toScreen(to);
   return {
     side: view.side(),
+    shadows: view.shadows(),
     width: container.clientWidth,
     height: container.clientHeight,
     corners: [
@@ -85,7 +86,8 @@ const NAMES = {
 const element = (id: string) => document.getElementById(id)!;
 
 function open(container: HTMLElement) {
-  const view = createView(container);
+  let quality = startQuality(new URLSearchParams(location.search).get('quality'));
+  const view = createView(container, quality.picture);
   const loading = element('loading');
   if (!view) {
     loading.hidden = true;
@@ -97,8 +99,6 @@ function open(container: HTMLElement) {
     pause: () => dispatch({ type: 'pause' }),
     restart: () => dispatch({ type: 'restart' }),
   });
-  let quality = startQuality(new URLSearchParams(location.search).get('quality'));
-  view.picture(quality.picture);
   let save = readSave(storage);
   const keep = (change: Partial<Save>) => {
     save = { ...save, ...change };
@@ -137,8 +137,16 @@ function open(container: HTMLElement) {
   };
   const load = () =>
     view.load(hud.progress).then(
-      () => dispatch({ type: 'loaded' }),
-      () => dispatch({ type: 'loadFailed' }),
+      () => {
+        view.draw(farmer, hens, { white: null, red: null, yellow: [] });
+        view.waitUntilDrawn();
+        last = undefined;
+        dispatch({ type: 'loaded' });
+      },
+      (error) => {
+        console.warn(error);
+        dispatch({ type: 'loadFailed' });
+      },
     );
   const seen = () => hens.map((hen) => asSeen(view, hen));
   const input = createInput(container, {

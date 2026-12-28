@@ -29,11 +29,14 @@ function panelLines(game: Game, untouched: boolean, clock: Clock): string[] | nu
 }
 
 const NEAR_TAP_PX = 8;
+const STILL_TAP_PX = 6;
 
 const byFinger = (event: PointerEvent) =>
   event.pointerType === 'touch' || event.pointerType === 'pen';
 
-function onPress(button: HTMLButtonElement, act: () => void, nearPx = 0) {
+function onPress(button: HTMLButtonElement, act: () => void, forgiving = false) {
+  const nearPx = forgiving ? NEAR_TAP_PX : 0;
+  let began: PointerEvent | undefined;
   const press = () => {
     button.blur();
     act();
@@ -42,11 +45,16 @@ function onPress(button: HTMLButtonElement, act: () => void, nearPx = 0) {
     event.preventDefault();
     button.blur();
   });
+  button.addEventListener('pointerdown', (event) => (began = event));
   button.addEventListener('pointerup', (event) => {
     const { left, right, top, bottom } = button.getBoundingClientRect();
     const across = event.clientX >= left - nearPx && event.clientX <= right + nearPx;
     const down = event.clientY >= top - nearPx && event.clientY <= bottom + nearPx;
-    if (byFinger(event) && across && down) press();
+    const still =
+      forgiving &&
+      began?.pointerId === event.pointerId &&
+      Math.hypot(event.clientX - began.clientX, event.clientY - began.clientY) <= STILL_TAP_PX;
+    if (byFinger(event) && ((across && down) || still)) press();
   });
   button.addEventListener('click', (event) => {
     if (!byFinger(event as PointerEvent)) press();
@@ -60,7 +68,7 @@ export function createHud(
   buttons: { pause(): void; restart(): void },
 ) {
   const paused = root.querySelector<HTMLElement>('#paused')!;
-  onPress(root.querySelector('#pause')!, buttons.pause, NEAR_TAP_PX);
+  onPress(root.querySelector('#pause')!, buttons.pause, true);
   onPress(root.querySelector('#restart')!, buttons.restart);
   const [count, time, best] = root.querySelectorAll('#count, #clock span');
   const panel = root.querySelector<HTMLElement>('#panel')!;

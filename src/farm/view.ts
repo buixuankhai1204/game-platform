@@ -33,11 +33,13 @@ export interface View {
   picture(picture: Picture): void;
   animate(frame: (milliseconds: number) => void): void;
   draw(farmer: Spot, hens: readonly Hen[], marks: Marks): void;
+  waitUntilDrawn(): void;
   hop(id: number): void;
   step(seconds: number): void;
   reset(): void;
   lift(id: number): number;
   side(): ViewSide;
+  shadows(): boolean;
   toScreen(point: Point3): { x: number; y: number };
   toGround(pixel: { x: number; y: number }): Spot | null;
 }
@@ -70,16 +72,16 @@ function ring(inner: number, outer: number, color: number) {
   };
 }
 
-export function createView(container: HTMLElement): View | null {
+export function createView(container: HTMLElement, first: Picture): View | null {
   const canvas = document.createElement('canvas');
-  const context = canvas.getContext('webgl2', { antialias: true });
+  let picture = first;
+  const context = canvas.getContext('webgl2', { antialias: picture === 'full' });
   if (!context) return null;
   const renderer = new WebGLRenderer({ canvas, context });
   container.append(canvas);
 
   const scene = new Scene();
   const scenery = createScenery(renderer, scene);
-  let picture: Picture = 'full';
   const hens = createHenFlock();
   const farmer = createFarmer();
   const white = ring(0.46, 0.56, 0xffffff);
@@ -137,6 +139,8 @@ export function createView(container: HTMLElement): View | null {
       yellow.show(flock, marks.yellow);
       renderer.render(scene, camera);
     },
+    waitUntilDrawn: () =>
+      context.readPixels(0, 0, 1, 1, context.RGBA, context.UNSIGNED_BYTE, new Uint8Array(4)),
     hop: (id) => hops.set(id, 0),
     step(seconds) {
       unseen += seconds;
@@ -153,6 +157,7 @@ export function createView(container: HTMLElement): View | null {
     },
     lift,
     side: () => side,
+    shadows: () => scenery.shadows(),
     toScreen(point) {
       const projected = new Vector3(point.x, point.y, point.z).project(camera);
       return {

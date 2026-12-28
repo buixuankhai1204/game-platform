@@ -16,6 +16,7 @@ export interface Placed {
 export interface FarmState {
   name: string;
   side: 'short' | 'long';
+  shadows: boolean;
   width: number;
   height: number;
   corners: { x: number; y: number }[];
