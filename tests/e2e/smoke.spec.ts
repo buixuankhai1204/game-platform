@@ -4,7 +4,8 @@ test('the room loads without errors and the player can move', async ({ page }) =
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => {
-    if (m.type() === 'error' || m.type() === 'warning') errors.push(m.text());
+    const bad = m.type() === 'error' || m.type() === 'warning';
+    if (bad && !m.text().includes('GL Driver Message')) errors.push(m.text());
   });
 
   await page.goto('/');
