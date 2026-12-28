@@ -25,6 +25,8 @@ class CommitDirsTest(unittest.TestCase):
             f'cd "{self.other}" && git commit -m x',
             f'W="{self.other}"; cd "$W" && git add -A && git commit -m x',
             f'git -C "{self.other}" commit -m x',
+            f'cat > note <<EOF && cd -- "{self.other}" && git commit -m x\nit\'s a note\nEOF',
+            f'# don\'t stop\ncd "{self.other}" && git commit -m x',
             f'cd "{self.other}"\nexport A=1 B=2\ngit commit -q -m "it\'s done; cd /"',
         ):
             self.assertEqual(self.dirs(command), [self.other], command)

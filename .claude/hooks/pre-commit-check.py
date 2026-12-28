@@ -6,7 +6,8 @@ import shlex
 import subprocess
 import sys
 
-HEREDOC = re.compile(r"<<-?[ \t]*(['\"]?)(\w+)\1.*?\n[ \t]*\2\b", re.S)
+HEREDOC = re.compile(r"<<-?[ \t]*(['\"]?)(\w+)\1([^\n]*)\n(?:.*?\n)??[ \t]*\2\b", re.S)
+COMMENT = re.compile(r"(?m)^[ \t]*#.*$")
 COMMIT = re.compile(r"\bgit\b[^\n;|&]*\bcommit\b")
 VARIABLE = re.compile(r"\$(?:\{(\w+)\}|(\w+))")
 ASSIGNMENT = re.compile(r"(\w+)=(.*)", re.S)
@@ -18,7 +19,7 @@ class Unreadable(Exception):
 
 
 def segments(command):
-    text = HEREDOC.sub("", command).replace("\\\n", " ")
+    text = COMMENT.sub("", HEREDOC.sub(r"\3", command)).replace("\\\n", " ")
     lexer = shlex.shlex(text, posix=True, punctuation_chars=PUNCTUATION)
     lexer.whitespace = " \t\r"
     lexer.whitespace_split = True
@@ -70,6 +71,8 @@ def commit_dirs(command, cwd, environ=os.environ):
             if ASSIGNMENT.fullmatch(words[0]):
                 assign(words[0], variables)
             words.pop(0)
+        if words[:2] == ["cd", "--"]:
+            words.pop(1)
         if words[:1] == ["cd"]:
             try:
                 target = expand(words[1], variables) if len(words) > 1 else os.path.expanduser("~")
