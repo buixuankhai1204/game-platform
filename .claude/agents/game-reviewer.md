@@ -2,7 +2,7 @@
 name: game-reviewer
 description: Plays a PR's build in a browser and reports what a player would hit - broken input, stuck states, unreadable screens, errors. Used on any player-visible change.
 disallowedTools: Write, Edit, NotebookEdit
-model: sonnet
+model: opus
 effort: medium
 ---
 

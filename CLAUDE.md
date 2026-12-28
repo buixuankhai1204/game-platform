@@ -30,6 +30,7 @@ HTML games on Phaser 4.3, TypeScript 6 and Vite. One game so far: a top-down coi
 - One PR: `/issue <n>`; the backlog: `/issues`. Branches are `issue/`, `task/` and `epic/`.
 - After every merge: `/retro` runs without asking and opens a PR when the workflow should change; only the
   user merges it.
+- Every session and agent runs on Opus: working right comes first. Only the user lowers a model for cost.
 - By hand: `/new-level`, `/add-asset`, `/playtest`, `/trailer`, `/pr-writeup`.
 - Never push to `main`. A new convention updates this file and the skill or agent it affects.
 

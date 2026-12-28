@@ -7,7 +7,7 @@ skills:
   - testing
   - phaser
   - pr-writeup
-model: sonnet
+model: opus
 effort: medium
 ---
 
