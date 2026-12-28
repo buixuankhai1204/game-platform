@@ -1,6 +1,8 @@
 import {
   BoxGeometry,
+  CapsuleGeometry,
   Color,
+  ConeGeometry,
   DirectionalLight,
   HemisphereLight,
   InstancedMesh,
@@ -8,26 +10,38 @@ import {
   MeshLambertMaterial,
   Object3D,
   PerspectiveCamera,
+  Plane,
   PlaneGeometry,
+  Raycaster,
   Scene,
+  SphereGeometry,
+  Vector2,
   Vector3,
   WebGLRenderer,
 } from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAMERA_FOV_DEGREES, frame, type Point3, type ViewSide } from '../logic/hens/framing';
 import {
   FENCE_HEIGHT,
   FENCE_POST_WIDTH,
   FULL_PIXEL_RATIO,
+  HEN_LENGTH,
   HUD_BAR_PX,
+  MOST_HENS,
   YARD,
 } from '../logic/hens/rules';
+import type { Spot } from '../logic/hens/steering';
 
 export interface View {
   resize(): void;
-  draw(): void;
+  animate(frame: (milliseconds: number) => void): void;
+  draw(farmer: Spot, hens: readonly Spot[]): void;
   side(): ViewSide;
   toScreen(point: Point3): { x: number; y: number };
+  toGround(pixel: { x: number; y: number }): Spot | null;
 }
+
+export const HEN_MIDDLE_HEIGHT = 0.3;
 
 const POSTS_APART = 1.2;
 const RAIL = { thickness: 0.06, depth: 0.1, heights: [0.35, 0.8] };
@@ -94,6 +108,44 @@ function fence(): InstancedMesh {
   return mesh;
 }
 
+export function createHenDrawing() {
+  const body = new SphereGeometry(HEN_LENGTH / 2)
+    .scale(0.75, 0.7, 1)
+    .translate(0, HEN_MIDDLE_HEIGHT, 0);
+  const head = new SphereGeometry(0.14).translate(0, 0.62, 0.3);
+  const brown = new MeshLambertMaterial({ color: 0xa0522d });
+  const mesh = new InstancedMesh(mergeGeometries([body, head]), brown, MOST_HENS);
+  mesh.frustumCulled = false;
+  mesh.count = 0;
+  const place = new Object3D();
+  return {
+    mesh,
+    show(hens: readonly Spot[]) {
+      mesh.count = hens.length;
+      hens.forEach(({ x, z }, i) => {
+        place.position.set(x, 0, z);
+        place.updateMatrix();
+        mesh.setMatrixAt(i, place.matrix);
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+    },
+  };
+}
+
+function farmerShape(): Object3D {
+  const body = new Mesh(
+    new CapsuleGeometry(0.3, 0.6, 6, 16),
+    new MeshLambertMaterial({ color: 0x2f5fb3 }),
+  );
+  body.position.y = 0.6;
+  const hat = new Mesh(
+    new ConeGeometry(0.42, 0.3, 16),
+    new MeshLambertMaterial({ color: 0xf0d264 }),
+  );
+  hat.position.y = 1.35;
+  return new Object3D().add(body, hat);
+}
+
 export function createView(container: HTMLElement): View | null {
   const canvas = document.createElement('canvas');
   const context = canvas.getContext('webgl2', { antialias: true });
@@ -112,6 +164,11 @@ export function createView(container: HTMLElement): View | null {
     ground(YARD.width, YARD.length, 0xa8b95c, 0),
     fence(),
   );
+  const hens = createHenDrawing();
+  const farmer = farmerShape();
+  scene.add(hens.mesh, farmer);
+  const raycaster = new Raycaster();
+  const floor = new Plane(new Vector3(0, 1, 0), 0);
 
   const camera = new PerspectiveCamera(CAMERA_FOV_DEGREES, 1, 0.5, 500);
   let side: ViewSide = 'short';
@@ -130,7 +187,12 @@ export function createView(container: HTMLElement): View | null {
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld();
     },
-    draw: () => renderer.render(scene, camera),
+    animate: (frame) => renderer.setAnimationLoop(frame),
+    draw(at, flock) {
+      farmer.position.set(at.x, 0, at.z);
+      hens.show(flock);
+      renderer.render(scene, camera);
+    },
     side: () => side,
     toScreen(point) {
       const projected = new Vector3(point.x, point.y, point.z).project(camera);
@@ -138,6 +200,12 @@ export function createView(container: HTMLElement): View | null {
         x: ((projected.x + 1) / 2) * container.clientWidth,
         y: ((1 - projected.y) / 2) * container.clientHeight,
       };
+    },
+    toGround({ x, y }) {
+      const { clientWidth: width, clientHeight: height } = container;
+      raycaster.setFromCamera(new Vector2((x / width) * 2 - 1, 1 - (y / height) * 2), camera);
+      const hit = raycaster.ray.intersectPlane(floor, new Vector3());
+      return hit && { x: hit.x, z: hit.z };
     },
   };
 }

@@ -1,5 +1,11 @@
 import { expect, type Page } from '@playwright/test';
 
+export interface Placed {
+  x: number;
+  z: number;
+  screen: { x: number; y: number };
+}
+
 export interface FarmState {
   name: string;
   side: 'short' | 'long';
@@ -7,6 +13,8 @@ export interface FarmState {
   height: number;
   corners: { x: number; y: number }[];
   farHenLength: number;
+  farmer: Placed;
+  hens: (Placed & { id: number })[];
 }
 
 export async function state(page: Page): Promise<FarmState> {
