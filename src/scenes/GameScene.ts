@@ -38,7 +38,10 @@ export class GameScene extends Scene {
       coins.create(o.x ?? 0, o.y ?? 0, 'tiles', COIN_FRAME);
     }
     this.round = { collected: 0, total: coins.getLength() };
-    this.status = this.add.text(20, 2, label(this.round), { fontSize: '12px' });
+    this.status = this.add.text(20, 2, label(this.round), {
+      fontSize: '12px',
+      backgroundColor: '#262834',
+    });
     this.physics.add.overlap(this.player, coins, (_player, coin) => {
       (coin as Physics.Arcade.Sprite).destroy();
       this.onCoin();
