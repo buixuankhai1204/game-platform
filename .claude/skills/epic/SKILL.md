@@ -21,13 +21,13 @@ Input: `$ARGUMENTS`
    the label is missing). Id: `<number>-<kebab title of at most five words>`. If `origin/epic/<id>`
    exists, go to Revise.
 2. **Worktree.** `git fetch origin && git worktree add .claude/worktrees/epic-<id> -b epic/<id> origin/main`.
-3. **Explore** what the epic touches: `docs/scenes.md`, `src/`, the Phaser skills for the systems it
-   needs.
+3. **Explore** what the epic touches: `docs/scenes.md`, `src/`, and the skills of the engine in use:
+   `phaser` for Phaser games, `three` for Three.js ones. Name that skill in each task.
 4. **Write** `epic.md`, `design.md`, `tasks.md` from `${CLAUDE_SKILL_DIR}/templates/`. Tasks:
    - one PR, at most about 400 lines, tests included, merges on its own; at most 12;
    - the first task makes something playable; art and sound replace placeholders later;
-   - two tasks in one wave share no file; `src/main.ts`, `PreloadScene.ts` and `credits.json` clash
-     most, so register scenes and load keys in one early task;
+   - two tasks in one wave share no file; `src/main.ts`, `PreloadScene.ts`, `src/farm/main.ts` and
+     `credits.json` clash most, so register scenes and load keys in one early task;
    - wave = 1 + the highest wave it depends on.
 5. **Review** with `spec-reviewer`; fix BLOCKING and MAJOR, at most three rounds; list what is left
    under Open questions.
