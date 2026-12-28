@@ -118,12 +118,15 @@ test('after the pause button and a tap to go on, space picks a hen', async ({ pa
 test('start from level 1 works by keyboard focus and by tap', async ({ page }) => {
   test.slow();
   const problems = watchForProblems(page);
-  await page.addInitScript((key) => localStorage.setItem(key, '{"level":2}'), SAVE_KEY);
+  const kept = '{"level":2,"bests":{"1":58300}}';
+  await page.addInitScript(([key, value]) => localStorage.setItem(key!, value!), [SAVE_KEY, kept]);
   const fresh = async () => {
     await expect.poll(() => named(page)).toBe('Playing');
     const { level, hens, picked } = await state(page);
     expect([level, hens.length, picked]).toEqual([1, 5, []]);
-    expect(await page.evaluate((key) => localStorage.getItem(key), SAVE_KEY)).toBe('{"level":1}');
+    expect(await page.evaluate((key) => localStorage.getItem(key), SAVE_KEY)).toBe(
+      '{"level":1,"bests":{"1":58300}}',
+    );
   };
 
   await open(page);

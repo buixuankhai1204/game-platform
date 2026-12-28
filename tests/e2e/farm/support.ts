@@ -27,6 +27,7 @@ export interface FarmState {
   picked: number[];
   rings: { white: number | null; red: number | null; yellow: number[] };
   quality: 'full' | 'lighter';
+  milliseconds: number;
 }
 
 export async function state(page: Page): Promise<FarmState> {
@@ -175,22 +176,27 @@ export async function expectReadable(page: Page) {
   const size = page.viewportSize()!;
   await expect.poll(async () => (await state(page)).width).toBe(size.width);
   const wide = size.width > size.height;
-  const count = (await page.locator('#bar').boundingBox())!;
-  const panel = (await page.locator('#panel').boundingBox())!;
+  const count = (await page.locator('#count').boundingBox())!;
+  const panel = await page.locator('#panel').boundingBox();
   const room = wide ? HUD_BAR_PX : HUD_BAR_PX + HUD_STRIP_PX;
-  expect(panel.y + panel.height).toBeLessThanOrEqual(room);
+  if (panel) expect(panel.y + panel.height).toBeLessThanOrEqual(room);
+  for (const line of await page.locator('#bar span:visible').all()) {
+    const box = (await line.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(size.width - 2 * BUTTON_PX - 16);
+    expect(box.y + box.height).toBeLessThanOrEqual(HUD_BAR_PX);
+  }
   for (const corner of (await state(page)).corners) expect(corner.y).toBeGreaterThan(room);
-  if (wide) {
+  if (wide && panel) {
     expect(panel.x).toBeGreaterThanOrEqual(count.x + count.width);
     expect(panel.x + panel.width).toBeLessThanOrEqual(size.width - 2 * BUTTON_PX);
   }
-  for (const text of await page.locator('#bar, #panel span').all()) {
+  for (const text of await page.locator('#bar span:visible, #panel span:visible').all()) {
     const box = (await text.boundingBox())!;
     const font = await text.evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
     expect(font).toBeGreaterThanOrEqual(SMALLEST_TEXT_PX);
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(size.width);
-    if ((await text.getAttribute('id')) !== 'bar') expect(box.height).toBeLessThan(2 * font);
+    expect(box.height).toBeLessThan(2 * font);
   }
 }
 

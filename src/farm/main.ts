@@ -3,8 +3,9 @@ import { advance, levelReached, startLoading, type GameEvent } from '../logic/he
 import { marks, ringedHen, touchedHen } from '../logic/hens/picking';
 import { HEN_LENGTH, YARD } from '../logic/hens/rules';
 import { startQuality, watchFrame } from '../logic/hens/quality';
-import { readSave, writeSave } from '../logic/hens/save';
+import { mergeSave, readSave, writeSave, type Save } from '../logic/hens/save';
 import { steps, turned, walk, walkTowards, type Spot } from '../logic/hens/steering';
+import { keepBest, NEW_TIMER, runTimer, startTimer } from '../logic/hens/timing';
 import { fromKeys } from '../logic/movement';
 import { createHud } from './hud';
 import { createInput, type Input } from './input';
@@ -20,6 +21,11 @@ function move(farmer: Spot, input: Input, view: View, seconds: number): Spot {
   const finger = input.finger();
   const target = finger && view.toGround(finger);
   return target ? walkTowards(farmer, target, seconds) : farmer;
+}
+
+function moving(input: Input): boolean {
+  const { x, y } = fromKeys(input.keys());
+  return x !== 0 || y !== 0 || input.finger() !== null;
 }
 
 const onGround = ({ x, z }: Spot) => ({ x, y: z });
@@ -93,7 +99,15 @@ function open(container: HTMLElement) {
     pause: () => dispatch({ type: 'pause' }),
     restart: () => dispatch({ type: 'restart' }),
   });
-  let game = startLoading(readSave(storage).level);
+  let save = readSave(storage);
+  const latest = () => mergeSave(save, readSave(storage));
+  const keep = (change: Partial<Save>) => {
+    save = { ...latest(), ...change };
+    writeSave(storage, save);
+  };
+  let game = startLoading(save.level);
+  let timer = NEW_TIMER;
+  let newBest = false;
   let farmer = FARMER_START;
   let hens = startingFlock(game.round.hens, Math.random);
   let last: number | undefined;
@@ -103,15 +117,20 @@ function open(container: HTMLElement) {
     if (event.type === 'pick' && next.round.picked.length > game.round.picked.length) {
       view.hop(event.hen);
     }
+    if (event.type === 'pick' && next.round !== game.round) timer = startTimer(timer);
     if (event.type !== 'pick' && next.round !== game.round) {
       farmer = FARMER_START;
       hens = startingFlock(next.round.hens, Math.random);
       view.reset();
+      timer = NEW_TIMER;
+      newBest = false;
     }
     if (next.name === 'won' && game.name !== 'won') {
-      writeSave(storage, { level: levelReached(next) });
+      const { bests, isNew } = keepBest(latest().bests, next.level, timer.milliseconds);
+      newBest = isNew;
+      keep({ level: levelReached(next), bests });
     }
-    if (event.type === 'restart' && next !== game) writeSave(storage, { level: next.level });
+    if (event.type === 'restart' && next !== game) keep({ level: next.level });
     if ((next.name === 'paused') !== (game.name === 'paused')) input.forget();
     if (next.name === 'loading' && game.name === 'loadFailed') load();
     if (next.name === 'playing' && game.name === 'loading') input.unuse();
@@ -153,13 +172,15 @@ function open(container: HTMLElement) {
   const show = () => {
     const rings = marks(game.round, ringedHen(onGround(farmer), seen())?.id);
     if (game.name !== 'loading' && game.name !== 'loadFailed') view.draw(farmer, hens, rings);
-    hud.show(game, !input.used());
+    const clock = { milliseconds: timer.milliseconds, best: save.bests[game.level], newBest };
+    hud.show(game, !input.used(), clock);
     report(() => ({
       name: NAMES[game.name],
       level: game.level,
       picked: game.round.picked,
       rings,
       quality: quality.picture,
+      ...clock,
       ...measure(view, container, farmer, hens),
     }));
   };
@@ -182,6 +203,8 @@ function open(container: HTMLElement) {
     for (const step of game.name === 'paused' ? [] : steps(seconds)) {
       view.step(step);
       if (game.name !== 'playing') continue;
+      if (moving(input)) timer = startTimer(timer);
+      timer = runTimer(timer, step);
       farmer = move(farmer, input, view, step);
       hens = stepFlock(hens, farmer, step, Math.random);
     }
