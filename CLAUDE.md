@@ -1,11 +1,17 @@
 # CLAUDE.md
 
-HTML games on Phaser 4.3, TypeScript 6 and Vite. One game so far: a top-down coin room.
+HTML games in TypeScript 6 and Vite. Two games, one engine each:
+
+| Game | Engine | Code | Page |
+|---|---|---|---|
+| Same Hen Twice, a 3D farmyard | Three.js 0.188 | `src/farm/` | `index.html` |
+| Coin room, top-down | Phaser 4.3 | `src/scenes/` | `coin-room.html` |
 
 | Path | Holds |
 |---|---|
-| `src/logic/` | game rules as pure functions: no Phaser, DOM, clock or `Math.random`; pass those in |
+| `src/logic/` | game rules as pure functions: no Phaser, Three.js, DOM, clock or `Math.random`; pass those in |
 | `src/scenes/` | Phaser scenes: load, draw, input, physics. They ask `logic`, they do not decide |
+| `src/farm/` | Three.js code: state and frame loop, view, input, HTML HUD. It asks `logic`, it does not decide |
 | `public/assets/` | art, sound, Tiled maps; every file is listed in `credits.json` |
 | `docs/scenes.md` | the scene flow, checked against the code |
 | `scripts/` | asset, scene, PR and epic tooling |
@@ -14,11 +20,14 @@ HTML games on Phaser 4.3, TypeScript 6 and Vite. One game so far: a top-down coi
 
 ## Rules
 
-- **Phaser 4, not 3.** Most Phaser code in memory and on the web is v3. Load the `phaser` skill before
+- **`src/scenes/`: Phaser 4, not 3.** Most Phaser code in memory and on the web is v3. Load the `phaser`
+  skill before writing any.
+- **`src/farm/`: Three.js as installed.** Its API changes with every release. Load the `three` skill before
   writing any.
 - **No comments in code**; names carry the intent.
 - **Playable by touch and by keyboard**, readable at 375 px wide, and restartable.
-- **Frame-rate independent**: velocities, tweens, timer events or `delta`, never per-frame steps.
+- **Frame-rate independent**: velocities, tweens, timer events or the frame's elapsed time, never per-frame
+  steps.
 - **Original work.** Names, characters, levels, art and music are ours or licensed: CC0, CC BY with
   credit in the game, never NC. No copies of existing games.
 - **Downloads** of assets need the user's yes, each time.

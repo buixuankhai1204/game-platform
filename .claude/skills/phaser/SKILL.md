@@ -1,9 +1,11 @@
 ---
 name: phaser
-description: Write or change Phaser code in this repo - which version-matched Phaser skill to read first, and where scenes, rules and input go. Load before touching src/.
+description: Write or change Phaser code in this repo - which version-matched Phaser skill to read first, and where scenes, rules and input go. Load before touching src/scenes/.
 ---
 
 # Phaser work
+
+For the coin room. Code in `src/farm/` is Three.js: read the `three` skill instead.
 
 Read `node_modules/phaser/skills/phaser4-core/SKILL.md` first; its table says which other skill covers
 your task. They match the installed version, so they beat memory and web tutorials, which are mostly
