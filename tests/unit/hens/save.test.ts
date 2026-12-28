@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readSave, SAVE_KEY, writeSave, type Store } from '../../../src/logic/hens/save';
+import { mergeSave, readSave, SAVE_KEY, writeSave, type Store } from '../../../src/logic/hens/save';
 
 function memory(text?: string): () => Store {
   const kept = new Map(text === undefined ? [] : [[SAVE_KEY, text]]);
@@ -67,6 +67,20 @@ describe('what is kept', () => {
     '{"level":1e300}',
   ])('starts at level 1 from %j', (text) => {
     expect(readSave(memory(text))).toEqual({ level: 1, bests: {}, sound: true });
+  });
+
+  it('keeps the faster best of each level when another tab has written too', () => {
+    const held = { level: 3, bests: { 1: 900, 2: 500, 3: 700 } };
+    const stored = { level: 5, bests: { 1: 400, 2: 800, 4: 600 } };
+    expect(mergeSave(held, stored)).toEqual({
+      level: 3,
+      bests: { 1: 400, 2: 500, 3: 700, 4: 600 },
+    });
+  });
+
+  it('holds on to its bests when nothing can be read back', () => {
+    const held = { level: 2, bests: { 1: 900 } };
+    expect(mergeSave(held, readSave(refuse))).toEqual(held);
   });
 
   it('plays on when storage is refused', () => {

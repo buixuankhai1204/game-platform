@@ -1,5 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
-import { PICK_GAP_SECONDS, ROUND_OVER_WAIT_SECONDS } from '../../../src/logic/hens/rules';
+import {
+  HEN_LENGTH,
+  PICK_GAP_SECONDS,
+  ROUND_OVER_WAIT_SECONDS,
+  YARD,
+} from '../../../src/logic/hens/rules';
 import { SAVE_KEY } from '../../../src/logic/hens/save';
 import { timeText } from '../../../src/logic/hens/timing';
 import { watchForProblems } from '../support';
@@ -7,9 +12,11 @@ import {
   evidence,
   expectReadable,
   frames,
+  frameTakes,
   hideTab,
   loaded,
   open,
+  ownFrameClock,
   pickByPointer,
   state,
   walkUpAndTap,
@@ -24,6 +31,17 @@ const SIZES = [
 ];
 
 test.use({ viewport: PHONE, hasTouch: true });
+
+const FRAME_MS = 1000 / 60;
+const at = (metres: number, length: number) => 0.5 + metres / (length - HEN_LENGTH);
+const ONE_HEN_HEADING_FOR_HER = [
+  [-1.6, 0],
+  [1, -5],
+  [1, -3],
+  [1, 3],
+  [1, 5],
+].flatMap(([x, z]) => [at(x!, YARD.width), at(z!, YARD.length)]);
+const WALKING_ALONG_X = 0.25;
 
 const time = async (page: Page) => (await state(page)).milliseconds;
 const kept = (page: Page) =>
@@ -78,6 +96,58 @@ test('the timer starts with the first move and stands still while paused', async
   const paused = await expectStopped(page);
   await page.keyboard.press('p');
   await expect.poll(() => time(page)).toBeGreaterThan(paused);
+  expect(problems).toEqual([]);
+});
+
+async function dealOneHenHeadingForHer(page: Page) {
+  await page.keyboard.press('p');
+  await page.evaluate(
+    ({ places, then }) => {
+      const real = Math.random;
+      Object.assign(window, { realRandom: real });
+      Math.random = () => places.shift() ?? then;
+    },
+    { places: ONE_HEN_HEADING_FOR_HER, then: WALKING_ALONG_X },
+  );
+  await page.getByRole('button', { name: 'Start from level 1' }).tap();
+  await page.evaluate(() => {
+    Math.random = (window as unknown as { realRandom: () => number }).realRandom;
+  });
+}
+
+const freezeWithAHenInReach = (page: Page) =>
+  page.waitForFunction((frameMs) => {
+    const { rings } = JSON.parse(document.body.dataset.state!);
+    Object.assign(window, { frameMs: rings.white === null ? frameMs : 0 });
+    return rings.white !== null;
+  }, FRAME_MS);
+
+test('a first pick starts the timer of a farmer who never moved', async ({ page }) => {
+  const problems = watchForProblems(page);
+  await ownFrameClock(page);
+  await open(page);
+  await frameTakes(page, 0);
+  await dealOneHenHeadingForHer(page);
+  await freezeWithAHenInReach(page);
+  expect(await time(page)).toBe(0);
+  await page.keyboard.press('Space');
+  await expect.poll(async () => (await state(page)).picked).toEqual([0]);
+  await frameTakes(page, FRAME_MS);
+  await expect.poll(() => time(page)).toBeGreaterThan(0);
+  expect(problems).toEqual([]);
+});
+
+test('walking by a held pointer starts the timer without a pick', async ({ page }) => {
+  const problems = watchForProblems(page);
+  await open(page);
+  await frames(page, 3);
+  expect(await time(page)).toBe(0);
+  const [corner] = (await state(page)).corners;
+  await page.mouse.move(corner!.x + 20, corner!.y + 20);
+  await page.mouse.down();
+  await expect.poll(() => time(page)).toBeGreaterThan(0);
+  await page.mouse.up();
+  expect((await state(page)).picked).toEqual([]);
   expect(problems).toEqual([]);
 });
 

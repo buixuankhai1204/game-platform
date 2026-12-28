@@ -49,6 +49,14 @@ export function readSave(store: () => Store): Save {
   }
 }
 
+export function mergeSave(held: Save, stored: Save): Save {
+  const bests: Record<number, number> = { ...stored.bests };
+  for (const [level, time] of Object.entries(held.bests)) {
+    bests[Number(level)] = Math.min(time, bests[Number(level)] ?? time);
+  }
+  return { ...held, bests };
+}
+
 export function writeSave(store: () => Store, save: Save): boolean {
   try {
     store().setItem(SAVE_KEY, JSON.stringify(save));

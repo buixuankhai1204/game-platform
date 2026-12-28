@@ -8,11 +8,8 @@ import {
   type Timer,
 } from '../../../src/logic/hens/timing';
 
-function run(timer: Timer, steps: number, playing = true): Timer {
-  return Array.from({ length: steps }).reduce<Timer>(
-    (now) => runTimer(now, 1 / 30, playing),
-    timer,
-  );
+function run(timer: Timer, steps: number): Timer {
+  return Array.from({ length: steps }).reduce<Timer>((now) => runTimer(now, 1 / 30), timer);
 }
 
 describe('the timer', () => {
@@ -21,9 +18,8 @@ describe('the timer', () => {
     expect(timeText(run(startTimer(NEW_TIMER), 90).milliseconds)).toBe('0:03.0');
   });
 
-  it('stands still while the round is not being played, and goes on from there', () => {
+  it('goes on from where it was when a later move or pick starts it again', () => {
     const at = run(startTimer(NEW_TIMER), 30);
-    expect(run(at, 300, false)).toEqual(at);
     expect(timeText(run(startTimer(at), 30).milliseconds)).toBe('0:02.0');
   });
 

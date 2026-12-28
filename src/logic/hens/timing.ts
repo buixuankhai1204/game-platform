@@ -11,8 +11,8 @@ export function startTimer(timer: Timer): Timer {
   return timer.started ? timer : { ...timer, started: true };
 }
 
-export function runTimer(timer: Timer, seconds: number, playing: boolean): Timer {
-  if (!timer.started || !playing) return timer;
+export function runTimer(timer: Timer, seconds: number): Timer {
+  if (!timer.started) return timer;
   return { ...timer, milliseconds: timer.milliseconds + seconds * 1000 };
 }
 
