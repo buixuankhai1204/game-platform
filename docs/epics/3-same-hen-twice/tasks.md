@@ -321,3 +321,5 @@ game live in `tests/e2e/farm/`, sharing `tests/e2e/farm/support.ts`.
 - 28 December 2026: the user put one follow-up after T12 and before the final check. The farmer goes round
   hens and no longer through them, with every hen still in reach, and hens in a big flock do not tremble. An
   untested draft lies uncommitted in the worktree of the local branch `fix/3-hens-and-farmer`.
+- 28 December 2026: the follow-up after T12 also takes two things from T8's reviews: fewer triangles in the
+  models, where the game's camera cannot show them, and no pale band round a pecking hen's neck.
