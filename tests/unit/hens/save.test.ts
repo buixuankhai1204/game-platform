@@ -83,8 +83,8 @@ describe('what is kept', () => {
     ['turns sound on', { sound: true }, { level: 3, bests: faster, sound: true }],
     [
       'wins',
-      { level: 2, bests: { 1: 300 } },
-      { level: 2, bests: { ...faster, 1: 300 }, sound: false },
+      { level: 2, bests: { 1: 600, 2: 300 } },
+      { level: 2, bests: { ...faster, 2: 300 }, sound: false },
     ],
     ['starts again', { level: 1 }, { level: 1, bests: faster, sound: false }],
   ])('changes only what it must when an older tab %s', (_, change, expected) => {

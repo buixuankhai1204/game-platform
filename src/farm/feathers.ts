@@ -12,12 +12,12 @@ import type { Spot } from '../logic/hens/steering';
 export const FEATHER_SECONDS = 0.55;
 
 const COUNT = 18;
-const LENGTH = 0.4;
-const WIDTH = 0.15;
+const LENGTH = 0.48;
+const WIDTH = 0.2;
 const DRAG = 4.5;
 const FALL = 1.3;
 const FROM_HEIGHT = 0.45;
-const TINTS = [0xb4642f, 0xd08a4a, 0xf0d9b0, 0x8a4522, 0xfff3dc];
+const TINTS = [0xfff3dc, 0xf0d9b0, 0xd08a4a, 0xffffff, 0xffe2a8];
 
 function featherGeometry(): BufferGeometry {
   const segments = 6;
