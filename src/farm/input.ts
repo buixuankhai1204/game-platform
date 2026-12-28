@@ -3,6 +3,12 @@ import type { Directions } from '../logic/movement';
 export interface Input {
   keys(): Directions;
   finger(): { x: number; y: number } | null;
+  used(): boolean;
+}
+
+export interface Presses {
+  space(time: number): void;
+  tap(pixel: { x: number; y: number }, time: number): { walks: boolean };
 }
 
 const ARROWS: Record<string, keyof Directions> = {
@@ -12,13 +18,14 @@ const ARROWS: Record<string, keyof Directions> = {
   ArrowDown: 'down',
 };
 
-export function createInput(yard: HTMLElement): Input {
+export function createInput(yard: HTMLElement, presses: Presses): Input {
   const held = { left: false, right: false, up: false, down: false };
-  let pointer: { id: number; x: number; y: number } | null = null;
+  let pointer: { id: number; x: number; y: number; walks: boolean } | null = null;
+  let used = false;
 
-  const follow = (event: PointerEvent) => {
+  const pixel = (event: PointerEvent) => {
     const box = yard.getBoundingClientRect();
-    pointer = { id: event.pointerId, x: event.clientX - box.left, y: event.clientY - box.top };
+    return { x: event.clientX - box.left, y: event.clientY - box.top };
   };
   const lift = (event: PointerEvent) => {
     if (event.pointerId === pointer?.id) pointer = null;
@@ -30,9 +37,12 @@ export function createInput(yard: HTMLElement): Input {
 
   window.addEventListener('keydown', (event) => {
     const arrow = ARROWS[event.code];
-    if (!arrow || event.altKey || event.ctrlKey || event.metaKey) return;
+    const space = event.code === 'Space';
+    if ((!arrow && !space) || event.altKey || event.ctrlKey || event.metaKey) return;
     event.preventDefault();
-    held[arrow] = true;
+    used = true;
+    if (arrow) held[arrow] = true;
+    else if (!event.repeat) presses.space(event.timeStamp / 1000);
   });
   window.addEventListener('keyup', (event) => {
     const arrow = ARROWS[event.code];
@@ -43,10 +53,15 @@ export function createInput(yard: HTMLElement): Input {
   yard.addEventListener('pointerdown', (event) => {
     if (pointer || event.button !== 0) return;
     yard.setPointerCapture(event.pointerId);
-    follow(event);
+    used = true;
+    const at = pixel(event);
+    const { walks } = presses.tap(at, event.timeStamp / 1000);
+    pointer = { id: event.pointerId, walks, ...at };
   });
   yard.addEventListener('pointermove', (event) => {
-    if (event.pointerId === pointer?.id) follow(event);
+    if (event.pointerId !== pointer?.id) return;
+    if (event.pointerType === 'mouse' && (event.buttons & 1) === 0) pointer = null;
+    else Object.assign(pointer, pixel(event));
   });
   yard.addEventListener('pointerup', lift);
   yard.addEventListener('pointercancel', lift);
@@ -54,6 +69,7 @@ export function createInput(yard: HTMLElement): Input {
 
   return {
     keys: () => held,
-    finger: () => pointer && { x: pointer.x, y: pointer.y },
+    finger: () => (pointer?.walks ? { x: pointer.x, y: pointer.y } : null),
+    used: () => used,
   };
 }
