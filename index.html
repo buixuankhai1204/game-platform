@@ -46,7 +46,8 @@
       }
       .screen[hidden],
       #hud[hidden],
-      #panel[hidden] {
+      #panel[hidden],
+      #paused[hidden] {
         display: none;
       }
       #hud {
@@ -63,10 +64,54 @@
         box-sizing: border-box;
         height: 64px;
         margin: 0;
-        padding: 0 16px;
+        padding: 0 112px 0 16px;
         display: flex;
         align-items: center;
         background: rgb(0 0 0 / 60%);
+      }
+      button {
+        pointer-events: auto;
+        min-width: 48px;
+        height: 48px;
+        border: 0;
+        border-radius: 8px;
+        color: #fff;
+        background: rgb(255 255 255 / 25%);
+        font: inherit;
+      }
+      #buttons {
+        position: absolute;
+        top: 8px;
+        right: 8px;
+        display: flex;
+        gap: 8px;
+      }
+      #pause::before {
+        content: '';
+        display: block;
+        width: 6px;
+        height: 20px;
+        margin: auto;
+        border: solid #fff;
+        border-width: 0 6px;
+      }
+      #paused {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: max-content;
+        padding: 12px 20px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+        border-radius: 8px;
+        background: rgb(0 0 0 / 70%);
+      }
+      #restart {
+        margin-top: 8px;
+        padding: 0 16px;
       }
       #panel {
         width: max-content;
@@ -109,6 +154,14 @@
     <div id="hud" hidden>
       <p id="bar"></p>
       <p id="panel" aria-live="polite"><span></span><span></span></p>
+      <div id="buttons">
+        <button id="pause" type="button" aria-label="Pause"></button>
+      </div>
+      <div id="paused" hidden>
+        <span>Paused</span>
+        <span>Tap or space</span>
+        <button id="restart" type="button">Start from level 1</button>
+      </div>
     </div>
     <div id="loading" class="screen">
       <span>Loading the farm</span>

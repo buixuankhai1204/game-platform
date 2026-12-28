@@ -30,6 +30,7 @@ import { createScenery, type Picture } from './scenery';
 export interface View {
   load(progress: (share: number) => void): Promise<void>;
   resize(): void;
+  picture(picture: Picture): void;
   animate(frame: (milliseconds: number) => void): void;
   draw(farmer: Spot, hens: readonly Hen[], marks: Marks): void;
   waitUntilDrawn(): void;
@@ -71,10 +72,9 @@ function ring(inner: number, outer: number, color: number) {
   };
 }
 
-export function createView(container: HTMLElement): View | null {
+export function createView(container: HTMLElement, first: Picture): View | null {
   const canvas = document.createElement('canvas');
-  const asked = new URLSearchParams(location.search).get('quality');
-  const picture: Picture = asked === 'lighter' ? 'lighter' : 'full';
+  let picture = first;
   const context = canvas.getContext('webgl2', { antialias: picture === 'full' });
   if (!context) return null;
   const renderer = new WebGLRenderer({ canvas, context });
@@ -101,21 +101,27 @@ export function createView(container: HTMLElement): View | null {
   const camera = new PerspectiveCamera(CAMERA_FOV_DEGREES, 1, 0.5, 500);
   let side: ViewSide = 'short';
 
+  function resize() {
+    const { clientWidth: width, clientHeight: height } = container;
+    if (width === 0 || height === 0) return;
+    scenery.picture(picture);
+    renderer.setSize(width, height, false);
+    const framing = frame(width, height, keptClear(width, height));
+    side = framing.side;
+    camera.aspect = width / height;
+    camera.position.copy(framing.position);
+    camera.lookAt(framing.target.x, framing.target.y, framing.target.z);
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    if (walker?.walked === 0) walker = undefined;
+  }
+
   return {
     load: (progress) => scenery.load(progress),
-    resize() {
-      const { clientWidth: width, clientHeight: height } = container;
-      if (width === 0 || height === 0) return;
-      scenery.picture(picture);
-      renderer.setSize(width, height, false);
-      const framing = frame(width, height, keptClear(width, height));
-      side = framing.side;
-      camera.aspect = width / height;
-      camera.position.copy(framing.position);
-      camera.lookAt(framing.target.x, framing.target.y, framing.target.z);
-      camera.updateProjectionMatrix();
-      camera.updateMatrixWorld();
-      if (walker?.walked === 0) walker = undefined;
+    resize,
+    picture(next) {
+      picture = next;
+      resize();
     },
     animate: (frame) => renderer.setAnimationLoop(frame),
     draw(at, flock, marks) {

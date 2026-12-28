@@ -26,6 +26,7 @@ export interface FarmState {
   level: number;
   picked: number[];
   rings: { white: number | null; red: number | null; yellow: number[] };
+  quality: 'full' | 'lighter';
 }
 
 export async function state(page: Page): Promise<FarmState> {
@@ -45,6 +46,44 @@ export async function open(page: Page, quality: 'full' | 'lighter' = 'lighter') 
   await page.goto(`/?quality=${quality}`);
   await loaded(page);
 }
+
+export const ownFrameClock = (page: Page) =>
+  page.addInitScript(() => {
+    const real = window.requestAnimationFrame.bind(window);
+    const clocks = new WeakMap<FrameRequestCallback, number>();
+    Object.assign(window, { frameMs: 1000 / 60 });
+    window.requestAnimationFrame = (frame) =>
+      real(() => {
+        const time = (clocks.get(frame) ?? 0) + (window as unknown as { frameMs: number }).frameMs;
+        clocks.set(frame, time);
+        frame(time);
+      });
+  });
+
+export const skipDrawing = (page: Page) =>
+  page.addInitScript(() => {
+    for (const draw of [
+      'drawArrays',
+      'drawElements',
+      'drawArraysInstanced',
+      'drawElementsInstanced',
+    ] as const) {
+      WebGL2RenderingContext.prototype[draw] = () => {};
+    }
+  });
+
+export const frameTakes = (page: Page, frameMs: number) =>
+  page.evaluate((ms) => Object.assign(window, { frameMs: ms }), frameMs);
+
+export async function frames(page: Page, pairs: number) {
+  for (let i = 0; i < pairs; i++) await nextFrames(page);
+}
+
+export const hideTab = (page: Page, hidden: boolean) =>
+  page.evaluate((value) => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => value });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, hidden);
 
 export async function evidence(page: Page, name: string) {
   const folder = process.env.EVIDENCE_DIR;
