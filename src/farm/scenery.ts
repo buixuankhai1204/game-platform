@@ -59,7 +59,7 @@ const GRASS_METRES = 2.4;
 const WOOD_METRES = 1.6;
 const PLANKS = [158, 316, 473, 709].map((row) => 1 - row / 1024);
 const POSTS_APART = 1.2;
-const RAIL = { thickness: 0.06, depth: 0.1, heights: [0.4, 0.82] };
+const RAIL = { thickness: 0.09, depth: 0.11, heights: [0.4, 0.82] };
 const SHADOW_REACH = 9.5;
 const SHARPEST = { full: 8, lighter: 2 };
 
@@ -77,11 +77,23 @@ float noise(vec2 p) {
 
 const GROUND_MIX = `
 float patchy = noise(vGround * 0.7) * 0.65 + noise(vGround * 2.3) * 0.35;
+float blade = dot(grass, vec3(0.3, 0.6, 0.1));
 grass *= mix(vec3(0.68, 1.12, 0.45), vec3(1.05, 1.25, 0.5), patchy);
 float fromMiddle = length(vGround / (halfYard * vec2(0.66, 0.6))) + (patchy - 0.5) * 1.1;
-float worn = 1.0 - smoothstep(0.45, 1.15, fromMiddle);
-float light = dot(grass, vec3(0.3, 0.6, 0.1));
-grass = mix(grass, light * vec3(1.55, 1.2, 0.75), worn * 0.75);
+mat2 slant = mat2(0.8, 0.6, -0.6, 0.8);
+float leaf = clamp((blade - 0.25) / 0.08, -2.0, 2.0);
+float tuft = noise(slant * vGround * 5.5 + 3.0);
+float fringe = fromMiddle + (noise(vGround * 4.0) - 0.5) * 0.3 + (tuft - 0.5) * 0.55 + leaf * 0.14;
+float worn = 1.0 - smoothstep(0.64, 0.92, fringe);
+worn *= 1.0 - smoothstep(0.66, 0.8, tuft) * smoothstep(0.25, 0.85, fromMiddle) *
+  smoothstep(-0.6, 0.6, leaf);
+float clods = noise(slant * vGround * 1.3) * 0.5 + noise(vGround * slant * 3.1 + 11.0) * 0.3 +
+  noise(slant * vGround * 6.7) * 0.2;
+vec3 earth = mix(vec3(0.42, 0.225, 0.085), vec3(0.58, 0.335, 0.135), smoothstep(0.25, 0.75, clods));
+earth *= 1.0 + leaf * 0.11;
+earth *= 1.0 - smoothstep(0.6, 0.85, noise(vGround * slant * 8.0 + 5.0)) * 0.34;
+earth = mix(earth, vec3(0.72, 0.5, 0.2), smoothstep(0.76, 0.92, noise(slant * vGround * 12.0)) * 0.45);
+grass = mix(grass, earth, worn * 0.94);
 vec2 past = abs(vGround) - halfYard;
 grass *= mix(1.0, 0.68, smoothstep(0.0, 0.5, max(past.x, past.y)));
 diffuseColor.rgb *= grass;
@@ -137,7 +149,7 @@ function patched(material: MeshStandardMaterial | MeshLambertMaterial, grass: st
     if (grass === TURNED_GRASS) {
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <normal_fragment_maps>',
-        'normal = normalize(tbn * groundNormal);',
+        'normal = normalize(tbn * mix(groundNormal, vec3(0.0, 0.0, 1.0), worn * 0.35));',
       );
     }
   };

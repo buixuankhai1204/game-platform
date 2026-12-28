@@ -68,13 +68,13 @@ const limb = (length: number, top: number, bottom: number, color: Color, tile?: 
     ],
     color,
     tile,
-    16,
+    10,
   );
 
 const lathe = (profile: [number, number][], color: Color) => {
   const geometry = new LatheGeometry(
     profile.map(([x, y]) => new Vector2(x, y)),
-    32,
+    20,
   );
   return paint(geometry, color, true);
 };
@@ -116,7 +116,7 @@ export function createFarmer() {
       ],
       DENIM,
       undefined,
-      8,
+      6,
     );
   const torso = new Group().add(
     mesh([loft(chest, WHITE, [3, 5])], shirt),
@@ -180,7 +180,7 @@ export function createFarmer() {
         ],
         STRAW,
       ),
-      paint(new CylinderGeometry(0.134, 0.139, 0.04, 32, 1, true).translate(0, 0.04, 0), BAND),
+      paint(new CylinderGeometry(0.134, 0.139, 0.04, 20, 1, true).translate(0, 0.04, 0), BAND),
     ],
     straw,
   );
@@ -223,7 +223,7 @@ export function createFarmer() {
         ],
         LEATHER,
         undefined,
-        16,
+        12,
       ),
       loft(
         [
@@ -235,7 +235,7 @@ export function createFarmer() {
         ],
         ({ y }) => (y < -0.062 ? SOLE : LEATHER),
         undefined,
-        16,
+        12,
       ),
     ]);
     shin.position.y = -THIGH;

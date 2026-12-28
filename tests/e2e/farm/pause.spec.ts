@@ -12,12 +12,16 @@ import {
   state,
   walkByKeys,
   walkUpAndTap,
+  skipDrawing,
 } from './support';
 
 const PHONE = { width: 375, height: 667 };
 
 test.use({ viewport: PHONE, hasTouch: true });
-test.beforeEach(({ page }) => ownFrameClock(page));
+test.beforeEach(async ({ page }) => {
+  await ownFrameClock(page);
+  if (!process.env.EVIDENCE_DIR) await skipDrawing(page);
+});
 
 const pauseButton = (page: Page) => page.getByRole('button', { name: 'Pause' });
 const startOver = (page: Page) => page.getByRole('button', { name: 'Start from level 1' });

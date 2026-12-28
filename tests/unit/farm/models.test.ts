@@ -61,3 +61,27 @@ it('stands the farmer on the ground, taller than a hen', () => {
   farmer.object.traverse((part) => (meshes += part instanceof Mesh ? 1 : 0));
   expect(meshes).toBeLessThan(25);
 });
+
+const triangles = ({ geometry }: Mesh) =>
+  (geometry.index ?? geometry.getAttribute('position')).count / 3;
+
+it('keeps a hen and the farmer light enough to draw thirty hens and him', () => {
+  const [body, neck, leg, foot] = drawn(createHenFlock()).map(triangles);
+  expect(body! + neck! + 2 * (leg! + foot!)).toBeLessThan(6000);
+  let farmer = 0;
+  createFarmer().object.traverse((part) => (farmer += part instanceof Mesh ? triangles(part) : 0));
+  expect(farmer).toBeLessThan(10_000);
+});
+
+it('gives the neck no pale feathers to show round it when a hen pecks', () => {
+  const { geometry } = drawn(createHenFlock())[1]!;
+  geometry.computeBoundingBox();
+  const at = geometry.getAttribute('position');
+  const color = geometry.getAttribute('color');
+  const baseBelow = geometry.boundingBox!.min.y + 0.15;
+  const greens = Array.from({ length: at.count }, (_, i) => i)
+    .filter((i) => at.getY(i) < baseBelow)
+    .map((i) => color.getY(i));
+  expect(greens.length).toBeGreaterThan(50);
+  expect(Math.max(...greens)).toBeLessThan(0.1);
+});
