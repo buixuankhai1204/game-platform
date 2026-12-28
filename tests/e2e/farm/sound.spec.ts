@@ -6,6 +6,7 @@ import {
   evidence,
   frames,
   frameTakes,
+  hideTab,
   loaded,
   open,
   ownFrameClock,
@@ -120,6 +121,17 @@ test('a first pick is heard and throws feathers that are soon gone', async ({ pa
   await frames(page, 20);
   expect((await state(page)).feathers).toBe(0);
   expect(await heard(page)).toMatchObject({ started: 1, stopped: 1 });
+
+  await walkUpTo(page, 1);
+  await page.waitForTimeout(PICK_GAP_SECONDS * 1000);
+  await frameTakes(page, STILL_MS);
+  await pickRinged(page);
+  await page.keyboard.press('p');
+  await expect.poll(() => named(page)).toBe('Paused');
+  expect((await state(page)).feathers).toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Start from level 1' }).click();
+  await expect.poll(() => named(page)).toBe('Playing');
+  expect((await state(page)).feathers).toBe(0);
   expect(problems).toEqual([]);
 });
 
@@ -159,6 +171,10 @@ test('M and the button turn sound off and on, and the choice is kept', async ({ 
   await page.keyboard.press('Space');
   await expect.poll(() => named(page)).toBe('Lost');
   expect(await state(page)).toMatchObject({ lastSound: 'lose', soundOn: true });
+  const { stopped } = await heard(page);
+  await hideTab(page, true);
+  await hideTab(page, false);
+  expect((await heard(page)).stopped).toBe(stopped + 1);
 
   const lost = await state(page);
   await soundButton(page).tap();
@@ -185,6 +201,59 @@ test('while paused the button and M change the sound and nothing else', async ({
   await soundButton(page).click();
   await frames(page, 3);
   expect(await state(page)).toMatchObject({ name: 'Paused', soundOn: false, farmer, hens });
+  expect(problems).toEqual([]);
+});
+
+test('an older tab changes only what it must in the saved game', async ({ page }) => {
+  const problems = watchForProblems(page);
+  await skipDrawing(page);
+  await open(page);
+  const keepElsewhere = (value: object) =>
+    page.evaluate(
+      ([key, text]) => localStorage.setItem(key!, text!),
+      [SAVE_KEY, JSON.stringify(value)],
+    );
+
+  await keepElsewhere({ level: 3, bests: {}, sound: true });
+  await page.keyboard.press('m');
+  await expect.poll(() => soundOn(page)).toBe(false);
+  expect(await kept(page)).toEqual({ level: 3, bests: {}, sound: false });
+
+  await keepElsewhere({ level: 3, bests: {}, sound: true });
+  await page.keyboard.press('p');
+  await page.getByRole('button', { name: 'Start from level 1' }).click();
+  await expect.poll(() => soundOn(page)).toBe(true);
+  expect(await kept(page)).toEqual({ level: 1, bests: {}, sound: true });
+  expect(problems).toEqual([]);
+});
+
+test('a plain key or finger wakes the sound before any pick', async ({ page }) => {
+  const problems = watchForProblems(page);
+  await page.addInitScript(() => {
+    const opened: AudioContext[] = [];
+    Object.assign(window, { opened });
+    window.AudioContext = class extends AudioContext {
+      constructor() {
+        super();
+        opened.push(this);
+      }
+    };
+  });
+  const speakers = () =>
+    page.evaluate(() =>
+      (window as unknown as { opened: AudioContext[] }).opened.map(({ state }) => state),
+    );
+  await skipDrawing(page);
+  for (const press of [
+    () => page.keyboard.press('ArrowLeft'),
+    () => page.touchscreen.tap(20, 90),
+  ]) {
+    await open(page);
+    expect(await speakers()).toEqual([]);
+    await press();
+    await expect.poll(speakers).toEqual(['running']);
+  }
+  expect((await state(page)).lastSound).toBeNull();
   expect(problems).toEqual([]);
 });
 

@@ -1,21 +1,31 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import { createSounds, type Audio } from '../../../src/farm/sound';
+import { createSounds, SOUND_NAMES, type Audio } from '../../../src/farm/sound';
 
 function fakeAudio(load: Audio['load']) {
   const started = vi.fn();
   const stopped = vi.fn();
+  const resume = vi.fn(() => Promise.reject(new Error('not allowed')));
   const speaker = vi.fn(() => ({
     state: 'suspended',
-    resume: () => Promise.reject(new Error('not allowed')),
-    createBufferSource: () => ({ connect() {}, start: started, stop: stopped }),
+    resume,
+    createBufferSource: () => ({
+      buffer: '',
+      connect() {},
+      start() {
+        started(this.buffer);
+      },
+      stop: stopped,
+    }),
   }));
   const audio = {
     load,
-    decoder: () => ({ decodeAudioData: async () => ({}) }),
+    decoder: () => ({
+      decodeAudioData: async (bytes: ArrayBuffer) => new TextDecoder().decode(bytes),
+    }),
     speaker,
   } as unknown as Audio;
-  return { audio, started, stopped, speaker };
+  return { audio, started, stopped, speaker, resume };
 }
 
 describe('sounds', () => {
@@ -42,6 +52,36 @@ describe('sounds', () => {
       expect(started).not.toHaveBeenCalled();
       expect(sounds.last()).toBe('pick');
     }
+  });
+
+  it('each play their own file', async () => {
+    const { audio, started } = fakeAudio(async (url) => new Response(url));
+    const sounds = createSounds(audio);
+    await sounds.ready;
+    for (const name of SOUND_NAMES) {
+      sounds.play(name);
+      expect(started).toHaveBeenLastCalledWith(`assets/audio/${name}.wav`);
+    }
+  });
+
+  it('wake the speaker on a press, before anything is played', () => {
+    const { audio, speaker, resume } = fakeAudio(async () => new Response('x'));
+    createSounds(audio).unlock();
+    expect(speaker).toHaveBeenCalledOnce();
+    expect(resume).toHaveBeenCalledOnce();
+  });
+
+  it('never stop the game when no speaker can be opened', async () => {
+    const { audio } = fakeAudio(async () => new Response('x'));
+    const sounds = createSounds({
+      ...audio,
+      speaker: () => {
+        throw new Error('no audio device');
+      },
+    });
+    await sounds.ready;
+    expect(() => sounds.unlock()).not.toThrow();
+    expect(() => sounds.play('pick')).not.toThrow();
   });
 
   it('are cut off when stopped', async () => {

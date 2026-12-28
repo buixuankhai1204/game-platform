@@ -9,7 +9,7 @@ import {
 import { marks, ringedHen, touchedHen } from '../logic/hens/picking';
 import { HEN_LENGTH, YARD } from '../logic/hens/rules';
 import { startQuality, watchFrame } from '../logic/hens/quality';
-import { mergeSave, readSave, writeSave, type Save } from '../logic/hens/save';
+import { changeSave, readSave, type Save } from '../logic/hens/save';
 import { steps, turned, walk, walkTowards, type Spot } from '../logic/hens/steering';
 import { keepBest, NEW_TIMER, runTimer, startTimer } from '../logic/hens/timing';
 import { fromKeys } from '../logic/movement';
@@ -109,19 +109,17 @@ function open(container: HTMLElement) {
     sound: () => toggleSound(),
   });
   let save = readSave(storage);
-  const latest = () => mergeSave(save, readSave(storage));
-  const keep = (change: Partial<Save>) => {
-    save = { ...latest(), ...change };
-    writeSave(storage, save);
-  };
   const sounds = createSounds();
   sounds.setMuted(!save.sound);
+  const keep = (change: Partial<Save>) => {
+    save = changeSave(storage, save, change);
+    sounds.setMuted(!save.sound);
+  };
   for (const type of ['keydown', 'pointerup']) {
     window.addEventListener(type, () => sounds.unlock(), true);
   }
   const toggleSound = () => {
     keep({ sound: !save.sound });
-    sounds.setMuted(!save.sound);
     sounds.unlock();
     show();
   };
@@ -149,9 +147,10 @@ function open(container: HTMLElement) {
       newBest = false;
     }
     if (next.name === 'won' && game.name !== 'won') {
-      const { bests, isNew } = keepBest(latest().bests, next.level, timer.milliseconds);
-      newBest = isNew;
-      keep({ level: levelReached(next), bests });
+      const { bests } = readSave(storage, save);
+      const kept = keepBest(bests, next.level, timer.milliseconds);
+      newBest = kept.isNew;
+      keep({ level: levelReached(next), bests: kept.bests });
     }
     if (event.type === 'restart' && next !== game) keep({ level: next.level });
     if ((next.name === 'paused') !== (game.name === 'paused')) input.forget();

@@ -32,29 +32,31 @@ function parseBests(value: unknown): Bests {
   return Object.fromEntries(readable) as Bests;
 }
 
-function parseSave(text: string | null): Save {
+const FRESH: Save = { level: 1, bests: {}, sound: true };
+
+function parseSave(text: string | null, held: Save): Save {
   const { level, bests, sound } = fields(text);
   return {
-    level: isCount(level) ? level : 1,
-    bests: parseBests(bests),
-    sound: sound !== false,
+    level: isCount(level) ? level : held.level,
+    bests: fasterBests(held.bests, parseBests(bests)),
+    sound: typeof sound === 'boolean' ? sound : held.sound,
   };
 }
 
-export function readSave(store: () => Store): Save {
-  try {
-    return parseSave(store().getItem(SAVE_KEY));
-  } catch {
-    return parseSave(null);
-  }
-}
-
-export function mergeSave(held: Save, stored: Save): Save {
-  const bests: Record<number, number> = { ...stored.bests };
-  for (const [level, time] of Object.entries(held.bests)) {
+function fasterBests(some: Bests, others: Bests): Bests {
+  const bests: Record<number, number> = { ...others };
+  for (const [level, time] of Object.entries(some)) {
     bests[Number(level)] = Math.min(time, bests[Number(level)] ?? time);
   }
-  return { ...held, bests };
+  return bests;
+}
+
+export function readSave(store: () => Store, held: Save = FRESH): Save {
+  try {
+    return parseSave(store().getItem(SAVE_KEY), held);
+  } catch {
+    return held;
+  }
 }
 
 export function writeSave(store: () => Store, save: Save): boolean {
@@ -64,4 +66,12 @@ export function writeSave(store: () => Store, save: Save): boolean {
   } catch {
     return false;
   }
+}
+
+export function changeSave(store: () => Store, held: Save, change: Partial<Save>): Save {
+  const stored = readSave(store, held);
+  const bests = fasterBests(stored.bests, change.bests ?? {});
+  const save = { ...stored, ...change, bests };
+  writeSave(store, save);
+  return save;
 }

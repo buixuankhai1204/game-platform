@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { mergeSave, readSave, SAVE_KEY, writeSave, type Store } from '../../../src/logic/hens/save';
+import {
+  changeSave,
+  readSave,
+  SAVE_KEY,
+  writeSave,
+  type Store,
+} from '../../../src/logic/hens/save';
 
 function memory(text?: string): () => Store {
   const kept = new Map(text === undefined ? [] : [[SAVE_KEY, text]]);
@@ -69,19 +75,32 @@ describe('what is kept', () => {
     expect(readSave(memory(text))).toEqual({ level: 1, bests: {}, sound: true });
   });
 
-  it('keeps the faster best of each level when another tab has written too', () => {
-    const held = { level: 3, bests: { 1: 900, 2: 500, 3: 700 }, sound: false };
-    const stored = { level: 5, bests: { 1: 400, 2: 800, 4: 600 }, sound: true };
-    expect(mergeSave(held, stored)).toEqual({
-      level: 3,
-      bests: { 1: 400, 2: 500, 3: 700, 4: 600 },
-      sound: false,
-    });
+  const stale = { level: 1, bests: { 1: 900, 2: 500, 3: 700 }, sound: true };
+  const newer = '{"level":3,"bests":{"1":400,"2":800,"4":600},"sound":false}';
+  const faster = { 1: 400, 2: 500, 3: 700, 4: 600 };
+
+  it.each([
+    ['turns sound on', { sound: true }, { level: 3, bests: faster, sound: true }],
+    [
+      'wins',
+      { level: 2, bests: { 1: 300 } },
+      { level: 2, bests: { ...faster, 1: 300 }, sound: false },
+    ],
+    ['starts again', { level: 1 }, { level: 1, bests: faster, sound: false }],
+  ])('changes only what it must when an older tab %s', (_, change, expected) => {
+    const store = memory(newer);
+    expect(changeSave(store, stale, change)).toEqual(expected);
+    expect(readSave(store)).toEqual(expected);
   });
 
-  it('holds on to its bests when nothing can be read back', () => {
-    const held = { level: 2, bests: { 1: 900 }, sound: false };
-    expect(mergeSave(held, readSave(refuse))).toEqual(held);
+  it.each([undefined, 'level 3', '{}'])('keeps what this tab holds over %j', (text) => {
+    const held = { level: 4, bests: { 1: 900 }, sound: false };
+    expect(changeSave(memory(text), held, {})).toEqual(held);
+  });
+
+  it('keeps what this tab holds when storage is refused', () => {
+    const held = { level: 4, bests: { 1: 900 }, sound: false };
+    expect(changeSave(refuse, held, { sound: true })).toEqual({ ...held, sound: true });
   });
 
   it('plays on when storage is refused', () => {

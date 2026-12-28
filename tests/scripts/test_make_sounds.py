@@ -1,6 +1,8 @@
 import importlib.util
+import struct
 import tempfile
 import unittest
+import wave
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "make-sounds.py"
@@ -22,6 +24,15 @@ class MakeSounds(unittest.TestCase):
                     self.assertLess(abs(samples[0]), 0.01)
                     self.assertLess(abs(samples[-1]), 0.01)
                     self.assertEqual(samples, make())
+
+    def test_the_shipped_files_are_what_the_script_makes(self):
+        for name, make in sounds.SOUNDS.items():
+            with self.subTest(name), wave.open(str(sounds.ROOT / f"{name}.wav")) as shipped:
+                data = shipped.readframes(shipped.getnframes())
+                kept = struct.unpack(f"<{len(data) // 2}h", data)
+                made = [round(s * 32767) for s in make()]
+                self.assertEqual(len(kept), len(made))
+                self.assertLessEqual(max(abs(a - b) for a, b in zip(kept, made)), 1)
 
 
 if __name__ == "__main__":
