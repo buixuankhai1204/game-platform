@@ -10,6 +10,7 @@ import {
   state,
   walkByKeys,
   expectReadable,
+  skipDrawing,
 } from './support';
 
 const PHONE = { width: 375, height: 667 };
@@ -29,6 +30,7 @@ const watchForHop = (page: Page) =>
   });
 
 test.beforeEach(async ({ page }) => {
+  if (!process.env.EVIDENCE_DIR) await skipDrawing(page);
   await page.setViewportSize(PHONE);
 });
 

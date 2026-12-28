@@ -1,7 +1,15 @@
 import { expect, test, type Page } from '@playwright/test';
 import { FARMER_SPEED, PICKED_LOOKS_ALIKE_WITHIN_SECONDS } from '../../../src/logic/hens/rules';
 import { watchForProblems } from '../support';
-import { evidence, open, pickByKeys, state, type FarmState, type Placed } from './support';
+import {
+  evidence,
+  open,
+  pickByKeys,
+  skipDrawing,
+  state,
+  type FarmState,
+  type Placed,
+} from './support';
 
 const sideOn = (hens: FarmState['hens']) =>
   (hens as unknown as (Placed & { heading: number })[])
@@ -80,6 +88,7 @@ test('a picked hen is back on the ground as soon as she must look like the rest'
   test.slow();
   await page.setViewportSize({ width: 375, height: 667 });
   const problems = watchForProblems(page);
+  if (!process.env.EVIDENCE_DIR) await skipDrawing(page);
   await open(page);
   await pickByKeys(page, 0);
   await page.waitForTimeout(PICKED_LOOKS_ALIKE_WITHIN_SECONDS * 1000 + 50);

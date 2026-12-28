@@ -15,6 +15,7 @@ import {
   pickByPointer,
   state,
   walkUpAndTap,
+  skipDrawing,
 } from './support';
 
 const PHONE = { width: 375, height: 667 };
@@ -51,6 +52,9 @@ const keep = (page: Page, text: string) =>
   page.addInitScript(([key, value]) => localStorage.setItem(key!, value!), [SAVE_KEY, text]);
 
 test.use({ viewport: PHONE, hasTouch: true });
+test.beforeEach(async ({ page }) => {
+  if (!process.env.EVIDENCE_DIR) await skipDrawing(page);
+});
 
 test('a win is kept, so a reload starts at the next level', async ({ page }) => {
   test.slow();
