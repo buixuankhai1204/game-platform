@@ -103,7 +103,7 @@ game live in `tests/e2e/farm/`, sharing `tests/e2e/farm/support.ts`.
   `tests/unit/hens/picking.test.ts` (new), `tests/unit/hens/game.test.ts` (new)
 - **Done when:**
   - [ ] the ringed hen is the nearest in reach, picked or not, and there is none out of reach
-  - [ ] a touch means the hen nearest the finger within 28 CSS px, and only if she is in reach
+  - [ ] a touch means a hen in reach within 28 CSS px of the finger (T5 narrows this, see the Change log)
   - [ ] a pick after 0.59 seconds is ignored, and one after 0.6 seconds counts
   - [ ] the last new hen wins, a repeated hen loses and is named
   - [ ] a press less than 0.5 seconds after the end changes nothing; a later one starts the same level
@@ -118,8 +118,12 @@ game live in `tests/e2e/farm/`, sharing `tests/e2e/farm/support.ts`.
 - **Flows:** D2 (without sound and feathers), D3 (without levels, times and storage)
 - **Skill:** three
 - **Files:** `src/farm/main.ts`, `src/farm/input.ts`, `src/farm/view.ts`, `src/farm/hud.ts` (new),
-  `index.html`, `docs/scenes.md`, `tests/e2e/farm/round.spec.ts` (new), `tests/e2e/farm/support.ts`
+  `index.html`, `docs/scenes.md`, `src/logic/hens/picking.ts` and `tests/unit/hens/picking.test.ts`
+  (what a touch means), `tests/unit/hens/game.test.ts`, `tests/e2e/farm/round.spec.ts` (new),
+  `tests/e2e/farm/support.ts`
 - **Done when:**
+  - [ ] a touch on a hen out of reach picks nobody, even with a hen in reach beside her, and walks the
+        farmer towards the finger
   - [ ] a white ring lies under the hen Space would pick
   - [ ] a first pick makes the hen hop and raises "Picked 1/5"
   - [ ] a round can be won and lost with keys alone and with a pointer alone
@@ -299,3 +303,8 @@ game live in `tests/e2e/farm/`, sharing `tests/e2e/farm/support.ts`.
 
 - 28 December 2026, before approval: natural 3D on Three.js and levels that each add a hen, from the user's
   comment on the epic PR. The coin room stays on its own page.
+- 28 December 2026, during the build: the user approved a change to R5 and D2. A touch counts only for the
+  hen under the finger; before, a hen in reach beside her could be picked. T4 was already merged, so T5
+  changes `touchedHen`.
+- 28 December 2026: the user approved using and shipping the five Poly Haven files in design.md, for T9.
+  They are in `raw-assets/farm/` of the main checkout, which git ignores.

@@ -85,8 +85,8 @@ sequenceDiagram
         P->>M: finger down
         M->>V: hens as seen on the screen
         V-->>M: a pixel for each hen
-        M->>K: finger, pixels, hens in reach
-        K-->>M: hen under the finger, or none
+        M->>K: finger, farmer, all hens with their pixels
+        K-->>M: hen under the finger if she is in reach, or none
     end
     alt no hen
         M->>M: Space does nothing, a finger walks the farmer
