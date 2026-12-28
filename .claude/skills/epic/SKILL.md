@@ -28,7 +28,9 @@ Input: `$ARGUMENTS`
    - the first task makes something playable; art and sound replace placeholders later;
    - two tasks in one wave share no file; `src/main.ts`, `PreloadScene.ts` and `credits.json` clash
      most, so register scenes and load keys in one early task;
-   - wave = 1 + the highest wave it depends on.
+   - wave = 1 + the highest wave it depends on;
+   - plan for few waves: depend on a task only when its result is needed, give each task's own part new
+     files, and keep the shared entry file to a few lines of wiring.
 5. **Review** with `spec-reviewer`; fix BLOCKING and MAJOR, at most three rounds; list what is left
    under Open questions.
 6. **Publish.** `status: in-review`, commit `docs(epic): spec for <title>`, push, description from
