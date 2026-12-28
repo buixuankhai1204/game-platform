@@ -337,6 +337,7 @@ game live in `tests/e2e/farm/`, sharing `tests/e2e/farm/support.ts`.
   - [ ] no pale band shows round a pecking hen's neck
   - [ ] the models have clearly fewer triangles, counted before and after, with no difference seen in the
         game's own camera
+  - [ ] in the lighter picture a soft dark spot lies under each hen and the farmer, the same for every hen
   - [ ] the lighter picture is prepared behind the loading bar, with the switch and the loading time measured
         before and after; if loading gets more than about half a second longer, it is left out and logged
 - **Verify:** `npm run check`, `npm run test:e2e`
@@ -384,3 +385,8 @@ game live in `tests/e2e/farm/`, sharing `tests/e2e/farm/support.ts`.
 - 28 December 2026: the follow-up is T13 (movement) and T14 (look), side by side, as they share no file. T13
   also takes two small save faults from T12's reviews: a win in an older tab lowered the kept level, and a
   muted sound came back on when the browser refuses to save.
+- 28 December 2026: the user decided that the lighter picture gets a soft dark spot under each hen and the
+  farmer, as they looked pasted on without shadows. T14 adds it. T14 also changes tests in `round.spec.ts`,
+  `levels.spec.ts` and `pause.spec.ts`, which judge no pixels, so that they skip drawing.
+- 28 December 2026, T14: the lighter picture is prepared behind the loading bar, although loading then takes
+  0.64 s longer when a computer draws in software. With a graphics chip it is 0.07 s.
