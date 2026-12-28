@@ -77,18 +77,20 @@
       @media not all and (max-aspect-ratio: 1/1) {
         #hud {
           display: grid;
-          grid-template: 64px / auto 1fr 128px;
+          grid-template: 64px / auto 1fr 112px;
           align-content: start;
           background: linear-gradient(rgb(0 0 0 / 60%), rgb(0 0 0 / 60%)) top / 100% 64px no-repeat;
         }
         #bar {
+          padding-right: 4px;
           background: none;
+          font-size: clamp(14px, 2.5vw, 18px);
         }
         #panel {
           grid-column: 2;
           place-self: center;
           margin: 0;
-          padding: 0 8px;
+          padding: 0 4px;
           background: none;
           font-size: clamp(14px, 2.5vw, 16px);
           line-height: 1.3;
