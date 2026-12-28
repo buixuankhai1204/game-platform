@@ -4,6 +4,7 @@ export interface Input {
   keys(): Directions;
   finger(): { x: number; y: number } | null;
   used(): boolean;
+  unuse(): void;
 }
 
 export interface Presses {
@@ -71,5 +72,6 @@ export function createInput(yard: HTMLElement, presses: Presses): Input {
     keys: () => held,
     finger: () => (pointer?.walks ? { x: pointer.x, y: pointer.y } : null),
     used: () => used,
+    unuse: () => (used = false),
   };
 }

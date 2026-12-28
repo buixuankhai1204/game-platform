@@ -1,4 +1,34 @@
 [
   { "path": "maps/room.json", "author": "game-platform", "license": "original" },
-  { "path": "tiles/basic.png", "author": "game-platform", "license": "original" }
+  { "path": "tiles/basic.png", "author": "game-platform", "license": "original" },
+  {
+    "path": "farm/sky.hdr",
+    "author": "Sergej Majboroda",
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/meadow_2"
+  },
+  {
+    "path": "farm/grass_diff.jpg",
+    "author": "Charlotte Baglioni",
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/leafy_grass"
+  },
+  {
+    "path": "farm/grass_nor.jpg",
+    "author": "Charlotte Baglioni",
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/leafy_grass"
+  },
+  {
+    "path": "farm/wood_diff.jpg",
+    "author": "Dimitrios Savva and Rico Cilliers",
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/weathered_brown_planks"
+  },
+  {
+    "path": "farm/wood_nor.jpg",
+    "author": "Dimitrios Savva and Rico Cilliers",
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/weathered_brown_planks"
+  }
 ]

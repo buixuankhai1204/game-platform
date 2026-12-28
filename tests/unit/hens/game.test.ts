@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { advance, levelReached, startGame, type Game } from '../../../src/logic/hens/game';
+import {
+  advance,
+  levelReached,
+  startGame,
+  startLoading,
+  type Game,
+} from '../../../src/logic/hens/game';
 
 function pickAll(game: Game, hens: number[]): Game {
   return hens.reduce((now, hen, i) => advance(now, { type: 'pick', hen, time: i }), game);
@@ -55,5 +61,20 @@ describe('a game', () => {
     expect(advance(over, { type: 'press', time: end })).toBe(over);
     expect(advance(over, { type: 'press', time: end + 0.49 })).toBe(over);
     expect(advance(over, { type: 'press', time: end + 0.5 })).toEqual(startGame(level));
+  });
+
+  it('plays only once the farm has loaded', () => {
+    const loading = startLoading(2);
+    expect(loading).toMatchObject({ name: 'loading', level: 2 });
+    expect(advance(loading, { type: 'press', time: 9 })).toBe(loading);
+    expect(advance(loading, { type: 'pick', hen: 1, time: 9 })).toBe(loading);
+    expect(advance(loading, { type: 'loaded' })).toEqual(startGame(2));
+  });
+
+  it('tries again on a press after a failed load', () => {
+    const failed = advance(startLoading(2), { type: 'loadFailed' });
+    expect(failed.name).toBe('loadFailed');
+    expect(advance(failed, { type: 'pick', hen: 1, time: 9 })).toBe(failed);
+    expect(advance(failed, { type: 'press', time: 9 })).toEqual(startLoading(2));
   });
 });

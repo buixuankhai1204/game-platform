@@ -8,7 +8,7 @@ const baseURL = `http://localhost:${port}`;
 export default defineConfig({
   testDir: 'tests/e2e',
   fullyParallel: true,
-  workers: 3,
+  workers: process.env.CI ? 2 : 3,
   forbidOnly: !!process.env.CI,
   use: {
     baseURL,

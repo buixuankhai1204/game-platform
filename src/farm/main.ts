@@ -1,5 +1,5 @@
 import { FARMER_START, startingFlock, stepFlock, type Hen } from '../logic/hens/flock';
-import { advance, levelReached, startGame, type GameEvent } from '../logic/hens/game';
+import { advance, levelReached, startLoading, type GameEvent } from '../logic/hens/game';
 import { marks, ringedHen, touchedHen } from '../logic/hens/picking';
 import { HEN_LENGTH, YARD } from '../logic/hens/rules';
 import { readSave, writeSave } from '../logic/hens/save';
@@ -46,6 +46,7 @@ function measure(view: View, container: HTMLElement, farmer: Spot, hens: Hen[]) 
   const b = view.toScreen(to);
   return {
     side: view.side(),
+    shadows: view.shadows(),
     width: container.clientWidth,
     height: container.clientHeight,
     corners: [
@@ -66,17 +67,27 @@ function measure(view: View, container: HTMLElement, farmer: Spot, hens: Hen[]) 
 
 const storage = () => localStorage;
 
-const NAMES = { playing: 'Playing', won: 'Won', lost: 'Lost' };
+const NAMES = {
+  loading: 'Loading',
+  loadFailed: 'LoadFailed',
+  playing: 'Playing',
+  won: 'Won',
+  lost: 'Lost',
+};
 
-function open(container: HTMLElement, message: HTMLElement, overlay: HTMLElement) {
+const element = (id: string) => document.getElementById(id)!;
+
+function open(container: HTMLElement) {
   const view = createView(container);
+  const loading = element('loading');
   if (!view) {
-    message.hidden = false;
+    loading.hidden = true;
+    element('message').hidden = false;
     report(() => ({ name: 'Unsupported' }));
     return;
   }
-  const hud = createHud(overlay);
-  let game = startGame(readSave(storage).level);
+  const hud = createHud(element('hud'), loading, element('failed'));
+  let game = startLoading(readSave(storage).level);
   let farmer = FARMER_START;
   let hens = startingFlock(game.round.hens, Math.random);
   let last: number | undefined;
@@ -94,8 +105,22 @@ function open(container: HTMLElement, message: HTMLElement, overlay: HTMLElement
     if (next.name === 'won' && game.name !== 'won') {
       writeSave(storage, { level: levelReached(next) });
     }
+    if (next.name === 'loading' && game.name === 'loadFailed') load();
+    if (next.name === 'playing' && game.name === 'loading') input.unuse();
     game = next;
   };
+  const load = () =>
+    view.load(hud.progress).then(
+      () => {
+        view.draw(farmer, hens, { white: null, red: null, yellow: [] });
+        view.waitUntilDrawn();
+        dispatch({ type: 'loaded' });
+      },
+      (error) => {
+        console.warn(error);
+        dispatch({ type: 'loadFailed' });
+      },
+    );
   const seen = () => hens.map((hen) => asSeen(view, hen));
   const input = createInput(container, {
     space(time) {
@@ -115,7 +140,7 @@ function open(container: HTMLElement, message: HTMLElement, overlay: HTMLElement
   });
   const show = () => {
     const rings = marks(game.round, ringedHen(onGround(farmer), seen())?.id);
-    view.draw(farmer, hens, rings);
+    if (game.name !== 'loading' && game.name !== 'loadFailed') view.draw(farmer, hens, rings);
     hud.show(game, !input.used());
     report(() => ({
       name: NAMES[game.name],
@@ -125,6 +150,7 @@ function open(container: HTMLElement, message: HTMLElement, overlay: HTMLElement
       ...measure(view, container, farmer, hens),
     }));
   };
+  load();
   new ResizeObserver(() => {
     view.resize();
     show();
@@ -141,8 +167,4 @@ function open(container: HTMLElement, message: HTMLElement, overlay: HTMLElement
   });
 }
 
-open(
-  document.getElementById('farm')!,
-  document.getElementById('message')!,
-  document.getElementById('hud')!,
-);
+open(element('farm'));

@@ -16,6 +16,7 @@ export interface Placed {
 export interface FarmState {
   name: string;
   side: 'short' | 'long';
+  shadows: boolean;
   width: number;
   height: number;
   corners: { x: number; y: number }[];
@@ -32,9 +33,17 @@ export async function state(page: Page): Promise<FarmState> {
   return JSON.parse(json ?? '{}');
 }
 
-export async function open(page: Page) {
-  await page.goto('/');
-  await expect.poll(async () => (await state(page)).name).toBe('Playing');
+export const LOADED_WITHIN_MS = 20_000;
+
+export async function loaded(page: Page) {
+  await expect
+    .poll(async () => (await state(page)).name, { timeout: LOADED_WITHIN_MS })
+    .toBe('Playing');
+}
+
+export async function open(page: Page, quality: 'full' | 'lighter' = 'lighter') {
+  await page.goto(`/?quality=${quality}`);
+  await loaded(page);
 }
 
 export async function evidence(page: Page, name: string) {
