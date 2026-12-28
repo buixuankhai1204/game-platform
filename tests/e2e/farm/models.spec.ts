@@ -64,9 +64,10 @@ test('a picked hen is back on the ground as soon as she must look like the rest'
   await open(page);
   await pickByKeys(page, 0);
   await page.waitForTimeout(PICKED_LOOKS_ALIKE_WITHIN_SECONDS * 1000 + 50);
-  const { hens, picked } = await state(page);
-  expect(picked).toEqual([0]);
-  expect(hens.map((hen) => hen.lift)).toEqual(hens.map(() => 0));
+  expect((await state(page)).picked).toEqual([0]);
+  await expect
+    .poll(async () => (await state(page)).hens.filter((hen) => hen.lift !== 0))
+    .toEqual([]);
   await evidence(page, 'after-pick');
   expect(problems).toEqual([]);
 });

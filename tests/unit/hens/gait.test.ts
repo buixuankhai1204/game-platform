@@ -32,8 +32,16 @@ describe('gait', () => {
     return frames;
   };
 
-  it('moves legs with distance, not with time', () => {
-    expect(henPose(0.13, 1, 0)).toEqual(henPose(0.13, 1, 0));
+  it.each([0.5, 1.6])('walks her legs as far as she goes, at %f m/s', (speed) => {
+    const frames = after(1.2 / speed + 1, (time) => ({ z: Math.min(time * speed, 1.2) }));
+    expect(frames.at(-1)!.walked).toBeCloseTo(1.2, 1);
+  });
+
+  it('does not walk the legs of a hen who stays where she is', () => {
+    expect(after(1, () => ({})).at(-1)!.walked).toBe(0);
+  });
+
+  it('poses legs by the distance walked', () => {
     expect(henPose(0.13, 1, 0).feet).not.toEqual(henPose(0.21, 1, 0).feet);
     expect(JSON.stringify(henPose(0.13, 0, 0))).toBe(JSON.stringify(henPose(0.21, 0, 0)));
     expect(JSON.stringify(farmerPose(0.4, 0))).toBe(JSON.stringify(farmerPose(0.9, 0)));
