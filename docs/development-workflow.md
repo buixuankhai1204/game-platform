@@ -27,6 +27,12 @@ sequenceDiagram
 
 GitHub is the state, so any command can be run again to resume. `/epic-status` shows where things are.
 
+## Engines
+
+Each game uses one engine: the coin room Phaser (`src/scenes/`), Same Hen Twice Three.js (`src/farm/`).
+Both keep their rules in `src/logic/`. Agents read the `phaser` or `three` skill to match the files they
+touch; the Phaser hook and the scene check cover Phaser code only.
+
 ## What enforces the rules
 
 | Rule | Enforced by |
@@ -34,7 +40,7 @@ GitHub is the state, so any command can be run again to resume. `/epic-status` s
 | no push to `main`, force-push or admin merge | deny rules in `.claude/settings.json` |
 | lint, format, types, assets and scenes pass before a commit | `hooks/pre-commit-check.py`, then CI |
 | common removed Phaser 3 calls | `hooks/phaser-v3-check.sh`; the full list is in Phaser's skills |
-| rules stay out of scenes | ESLint: `src/logic` cannot import Phaser |
+| rules stay out of scenes and views | ESLint: `src/logic` cannot import Phaser, Three.js, `src/scenes/` or `src/farm/` |
 | a level loads and can be won, assets are credited | `npm run check:assets` |
 | the scene diagram matches the code | `npm run check:scenes` |
 | a PR description is complete | `scripts/check-pr-body.py`, in CI for `issue/`, `task/`, `epic/` |
