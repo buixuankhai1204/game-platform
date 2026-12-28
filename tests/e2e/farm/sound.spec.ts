@@ -123,8 +123,8 @@ test('a first pick is heard and throws feathers that are soon gone', async ({ pa
   expect((await state(page)).feathers).toBe(0);
   expect(await heard(page)).toMatchObject({ started: 1, stopped: 1 });
 
-  await walkUpTo(page, 1);
   await page.waitForTimeout(PICK_GAP_SECONDS * 1000);
+  await walkUpTo(page, 1);
   await frameTakes(page, STILL_MS);
   await pickRinged(page);
   await page.keyboard.press('p');

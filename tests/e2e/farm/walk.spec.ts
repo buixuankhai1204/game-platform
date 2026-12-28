@@ -21,9 +21,26 @@ async function expectStill(page: Page) {
   expect(await farmer(page)).toEqual(before);
 }
 
-for (const [size, name, length] of [
-  [PHONE, 'walk-375', YARD.length],
-  [WIDE, 'walk-wide', YARD.width],
+const BEFORE_ANY_HEN_PX = 10;
+
+const watchFirstStretch = (page: Page, fromY: number) =>
+  page.evaluate((below) => {
+    new MutationObserver((_, observer) => {
+      const { farmer }: FarmState = JSON.parse(document.body.dataset.state!);
+      if (farmer.screen.y >= below) return;
+      Object.assign(window, { early: farmer.screen });
+      observer.disconnect();
+    }).observe(document.body, { attributeFilter: ['data-state'] });
+  }, fromY - BEFORE_ANY_HEN_PX);
+
+const firstStretch = async (page: Page) => {
+  const seen = await page.waitForFunction(() => (window as unknown as { early?: object }).early);
+  return (await seen.jsonValue()) as { x: number; y: number };
+};
+
+for (const [size, name, axis, length] of [
+  [PHONE, 'walk-375', 'z', YARD.length],
+  [WIDE, 'walk-wide', 'x', YARD.width],
 ] as const) {
   test(`the up arrow walks up the screen to the fence, ${name}`, async ({ page }) => {
     const problems = watchForProblems(page);
@@ -31,14 +48,15 @@ for (const [size, name, length] of [
     await open(page);
     const { farmer: start, hens } = await state(page);
     expect(hens).toHaveLength(5);
+    await watchFirstStretch(page, start.screen.y);
     await page.keyboard.down('ArrowUp');
-    await expect.poll(async () => (await farmer(page)).screen.y).toBeLessThan(start.screen.y - 30);
+    const early = await firstStretch(page);
+    expect(Math.abs(early.x - start.screen.x)).toBeLessThan(1);
     await evidence(page, name);
     await expect
-      .poll(async () => Math.hypot((await farmer(page)).x, (await farmer(page)).z))
-      .toBeCloseTo(length / 2 - FARMER_HALF_WIDTH);
+      .poll(async () => (await farmer(page))[axis])
+      .toBeCloseTo(FARMER_HALF_WIDTH - length / 2);
     await expectStill(page);
-    expect(Math.abs((await farmer(page)).screen.x - start.screen.x)).toBeLessThan(1);
     expect(problems).toEqual([]);
   });
 }
