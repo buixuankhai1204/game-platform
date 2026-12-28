@@ -1,14 +1,21 @@
 import { FARMER_START, startingFlock, stepFlock, type Hen } from '../logic/hens/flock';
-import { advance, levelReached, startLoading, type GameEvent } from '../logic/hens/game';
+import {
+  advance,
+  levelReached,
+  soundAfter,
+  startLoading,
+  type GameEvent,
+} from '../logic/hens/game';
 import { marks, ringedHen, touchedHen } from '../logic/hens/picking';
 import { HEN_LENGTH, YARD } from '../logic/hens/rules';
 import { startQuality, watchFrame } from '../logic/hens/quality';
-import { mergeSave, readSave, writeSave, type Save } from '../logic/hens/save';
+import { changeSave, readSave, type Save } from '../logic/hens/save';
 import { steps, turned, walk, walkTowards, type Spot } from '../logic/hens/steering';
 import { keepBest, NEW_TIMER, runTimer, startTimer } from '../logic/hens/timing';
 import { fromKeys } from '../logic/movement';
 import { createHud } from './hud';
 import { createInput, type Input } from './input';
+import { createSounds } from './sound';
 import { createView, HEN_MIDDLE_HEIGHT, type View } from './view';
 
 function report(state: () => object) {
@@ -54,6 +61,7 @@ function measure(view: View, container: HTMLElement, farmer: Spot, hens: Hen[]) 
   return {
     side: view.side(),
     shadows: view.shadows(),
+    feathers: view.feathers(),
     width: container.clientWidth,
     height: container.clientHeight,
     corners: [
@@ -98,12 +106,22 @@ function open(container: HTMLElement) {
   const hud = createHud(element('hud'), loading, element('failed'), {
     pause: () => dispatch({ type: 'pause' }),
     restart: () => dispatch({ type: 'restart' }),
+    sound: () => toggleSound(),
   });
   let save = readSave(storage);
-  const latest = () => mergeSave(save, readSave(storage));
+  const sounds = createSounds();
+  sounds.setMuted(!save.sound);
   const keep = (change: Partial<Save>) => {
-    save = { ...latest(), ...change };
-    writeSave(storage, save);
+    save = changeSave(storage, save, change);
+    sounds.setMuted(!save.sound);
+  };
+  for (const type of ['keydown', 'pointerup']) {
+    window.addEventListener(type, () => sounds.unlock(), true);
+  }
+  const toggleSound = () => {
+    keep({ sound: !save.sound });
+    sounds.unlock();
+    show();
   };
   let game = startLoading(save.level);
   let timer = NEW_TIMER;
@@ -117,6 +135,9 @@ function open(container: HTMLElement) {
     if (event.type === 'pick' && next.round.picked.length > game.round.picked.length) {
       view.hop(event.hen);
     }
+    const heard = soundAfter(game, event, next);
+    if (heard) sounds.play(heard);
+    if (next.name === 'paused') sounds.stop();
     if (event.type === 'pick' && next.round !== game.round) timer = startTimer(timer);
     if (event.type !== 'pick' && next.round !== game.round) {
       farmer = FARMER_START;
@@ -126,9 +147,10 @@ function open(container: HTMLElement) {
       newBest = false;
     }
     if (next.name === 'won' && game.name !== 'won') {
-      const { bests, isNew } = keepBest(latest().bests, next.level, timer.milliseconds);
-      newBest = isNew;
-      keep({ level: levelReached(next), bests });
+      const { bests } = readSave(storage, save);
+      const kept = keepBest(bests, next.level, timer.milliseconds);
+      newBest = kept.isNew;
+      keep({ level: levelReached(next), bests: kept.bests });
     }
     if (event.type === 'restart' && next !== game) keep({ level: next.level });
     if ((next.name === 'paused') !== (game.name === 'paused')) input.forget();
@@ -154,6 +176,7 @@ function open(container: HTMLElement) {
     pause(time) {
       dispatch(game.name === 'paused' ? { type: 'press', time } : { type: 'pause' });
     },
+    sound: toggleSound,
     space(time) {
       if (game.name !== 'playing') return dispatch({ type: 'press', time });
       const hen = ringedHen(onGround(farmer), seen());
@@ -173,19 +196,22 @@ function open(container: HTMLElement) {
     const rings = marks(game.round, ringedHen(onGround(farmer), seen())?.id);
     if (game.name !== 'loading' && game.name !== 'loadFailed') view.draw(farmer, hens, rings);
     const clock = { milliseconds: timer.milliseconds, best: save.bests[game.level], newBest };
-    hud.show(game, !input.used(), clock);
+    hud.show(game, !input.used(), clock, save.sound);
     report(() => ({
       name: NAMES[game.name],
       level: game.level,
       picked: game.round.picked,
       rings,
       quality: quality.picture,
+      soundOn: save.sound,
+      lastSound: sounds.last(),
       ...clock,
       ...measure(view, container, farmer, hens),
     }));
   };
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) return;
+    sounds.stop();
     dispatch({ type: 'pause' });
     last = undefined;
     show();

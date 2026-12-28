@@ -24,6 +24,7 @@ import { drawnHen, followed, HOP, hopHeight, type DrawnHen, type Walker } from '
 import type { Marks } from '../logic/hens/picking';
 import type { Spot } from '../logic/hens/steering';
 import { createFarmer } from './farmer-model';
+import { createFeathers } from './feathers';
 import { createHenFlock } from './hen-model';
 import { createScenery, type Picture } from './scenery';
 
@@ -38,6 +39,7 @@ export interface View {
   step(seconds: number): void;
   reset(): void;
   lift(id: number): number;
+  feathers(): number;
   side(): ViewSide;
   shadows(): boolean;
   toScreen(point: Point3): { x: number; y: number };
@@ -84,10 +86,11 @@ export function createView(container: HTMLElement, first: Picture): View | null 
   const scenery = createScenery(renderer, scene);
   const hens = createHenFlock();
   const farmer = createFarmer();
+  const feathers = createFeathers();
   const white = ring(0.46, 0.56, 0xffffff);
   const red = ring(0.4, 0.64, 0xd81e1e);
   const yellow = ring(0.46, 0.56, 0xffd21f);
-  scene.add(hens.object, farmer.object, white.mesh, red.mesh, yellow.mesh);
+  scene.add(hens.object, farmer.object, white.mesh, red.mesh, yellow.mesh, feathers.mesh);
   scenery.shadowed(hens.object, farmer.object);
   const hops = new Map<number, number>();
   const lift = (id: number) => hopHeight(hops.get(id));
@@ -141,9 +144,14 @@ export function createView(container: HTMLElement, first: Picture): View | null 
     },
     waitUntilDrawn: () =>
       context.readPixels(0, 0, 1, 1, context.RGBA, context.UNSIGNED_BYTE, new Uint8Array(4)),
-    hop: (id) => hops.set(id, 0),
+    hop(id) {
+      hops.set(id, 0);
+      const hen = flockDrawn.find((one) => one.id === id);
+      if (hen) feathers.burst(hen);
+    },
     step(seconds) {
       unseen += seconds;
+      feathers.step(seconds);
       for (const [id, time] of hops) {
         if (time + seconds < HOP.seconds) hops.set(id, time + seconds);
         else hops.delete(id);
@@ -151,11 +159,13 @@ export function createView(container: HTMLElement, first: Picture): View | null 
     },
     reset() {
       hops.clear();
+      feathers.clear();
       walker = undefined;
       drawn.clear();
       flockDrawn = [];
     },
     lift,
+    feathers: () => feathers.mesh.count,
     side: () => side,
     shadows: () => scenery.shadows(),
     toScreen(point) {

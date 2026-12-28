@@ -125,13 +125,14 @@ test('start from level 1 works by keyboard focus and by tap', async ({ page }) =
     const { level, hens, picked } = await state(page);
     expect([level, hens.length, picked]).toEqual([1, 5, []]);
     expect(await page.evaluate((key) => localStorage.getItem(key), SAVE_KEY)).toBe(
-      '{"level":1,"bests":{"1":58300}}',
+      '{"level":1,"bests":{"1":58300},"sound":true}',
     );
   };
 
   await open(page);
   await page.keyboard.press('p');
   await expect(startOver(page)).toBeVisible();
+  await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   await expect(startOver(page)).toBeFocused();

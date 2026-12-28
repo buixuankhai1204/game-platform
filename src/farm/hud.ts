@@ -65,11 +65,13 @@ export function createHud(
   root: HTMLElement,
   loading: HTMLElement,
   failed: HTMLElement,
-  buttons: { pause(): void; restart(): void },
+  buttons: { pause(): void; restart(): void; sound(): void },
 ) {
   const paused = root.querySelector<HTMLElement>('#paused')!;
   onPress(root.querySelector('#pause')!, buttons.pause, true);
   onPress(root.querySelector('#restart')!, buttons.restart);
+  const sound = root.querySelector<HTMLButtonElement>('#sound')!;
+  onPress(sound, buttons.sound, true);
   const [count, time, best] = root.querySelectorAll('#count, #clock span');
   const panel = root.querySelector<HTMLElement>('#panel')!;
   const [title, extra, next] = panel.children;
@@ -78,7 +80,8 @@ export function createHud(
     progress(share: number) {
       meter.value = share;
     },
-    show(game: Game, untouched: boolean, clock: Clock) {
+    show(game: Game, untouched: boolean, clock: Clock, soundOn: boolean) {
+      if (sound.ariaPressed !== String(soundOn)) sound.ariaPressed = String(soundOn);
       loading.hidden = game.name !== 'loading';
       failed.hidden = game.name !== 'loadFailed';
       root.hidden = !loading.hidden || !failed.hidden;

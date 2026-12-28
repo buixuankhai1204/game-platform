@@ -112,6 +112,25 @@
         border: solid #fff;
         border-width: 0 6px;
       }
+      #sound svg {
+        display: block;
+        width: 26px;
+        height: 26px;
+        margin: auto;
+        fill: none;
+        stroke: #fff;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        pointer-events: none;
+      }
+      #sound .speaker {
+        fill: #fff;
+      }
+      #sound[aria-pressed='true'] .cross,
+      #sound[aria-pressed='false'] .waves {
+        display: none;
+      }
       #paused {
         position: absolute;
         top: 50%;
@@ -179,6 +198,13 @@
       </p>
       <p id="panel" aria-live="polite"><span></span><span></span><span></span></p>
       <div id="buttons">
+        <button id="sound" type="button" aria-label="Sound" aria-pressed="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path class="speaker" d="M3 9h4l5-4v14l-5-4H3z" />
+            <path class="waves" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />
+            <path class="cross" d="m15.5 9 6 6m0-6-6 6" />
+          </svg>
+        </button>
         <button id="pause" type="button" aria-label="Pause"></button>
       </div>
       <div id="paused" hidden>

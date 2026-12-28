@@ -11,6 +11,7 @@ export interface Input {
 export interface Presses {
   space(time: number): void;
   pause(time: number): void;
+  sound(): void;
   tap(pixel: { x: number; y: number }, time: number): { walks: boolean };
 }
 
@@ -39,6 +40,10 @@ export function createInput(yard: HTMLElement, presses: Presses): Input {
   };
 
   window.addEventListener('keydown', (event) => {
+    if (event.code === 'KeyM' && !event.altKey && !event.ctrlKey && !event.metaKey) {
+      if (!event.repeat) presses.sound();
+      return;
+    }
     const arrow = ARROWS[event.code];
     const space = event.code === 'Space';
     const pause = event.code === 'KeyP';
