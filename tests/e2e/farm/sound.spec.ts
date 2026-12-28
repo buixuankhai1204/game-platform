@@ -9,6 +9,7 @@ import {
   loaded,
   open,
   ownFrameClock,
+  skipDrawing,
   state,
   walkByKeys,
   walkUpAndTap,
@@ -54,7 +55,12 @@ const heard = (page: Page) =>
       (window as unknown as { heard: { decoded: number; started: number; stopped: number } }).heard,
   );
 
+const drawForEvidenceOnly = async (page: Page) => {
+  if (!process.env.EVIDENCE_DIR) await skipDrawing(page);
+};
+
 async function openWithSounds(page: Page, quality: 'full' | 'lighter' = 'lighter') {
+  await drawForEvidenceOnly(page);
   await countSounds(page);
   await open(page, quality);
   await expect.poll(async () => (await heard(page)).decoded).toBe(3);
@@ -167,6 +173,7 @@ test('M and the button turn sound off and on, and the choice is kept', async ({ 
 
 test('while paused the button and M change the sound and nothing else', async ({ page }) => {
   const problems = watchForProblems(page);
+  await skipDrawing(page);
   await open(page);
   await page.keyboard.press('p');
   await expect.poll(() => named(page)).toBe('Paused');
@@ -183,6 +190,7 @@ test('while paused the button and M change the sound and nothing else', async ({
 
 test('a finger just below either button works that one only', async ({ page }) => {
   const problems = watchForProblems(page);
+  await skipDrawing(page);
   await open(page);
   const touch = await page.context().newCDPSession(page);
   const tapBelow = async (button: ReturnType<typeof soundButton>) => {
@@ -209,6 +217,7 @@ test('with the sound files blocked a round is still played', async ({ page }) =>
     blocked++;
     return route.abort();
   });
+  await skipDrawing(page);
   await open(page);
   await walkUpAndTap(page);
   expect((await state(page)).lastSound).toBe('pick');
