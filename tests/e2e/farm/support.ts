@@ -60,6 +60,18 @@ export const ownFrameClock = (page: Page) =>
       });
   });
 
+export const skipDrawing = (page: Page) =>
+  page.addInitScript(() => {
+    for (const draw of [
+      'drawArrays',
+      'drawElements',
+      'drawArraysInstanced',
+      'drawElementsInstanced',
+    ] as const) {
+      WebGL2RenderingContext.prototype[draw] = () => {};
+    }
+  });
+
 export const frameTakes = (page: Page, frameMs: number) =>
   page.evaluate((ms) => Object.assign(window, { frameMs: ms }), frameMs);
 

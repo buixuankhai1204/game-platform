@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { SMALLEST_FAR_HEN_PX } from '../../../src/logic/hens/rules';
 import { watchForProblems } from '../support';
-import { evidence, open, state } from './support';
+import { evidence, open, skipDrawing, state } from './support';
 
 const PHONE = { width: 375, height: 667 };
 const WIDE = { width: 1440, height: 900 };
@@ -82,6 +82,7 @@ async function scriptsOf(page: Page, path: string) {
 }
 
 test('the farm page does not load Phaser', async ({ page }) => {
+  await skipDrawing(page);
   const code = await scriptsOf(page, '/');
   expect(code).toContain('__THREE__');
   expect(code).not.toContain('phaser.io');
