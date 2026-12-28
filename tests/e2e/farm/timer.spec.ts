@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
   HEN_LENGTH,
+  HUD_BAR_PX,
   PICK_GAP_SECONDS,
   ROUND_OVER_WAIT_SECONDS,
   YARD,
@@ -18,6 +19,7 @@ import {
   open,
   ownFrameClock,
   pickByPointer,
+  skipDrawing,
   state,
   walkUpAndTap,
 } from './support';
@@ -27,10 +29,14 @@ const SIZES = [
   { width: 320, height: 568 },
   { width: 667, height: 375 },
   { width: 568, height: 320 },
+  { width: 1280, height: 800 },
   PHONE,
 ];
 
 test.use({ viewport: PHONE, hasTouch: true });
+test.beforeEach(async ({ page }) => {
+  if (!process.env.EVIDENCE_DIR) await skipDrawing(page);
+});
 
 const FRAME_MS = 1000 / 60;
 const at = (metres: number, length: number) => 0.5 + metres / (length - HEN_LENGTH);
@@ -43,9 +49,16 @@ const ONE_HEN_HEADING_FOR_HER = [
 ].flatMap(([x, z]) => [at(x!, YARD.width), at(z!, YARD.length)]);
 const WALKING_ALONG_X = 0.25;
 
+const BAR_MARGIN_PX = 4;
+
 const time = async (page: Page) => (await state(page)).milliseconds;
 const kept = (page: Page) =>
   page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), SAVE_KEY);
+const keepElsewhere = (page: Page, value: object) =>
+  page.evaluate(
+    ([key, text]) => localStorage.setItem(key!, text!),
+    [SAVE_KEY, JSON.stringify(value)],
+  );
 const keepOnce = (page: Page, value: object) =>
   page.addInitScript(
     ([key, text]) => localStorage.setItem(key!, text!),
@@ -75,6 +88,15 @@ async function expectReadableAtEverySize(page: Page) {
     await page.setViewportSize(size);
     await frames(page, 2);
     await expectReadable(page);
+    if (size.width > size.height) await expectClearOfTheBarEdges(page);
+  }
+}
+
+async function expectClearOfTheBarEdges(page: Page) {
+  for (const line of await page.locator('#bar span:visible, #panel span:visible').all()) {
+    const box = (await line.boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(BAR_MARGIN_PX);
+    expect(box.y + box.height).toBeLessThanOrEqual(HUD_BAR_PX - BAR_MARGIN_PX);
   }
 }
 
@@ -182,8 +204,8 @@ test('a first win stops the timer and is kept as the best of its level', async (
 test('a slower win and a loss leave the best as it was', async ({ page }) => {
   test.slow();
   const problems = watchForProblems(page);
-  await keepOnce(page, { level: 1, bests: { 1: 1 } });
   await open(page);
+  await keepElsewhere(page, { level: 1, bests: { 1: 1 } });
   await winLevel1(page);
   await expect(page.getByText('Tap or space for level 2')).toBeVisible();
   await expect(page.getByText('New best!')).toBeHidden();
@@ -198,6 +220,18 @@ test('a slower win and a loss leave the best as it was', async ({ page }) => {
   expect((await state(page)).name).toBe('Lost');
   await expectStopped(page);
   expect(await kept(page)).toEqual({ level: 2, bests: { 1: 1 } });
+  expect(problems).toEqual([]);
+});
+
+test('starting again keeps a best that another tab has stored since', async ({ page }) => {
+  const problems = watchForProblems(page);
+  await keepOnce(page, { level: 2, bests: { 1: 9_000 } });
+  await open(page);
+  await keepElsewhere(page, { level: 2, bests: { 1: 500 } });
+  await page.getByRole('button', { name: 'Pause' }).tap();
+  await page.getByRole('button', { name: 'Start from level 1' }).tap();
+  await expect(page.getByText('Best 0:00.5')).toBeVisible();
+  expect(await kept(page)).toEqual({ level: 1, bests: { 1: 500 } });
   expect(problems).toEqual([]);
 });
 
