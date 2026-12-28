@@ -7,12 +7,14 @@ import {
   HemisphereLight,
   InstancedMesh,
   Mesh,
+  MeshBasicMaterial,
   MeshLambertMaterial,
   Object3D,
   PerspectiveCamera,
   Plane,
   PlaneGeometry,
   Raycaster,
+  RingGeometry,
   Scene,
   SphereGeometry,
   Vector2,
@@ -20,22 +22,33 @@ import {
   WebGLRenderer,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CAMERA_FOV_DEGREES, frame, type Point3, type ViewSide } from '../logic/hens/framing';
+import {
+  CAMERA_FOV_DEGREES,
+  frame,
+  keptClear,
+  type Point3,
+  type ViewSide,
+} from '../logic/hens/framing';
 import {
   FENCE_HEIGHT,
   FENCE_POST_WIDTH,
   FULL_PIXEL_RATIO,
   HEN_LENGTH,
-  HUD_BAR_PX,
   MOST_HENS,
   YARD,
 } from '../logic/hens/rules';
+import type { Hen } from '../logic/hens/flock';
+import type { Marks } from '../logic/hens/picking';
 import type { Spot } from '../logic/hens/steering';
 
 export interface View {
   resize(): void;
   animate(frame: (milliseconds: number) => void): void;
-  draw(farmer: Spot, hens: readonly Spot[]): void;
+  draw(farmer: Spot, hens: readonly Hen[], marks: Marks): void;
+  hop(id: number): void;
+  step(seconds: number): void;
+  reset(): void;
+  lift(id: number): number;
   side(): ViewSide;
   toScreen(point: Point3): { x: number; y: number };
   toGround(pixel: { x: number; y: number }): Spot | null;
@@ -45,6 +58,8 @@ export const HEN_MIDDLE_HEIGHT = 0.3;
 
 const POSTS_APART = 1.2;
 const RAIL = { thickness: 0.06, depth: 0.1, heights: [0.35, 0.8] };
+const HOP = { seconds: 0.5, height: 0.5 };
+const RING_HEIGHT = 0.02;
 
 function ground(width: number, length: number, color: number, y: number): Mesh {
   const mesh = new Mesh(new PlaneGeometry(width, length), new MeshLambertMaterial({ color }));
@@ -120,10 +135,34 @@ export function createHenDrawing() {
   const place = new Object3D();
   return {
     mesh,
-    show(hens: readonly Spot[]) {
+    show(hens: readonly Hen[], lift: (id: number) => number = () => 0) {
       mesh.count = hens.length;
-      hens.forEach(({ x, z }, i) => {
-        place.position.set(x, 0, z);
+      hens.forEach(({ id, x, z }, i) => {
+        place.position.set(x, lift(id), z);
+        place.updateMatrix();
+        mesh.setMatrixAt(i, place.matrix);
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+    },
+  };
+}
+
+function ring(inner: number, outer: number, color: number) {
+  const mesh = new InstancedMesh(
+    new RingGeometry(inner, outer, 32).rotateX(-Math.PI / 2),
+    new MeshBasicMaterial({ color }),
+    MOST_HENS,
+  );
+  mesh.frustumCulled = false;
+  mesh.count = 0;
+  const place = new Object3D();
+  return {
+    mesh,
+    show(hens: readonly Hen[], ids: readonly (number | null)[]) {
+      const under = hens.filter((hen) => ids.includes(hen.id));
+      mesh.count = under.length;
+      under.forEach(({ x, z }, i) => {
+        place.position.set(x, RING_HEIGHT, z);
         place.updateMatrix();
         mesh.setMatrixAt(i, place.matrix);
       });
@@ -166,7 +205,12 @@ export function createView(container: HTMLElement): View | null {
   );
   const hens = createHenDrawing();
   const farmer = farmerShape();
-  scene.add(hens.mesh, farmer);
+  const white = ring(0.46, 0.56, 0xffffff);
+  const red = ring(0.4, 0.64, 0xd81e1e);
+  const yellow = ring(0.46, 0.56, 0xffd21f);
+  scene.add(hens.mesh, farmer, white.mesh, red.mesh, yellow.mesh);
+  const hops = new Map<number, number>();
+  const lift = (id: number) => HOP.height * Math.sin((Math.PI * (hops.get(id) ?? 0)) / HOP.seconds);
   const raycaster = new Raycaster();
   const floor = new Plane(new Vector3(0, 1, 0), 0);
 
@@ -179,7 +223,7 @@ export function createView(container: HTMLElement): View | null {
       if (width === 0 || height === 0) return;
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, FULL_PIXEL_RATIO));
       renderer.setSize(width, height, false);
-      const framing = frame(width, height, HUD_BAR_PX);
+      const framing = frame(width, height, keptClear(width, height));
       side = framing.side;
       camera.aspect = width / height;
       camera.position.copy(framing.position);
@@ -188,11 +232,23 @@ export function createView(container: HTMLElement): View | null {
       camera.updateMatrixWorld();
     },
     animate: (frame) => renderer.setAnimationLoop(frame),
-    draw(at, flock) {
+    draw(at, flock, marks) {
       farmer.position.set(at.x, 0, at.z);
-      hens.show(flock);
+      hens.show(flock, lift);
+      white.show(flock, [marks.white]);
+      red.show(flock, [marks.red]);
+      yellow.show(flock, marks.yellow);
       renderer.render(scene, camera);
     },
+    hop: (id) => hops.set(id, 0),
+    step(seconds) {
+      for (const [id, time] of hops) {
+        if (time + seconds < HOP.seconds) hops.set(id, time + seconds);
+        else hops.delete(id);
+      }
+    },
+    reset: () => hops.clear(),
+    lift,
     side: () => side,
     toScreen(point) {
       const projected = new Vector3(point.x, point.y, point.z).project(camera);

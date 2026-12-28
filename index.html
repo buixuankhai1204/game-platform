@@ -38,13 +38,72 @@
           sans-serif;
         text-align: center;
       }
-      #message[hidden] {
+      #message[hidden],
+      #hud[hidden],
+      #panel[hidden] {
         display: none;
+      }
+      #hud {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        user-select: none;
+        color: #fff;
+        font:
+          18px/1.4 system-ui,
+          sans-serif;
+      }
+      #bar {
+        box-sizing: border-box;
+        height: 64px;
+        margin: 0;
+        padding: 0 16px;
+        display: flex;
+        align-items: center;
+        background: rgb(0 0 0 / 60%);
+      }
+      #panel {
+        width: max-content;
+        max-width: calc(100% - 48px);
+        margin: 3px auto 0;
+        padding: 8px 12px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        border-radius: 8px;
+        background: rgb(0 0 0 / 70%);
+        text-align: center;
+      }
+      @media not all and (max-aspect-ratio: 1/1) {
+        #hud {
+          display: grid;
+          grid-template: 64px / auto 1fr 112px;
+          align-content: start;
+          background: linear-gradient(rgb(0 0 0 / 60%), rgb(0 0 0 / 60%)) top / 100% 64px no-repeat;
+        }
+        #bar {
+          padding-right: 4px;
+          background: none;
+          font-size: clamp(14px, 2.5vw, 18px);
+        }
+        #panel {
+          grid-column: 2;
+          place-self: center;
+          margin: 0;
+          padding: 0 4px;
+          background: none;
+          font-size: clamp(14px, 2.5vw, 16px);
+          line-height: 1.3;
+        }
       }
     </style>
   </head>
   <body>
     <div id="farm"></div>
+    <div id="hud" hidden>
+      <p id="bar"></p>
+      <p id="panel" aria-live="polite"><span></span><span></span></p>
+    </div>
     <p id="message" hidden>
       <span>This game needs WebGL 2</span>
       <span>Try another browser or device.</span>

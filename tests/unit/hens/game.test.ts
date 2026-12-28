@@ -23,6 +23,11 @@ describe('a game', () => {
     });
   });
 
+  it('takes no more picks once won', () => {
+    const won = pickAll(startGame(1), [1, 2, 3, 4, 5]);
+    expect(advance(won, { type: 'pick', hen: 1, time: 100 })).toBe(won);
+  });
+
   it('is not restarted by a press while playing', () => {
     const game = pickAll(startGame(2), [1]);
     expect(advance(game, { type: 'press', time: 100 })).toBe(game);

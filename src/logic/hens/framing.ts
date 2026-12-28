@@ -1,4 +1,4 @@
-import { FENCE_HEIGHT, FENCE_POST_WIDTH, YARD } from './rules';
+import { FENCE_HEIGHT, FENCE_POST_WIDTH, HUD_BAR_PX, HUD_STRIP_PX, YARD } from './rules';
 
 export type ViewSide = 'short' | 'long';
 
@@ -47,8 +47,14 @@ function halve(low: number, high: number, tooHigh: (value: number) => boolean): 
   return high;
 }
 
+const isWide = (width: number, height: number) => width > height;
+
+export function keptClear(width: number, height: number): number {
+  return isWide(width, height) ? HUD_BAR_PX : HUD_BAR_PX + HUD_STRIP_PX;
+}
+
 export function frame(width: number, height: number, barHeight: number): Framing {
-  const side: ViewSide = width > height ? 'long' : 'short';
+  const side: ViewSide = isWide(width, height) ? 'long' : 'short';
   const { right, back } = AXES[side];
   const tan = Math.tan((CAMERA_FOV_DEGREES * Math.PI) / 360);
   const limit = {

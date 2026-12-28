@@ -27,6 +27,7 @@ export const LONGEST_STEP_SECONDS = 1 / 30;
 export const LONGEST_FRAME_SECONDS = 0.25;
 
 export const HUD_BAR_PX = 64;
+export const HUD_STRIP_PX = 72;
 export const BUTTON_PX = 48;
 export const SMALLEST_BUTTON_PX = 44;
 export const SMALLEST_TEXT_PX = 14;
