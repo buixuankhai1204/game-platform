@@ -69,6 +69,38 @@ test('slow play makes the picture lighter and keeps the round, a pause does not'
   expect(problems).toEqual([]);
 });
 
+test('a long wait in a hidden tab does not count as slow play', async ({ page }) => {
+  await page.goto('/');
+  await loaded(page);
+  const quality = await page.evaluate(async (slow) => {
+    const frame = () => new Promise((done) => requestAnimationFrame(done));
+    const takes = (frameMs: number) => Object.assign(window, { frameMs });
+    const tab = (hidden: boolean) => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+    const press = (code: string) => window.dispatchEvent(new KeyboardEvent('keydown', { code }));
+    const draw = async (count: number) => {
+      for (let i = 0; i < count; i++) await frame();
+    };
+    press('KeyP');
+    await draw(2);
+    press('Space');
+    takes(slow);
+    await draw(5);
+    tab(true);
+    tab(false);
+    press('Space');
+    takes(5000);
+    await draw(1);
+    takes(slow);
+    await draw(12);
+    const state: FarmState = JSON.parse(document.body.dataset.state!);
+    return [state.name, state.quality];
+  }, SLOW_FRAME_MS);
+  expect(quality).toEqual(['Playing', 'full']);
+});
+
 test('an address that asks for the full picture keeps it', async ({ page }) => {
   test.slow();
   await open(page, 'full');
