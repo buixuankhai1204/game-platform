@@ -14,13 +14,19 @@ function panelLines(game: Game, untouched: boolean): [string, string] | null {
   return null;
 }
 
-export function createHud(root: HTMLElement) {
+export function createHud(root: HTMLElement, loading: HTMLElement, failed: HTMLElement) {
   const bar = root.querySelector('#bar')!;
   const panel = root.querySelector<HTMLElement>('#panel')!;
   const [first, second] = panel.children;
-  root.hidden = false;
+  const meter = loading.querySelector('progress')!;
   return {
+    progress(share: number) {
+      meter.value = share;
+    },
     show(game: Game, untouched: boolean) {
+      loading.hidden = game.name !== 'loading';
+      failed.hidden = game.name !== 'loadFailed';
+      root.hidden = !loading.hidden || !failed.hidden;
       write(bar, `Level ${game.level} · Picked ${game.round.picked.length}/${game.round.hens}`);
       const lines = panelLines(game, untouched);
       panel.hidden = !lines;

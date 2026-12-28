@@ -48,11 +48,11 @@ export class MissingPictures extends Error {
   }
 }
 
-const SKY = 'farm/sky.hdr';
-const GRASS = 'farm/grass_diff.jpg';
-const GRASS_BUMPS = 'farm/grass_nor.jpg';
-const WOOD = 'farm/wood_diff.jpg';
-const WOOD_BUMPS = 'farm/wood_nor.jpg';
+const SKY = 'assets/farm/sky.hdr';
+const GRASS = 'assets/farm/grass_diff.jpg';
+const GRASS_BUMPS = 'assets/farm/grass_nor.jpg';
+const WOOD = 'assets/farm/wood_diff.jpg';
+const WOOD_BUMPS = 'assets/farm/wood_nor.jpg';
 const FILES = [SKY, GRASS, GRASS_BUMPS, WOOD, WOOD_BUMPS];
 
 const degrees = (angle: number) => (angle * Math.PI) / 180;
