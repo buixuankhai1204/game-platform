@@ -46,6 +46,7 @@ function measure(view: View, container: HTMLElement, farmer: Spot, hens: Hen[]) 
   const b = view.toScreen(to);
   return {
     side: view.side(),
+    shadows: view.shadows(),
     width: container.clientWidth,
     height: container.clientHeight,
     corners: [
@@ -111,7 +112,10 @@ function open(container: HTMLElement) {
   const load = () =>
     view.load(hud.progress).then(
       () => dispatch({ type: 'loaded' }),
-      () => dispatch({ type: 'loadFailed' }),
+      (error) => {
+        console.warn(error);
+        dispatch({ type: 'loadFailed' });
+      },
     );
   const seen = () => hens.map((hen) => asSeen(view, hen));
   const input = createInput(container, {

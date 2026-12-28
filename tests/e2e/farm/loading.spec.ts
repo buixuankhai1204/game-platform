@@ -1,10 +1,20 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
-import { LARGEST_DOWNLOAD_BYTES } from '../../../src/logic/hens/rules';
+import { LARGEST_DOWNLOAD_BYTES, PICK_GAP_SECONDS } from '../../../src/logic/hens/rules';
 import { watchForProblems } from '../support';
-import { evidence, LOADED_WITHIN_MS, loaded, open } from './support';
+import {
+  evidence,
+  LOADED_WITHIN_MS,
+  loaded,
+  nextFrames,
+  open,
+  pickByKeys,
+  state,
+  walkByKeys,
+} from './support';
 
 const PHONE = { width: 375, height: 667 };
 const WIDE = { width: 1280, height: 800 };
+const SMALL = { width: 320, height: 240 };
 const BLOCKED = '**/grass_nor.jpg';
 const slow = { timeout: LOADED_WITHIN_MS };
 
@@ -54,36 +64,55 @@ test('a missing picture is said, and a tap or space tries again', async ({ page 
   await page.touchscreen.tap(PHONE.width / 2, PHONE.height / 2);
   await loaded(page);
   await expect(page.getByText('Pick every hen once')).toBeVisible();
-  expect(problems.filter((problem) => !problem.includes('net::ERR_FAILED'))).toEqual([]);
+  const expected = ['net::ERR_FAILED', 'Could not load assets/farm/grass_nor.jpg'];
+  expect(problems.filter((problem) => !expected.some((text) => problem.includes(text)))).toEqual(
+    [],
+  );
 });
 
 test.describe('the picture', () => {
-  test.use({ deviceScaleFactor: 3 });
+  test.use({ viewport: SMALL, deviceScaleFactor: 3 });
 
-  test('has up to 2 pixels per CSS px when full and 1 when lighter', async ({ page }) => {
+  test('draws shadows and up to 2 pixels per CSS px when full, neither when lighter', async ({
+    page,
+  }) => {
     test.slow();
     const problems = watchForProblems(page);
     await open(page, 'full');
-    expect(await canvasWidth(page)).toBe(2 * PHONE.width);
+    expect((await state(page)).shadows).toBe(true);
+    expect(await canvasWidth(page)).toBe(2 * SMALL.width);
     await open(page, 'lighter');
-    expect(await canvasWidth(page)).toBe(PHONE.width);
+    expect((await state(page)).shadows).toBe(false);
+    expect(await canvasWidth(page)).toBe(SMALL.width);
     expect(problems).toEqual([]);
   });
 });
 
-for (const [shot, viewport, deviceScaleFactor] of [
-  ['farm-375', PHONE, 2],
-  ['farm-wide', WIDE, 1],
+async function loseWithRings(page: Page, shape: string) {
+  await walkByKeys(page, 0);
+  await evidence(page, `farm-${shape}`);
+  for (const id of [0, 1, 0]) {
+    await page.waitForTimeout(PICK_GAP_SECONDS * 1000 + 50);
+    await pickByKeys(page, id);
+  }
+  await expect.poll(async () => (await state(page)).name, slow).toBe('Lost');
+  await nextFrames(page);
+  await evidence(page, `lost-${shape}`);
+}
+
+for (const [shape, viewport, deviceScaleFactor] of [
+  ['375', PHONE, 2],
+  ['wide', WIDE, 1],
 ] as const) {
-  test.describe(shot, () => {
+  test.describe(shape, () => {
     test.use({ viewport, deviceScaleFactor });
 
-    test('shows the full picture without complaint', async ({ page }) => {
-      test.slow();
+    test('pictures the rings on the full picture', async ({ page }) => {
+      test.skip(!process.env.EVIDENCE_DIR, 'only makes screenshots');
+      test.setTimeout(600_000);
       const problems = watchForProblems(page);
       await open(page, 'full');
-      await page.keyboard.press('ArrowLeft');
-      await evidence(page, shot);
+      await loseWithRings(page, shape);
       expect(problems).toEqual([]);
     });
   });

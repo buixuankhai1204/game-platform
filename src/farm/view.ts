@@ -37,6 +37,7 @@ export interface View {
   reset(): void;
   lift(id: number): number;
   side(): ViewSide;
+  shadows(): boolean;
   toScreen(point: Point3): { x: number; y: number };
   toGround(pixel: { x: number; y: number }): Spot | null;
 }
@@ -71,15 +72,15 @@ function ring(inner: number, outer: number, color: number) {
 
 export function createView(container: HTMLElement): View | null {
   const canvas = document.createElement('canvas');
-  const context = canvas.getContext('webgl2', { antialias: true });
+  const asked = new URLSearchParams(location.search).get('quality');
+  const picture: Picture = asked === 'lighter' ? 'lighter' : 'full';
+  const context = canvas.getContext('webgl2', { antialias: picture === 'full' });
   if (!context) return null;
   const renderer = new WebGLRenderer({ canvas, context });
   container.append(canvas);
 
   const scene = new Scene();
   const scenery = createScenery(renderer, scene);
-  const asked = new URLSearchParams(location.search).get('quality');
-  const picture: Picture = asked === 'lighter' ? 'lighter' : 'full';
   const hens = createHenFlock();
   const farmer = createFarmer();
   const white = ring(0.46, 0.56, 0xffffff);
@@ -147,6 +148,7 @@ export function createView(container: HTMLElement): View | null {
     },
     lift,
     side: () => side,
+    shadows: () => scenery.shadows(),
     toScreen(point) {
       const projected = new Vector3(point.x, point.y, point.z).project(camera);
       return {
