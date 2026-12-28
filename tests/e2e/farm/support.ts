@@ -17,6 +17,9 @@ export interface FarmState {
   name: string;
   side: 'short' | 'long';
   shadows: boolean;
+  feathers: number;
+  soundOn: boolean;
+  lastSound: 'pick' | 'win' | 'lose' | null;
   width: number;
   height: number;
   corners: { x: number; y: number }[];

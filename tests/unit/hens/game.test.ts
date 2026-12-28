@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   advance,
   levelReached,
+  soundAfter,
   startGame,
   startLoading,
   type Game,
@@ -69,6 +70,21 @@ describe('a game', () => {
     expect(advance(loading, { type: 'press', time: 9 })).toBe(loading);
     expect(advance(loading, { type: 'pick', hen: 1, time: 9 })).toBe(loading);
     expect(advance(loading, { type: 'loaded' })).toEqual(startGame(2));
+  });
+
+  it('is heard on a pick, a win and a loss, and on nothing else', () => {
+    const heard = (hens: number[], hen: number, time: number) => {
+      const before = pickAll(startGame(1), hens);
+      const event = { type: 'pick', hen, time } as const;
+      return soundAfter(before, event, advance(before, event));
+    };
+    expect(heard([], 1, 0)).toBe('pick');
+    expect(heard([1, 2, 3, 4], 5, 9)).toBe('win');
+    expect(heard([1], 1, 9)).toBe('lose');
+    expect(heard([1], 2, 0.1)).toBeNull();
+    const won = pickAll(startGame(1), [1, 2, 3, 4, 5]);
+    const press = { type: 'press', time: 9 } as const;
+    expect(soundAfter(won, press, advance(won, press))).toBeNull();
   });
 
   it('tries again on a press after a failed load', () => {

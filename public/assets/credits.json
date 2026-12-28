@@ -30,5 +30,8 @@
     "author": "Dimitrios Savva and Rico Cilliers",
     "license": "CC0-1.0",
     "source": "https://polyhaven.com/a/weathered_brown_planks"
-  }
+  },
+  { "path": "audio/pick.wav", "author": "game-platform", "license": "original" },
+  { "path": "audio/win.wav", "author": "game-platform", "license": "original" },
+  { "path": "audio/lose.wav", "author": "game-platform", "license": "original" }
 ]

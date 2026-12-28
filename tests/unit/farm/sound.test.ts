@@ -1,22 +1,35 @@
+import { existsSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { createSounds, type Audio } from '../../../src/farm/sound';
 
 function fakeAudio(load: Audio['load']) {
   const started = vi.fn();
+  const stopped = vi.fn();
   const speaker = vi.fn(() => ({
     state: 'suspended',
     resume: () => Promise.reject(new Error('not allowed')),
-    createBufferSource: () => ({ connect() {}, start: started, stop() {} }),
+    createBufferSource: () => ({ connect() {}, start: started, stop: stopped }),
   }));
   const audio = {
     load,
     decoder: () => ({ decodeAudioData: async () => ({}) }),
     speaker,
   } as unknown as Audio;
-  return { audio, started, speaker };
+  return { audio, started, stopped, speaker };
 }
 
 describe('sounds', () => {
+  it('are asked for where the files are served from', async () => {
+    const asked: string[] = [];
+    const { audio } = fakeAudio(async (url) => {
+      asked.push(url);
+      return new Response('x');
+    });
+    await createSounds(audio).ready;
+    expect(asked).toHaveLength(3);
+    for (const url of asked) expect(existsSync(`public/${url}`), url).toBe(true);
+  });
+
   it('play on in silence when a file cannot be loaded', async () => {
     for (const load of [
       () => Promise.reject(new Error('blocked')),
@@ -29,6 +42,28 @@ describe('sounds', () => {
       expect(started).not.toHaveBeenCalled();
       expect(sounds.last()).toBe('pick');
     }
+  });
+
+  it('are cut off when stopped', async () => {
+    const { audio, stopped } = fakeAudio(async () => new Response('x'));
+    const sounds = createSounds(audio);
+    await sounds.ready;
+    sounds.play('win');
+    sounds.stop();
+    expect(stopped).toHaveBeenCalledOnce();
+  });
+
+  it('never stop the game when the speaker fails', async () => {
+    const { audio } = fakeAudio(async () => new Response('x'));
+    const broken = {
+      state: 'running',
+      createBufferSource: () => {
+        throw new Error('no sound card');
+      },
+    } as unknown as AudioContext;
+    const sounds = createSounds({ ...audio, speaker: () => broken });
+    await sounds.ready;
+    expect(() => sounds.play('pick')).not.toThrow();
   });
 
   it('open no speaker while muted, and play once sound is back', async () => {

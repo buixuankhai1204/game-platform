@@ -8,6 +8,7 @@ export interface Store {
 export interface Save {
   level: number;
   bests: Bests;
+  sound: boolean;
 }
 
 export const SAVE_KEY = 'same-hen-twice';
@@ -32,8 +33,12 @@ function parseBests(value: unknown): Bests {
 }
 
 function parseSave(text: string | null): Save {
-  const { level, bests } = fields(text);
-  return { level: isCount(level) ? level : 1, bests: parseBests(bests) };
+  const { level, bests, sound } = fields(text);
+  return {
+    level: isCount(level) ? level : 1,
+    bests: parseBests(bests),
+    sound: sound !== false,
+  };
 }
 
 export function readSave(store: () => Store): Save {

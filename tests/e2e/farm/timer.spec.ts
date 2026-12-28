@@ -91,7 +91,7 @@ test('a first win stops the timer and is kept as the best of its level', async (
   await expect(page.getByText(`${timeText(won)} · New best!`)).toBeVisible();
   await expect(page.getByText(`Best ${timeText(won)}`)).toBeVisible();
   await evidence(page, 'new-best');
-  expect(await kept(page)).toEqual({ level: 2, bests: { 1: best } });
+  expect(await kept(page)).toEqual({ level: 2, bests: { 1: best }, sound: true });
   await expectReadableAtEverySize(page);
 
   await page.reload();
@@ -102,7 +102,7 @@ test('a first win stops the timer and is kept as the best of its level', async (
   await page.getByRole('button', { name: 'Start from level 1' }).tap();
   await expect(page.getByText(`Best ${timeText(best)}`)).toBeVisible();
   await expect(page.getByText('0:00.0', { exact: true })).toBeVisible();
-  expect(await kept(page)).toEqual({ level: 1, bests: { 1: best } });
+  expect(await kept(page)).toEqual({ level: 1, bests: { 1: best }, sound: true });
   await walkUpAndTap(page);
   await expect.poll(() => time(page)).toBeGreaterThan(0);
   await evidence(page, 'timer-375');
@@ -117,7 +117,7 @@ test('a slower win and a loss leave the best as it was', async ({ page }) => {
   await winLevel1(page);
   await expect(page.getByText('Tap or space for level 2')).toBeVisible();
   await expect(page.getByText('New best!')).toBeHidden();
-  expect(await kept(page)).toEqual({ level: 2, bests: { 1: 1 } });
+  expect(await kept(page)).toEqual({ level: 2, bests: { 1: 1 }, sound: true });
 
   await page.waitForTimeout(ROUND_OVER_WAIT_SECONDS * 1000 + 50);
   await page.keyboard.press('Space');
@@ -127,7 +127,7 @@ test('a slower win and a loss leave the best as it was', async ({ page }) => {
   await walkUpAndTap(page);
   expect((await state(page)).name).toBe('Lost');
   await expectStopped(page);
-  expect(await kept(page)).toEqual({ level: 2, bests: { 1: 1 } });
+  expect(await kept(page)).toEqual({ level: 2, bests: { 1: 1 }, sound: true });
   expect(problems).toEqual([]);
 });
 

@@ -6,6 +6,7 @@ export interface Sounds {
   ready: Promise<void>;
   unlock(): void;
   play(name: SoundName): void;
+  stop(): void;
   setMuted(muted: boolean): void;
   muted(): boolean;
   last(): SoundName | null;
@@ -32,7 +33,7 @@ export function createSounds(audio: Audio = inBrowser): Sounds {
 
   async function read(name: SoundName) {
     try {
-      const response = await audio.load(`audio/${name}.wav`);
+      const response = await audio.load(`assets/audio/${name}.wav`);
       if (!response.ok) return;
       buffers.set(name, await audio.decoder().decodeAudioData(await response.arrayBuffer()));
     } catch {
@@ -50,6 +51,11 @@ export function createSounds(audio: Audio = inBrowser): Sounds {
     }
   }
 
+  function stop() {
+    playing?.stop();
+    playing = null;
+  }
+
   return {
     ready: Promise.all(SOUND_NAMES.map(read)).then(() => {}),
     unlock() {
@@ -60,15 +66,20 @@ export function createSounds(audio: Audio = inBrowser): Sounds {
       const buffer = buffers.get(name);
       const context = muted || !buffer ? null : awake();
       if (!context || !buffer) return;
-      playing?.stop();
-      playing = context.createBufferSource();
-      playing.buffer = buffer;
-      playing.connect(context.destination);
-      playing.start();
+      stop();
+      try {
+        playing = context.createBufferSource();
+        playing.buffer = buffer;
+        playing.connect(context.destination);
+        playing.start();
+      } catch {
+        playing = null;
+      }
     },
+    stop,
     setMuted(next) {
       muted = next;
-      if (muted) playing?.stop();
+      if (muted) stop();
     },
     muted: () => muted,
     last: () => last,

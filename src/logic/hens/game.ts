@@ -28,6 +28,12 @@ export function levelReached(game: Game): number {
   return game.name === 'won' ? game.level + 1 : game.level;
 }
 
+export function soundAfter(before: Game, event: GameEvent, after: Game) {
+  if (event.type !== 'pick' || after.round === before.round) return null;
+  if (after.name === 'won') return 'win';
+  return after.name === 'lost' ? 'lose' : 'pick';
+}
+
 export function advance(game: Game, event: GameEvent): Game {
   if (game.name === 'loading') {
     if (event.type === 'loaded') return { ...game, name: 'playing' };
