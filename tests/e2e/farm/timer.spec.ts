@@ -7,11 +7,9 @@ import {
   evidence,
   expectReadable,
   frames,
-  frameTakes,
   hideTab,
   loaded,
   open,
-  ownFrameClock,
   pickByPointer,
   state,
   walkUpAndTap,
@@ -26,7 +24,6 @@ const SIZES = [
 ];
 
 test.use({ viewport: PHONE, hasTouch: true });
-test.beforeEach(({ page }) => ownFrameClock(page));
 
 const time = async (page: Page) => (await state(page)).milliseconds;
 const kept = (page: Page) =>
@@ -47,7 +44,6 @@ async function expectStopped(page: Page) {
 }
 
 async function winLevel1(page: Page) {
-  await frameTakes(page, 50);
   for (let id = 0; id < 5; id++) {
     await page.waitForTimeout(PICK_GAP_SECONDS * 1000 + 50);
     await pickByPointer(page, id);
@@ -141,5 +137,25 @@ test('the longest bar fits at every size in a wide font', async ({ page }) => {
   await open(page);
   await expect(page.getByText('Best 99:59.9')).toBeVisible();
   await expectReadableAtEverySize(page);
+  expect(problems).toEqual([]);
+});
+
+test('the timer stands at zero while the farm loads, even with a key held', async ({ page }) => {
+  const problems = watchForProblems(page);
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  await page.route('**/assets/farm/**', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto('/?quality=lighter');
+  await expect.poll(async () => (await state(page)).name).toBe('Loading');
+  await page.keyboard.down('ArrowLeft');
+  await frames(page, 5);
+  expect(await time(page)).toBe(0);
+  release();
+  await loaded(page);
+  await expect.poll(() => time(page)).toBeGreaterThan(0);
+  await page.keyboard.up('ArrowLeft');
   expect(problems).toEqual([]);
 });
