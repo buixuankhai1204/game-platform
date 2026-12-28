@@ -6,6 +6,7 @@ import {
   evidence,
   frames,
   hideTab,
+  loaded,
   open,
   ownFrameClock,
   state,
@@ -139,7 +140,7 @@ test('start from level 1 works by keyboard focus and by tap', async ({ page }) =
   await fresh();
 
   await page.reload();
-  await expect.poll(() => named(page)).toBe('Playing');
+  await loaded(page);
   await pauseButton(page).tap();
   await expect(startOver(page)).toBeVisible();
   const words = (await page.getByText('Tap or space', { exact: true }).boundingBox())!;
@@ -166,5 +167,27 @@ test('a second finger pauses while the first one walks', async ({ page }) => {
   await send('touchStart', [walking, tapping]);
   await send('touchEnd', [tapping]);
   await expectFrozen(page);
+  expect(problems).toEqual([]);
+});
+
+test('a finger tap just beside the pause button pauses, beside start over it never restarts', async ({
+  page,
+}) => {
+  const problems = watchForProblems(page);
+  await page.addInitScript((key) => localStorage.setItem(key, '{"level":2}'), SAVE_KEY);
+  await open(page);
+  const touch = await page.context().newCDPSession(page);
+  const tapBeside = async (x: number, y: number) => {
+    const finger = { x, y, radiusX: 20, radiusY: 20 };
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [finger] });
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+  const pause = (await pauseButton(page).boundingBox())!;
+  await tapBeside(pause.x + pause.width / 2, pause.y + pause.height + 12);
+  await expectFrozen(page);
+  const restart = (await startOver(page).boundingBox())!;
+  await tapBeside(restart.x + restart.width / 2, restart.y - 12);
+  await frames(page, 3);
+  expect((await state(page)).level).toBe(2);
   expect(problems).toEqual([]);
 });

@@ -122,6 +122,7 @@ function open(container: HTMLElement) {
       () => {
         view.draw(farmer, hens, { white: null, red: null, yellow: [] });
         view.waitUntilDrawn();
+        last = undefined;
         dispatch({ type: 'loaded' });
       },
       (error) => {

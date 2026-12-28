@@ -69,6 +69,32 @@ test('slow play makes the picture lighter and keeps the round, a pause does not'
   expect(problems).toEqual([]);
 });
 
+test('the freeze while the farm is first drawn does not count as slow play', async ({ page }) => {
+  await page.addInitScript(() => {
+    const takes: number[] = [];
+    Object.assign(window, { takes, drawnOnce: false });
+    Object.defineProperty(window, 'frameMs', { get: () => takes.shift() ?? 1000 / 60, set() {} });
+    const read = WebGL2RenderingContext.prototype.readPixels;
+    WebGL2RenderingContext.prototype.readPixels = function (...given: unknown[]) {
+      Object.assign(window, { drawnOnce: true });
+      takes.push(5000, ...Array<number>(16).fill(100));
+      read.apply(this, given as Parameters<typeof read>);
+    };
+  });
+  await page.goto('/');
+  await loaded(page);
+  await page.waitForFunction(
+    () => {
+      const { drawnOnce, takes } = window as unknown as { drawnOnce: boolean; takes: number[] };
+      return drawnOnce && takes.length === 0;
+    },
+    undefined,
+    { polling: 100 },
+  );
+  await frames(page, 2);
+  expect((await state(page)).quality).toBe('full');
+});
+
 test('a long wait in a hidden tab does not count as slow play', async ({ page }) => {
   await page.goto('/');
   await loaded(page);
