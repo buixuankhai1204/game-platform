@@ -17,3 +17,4 @@ Open http://localhost:8080 and move with the arrow keys.
 
 Every file in `public/assets/` needs an entry in `public/assets/credits.json`. Levels are
 [Tiled](https://www.mapeditor.org/) JSON maps with embedded tilesets and uncompressed layers.
+- `/epic`, `/issue` and the other workflow commands: see `docs/development-workflow.md`.
