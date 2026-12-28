@@ -1,6 +1,7 @@
 export const YARD = { width: 9, length: 14 };
 export const FENCE_HEIGHT = 0.7;
 export const FENCE_POST_WIDTH = 0.14;
+export const FARMER_HEIGHT = 1.75;
 
 export const FIRST_LEVEL_HENS = 5;
 export const MOST_HENS = 30;
@@ -11,6 +12,15 @@ export const SMALLEST_FAR_HEN_PX = 20;
 export const HEN_SPEED_LIMIT = 2;
 export const HEN_SPEEDS = { wanderer: 0.8, dawdler: 0.5, sprinter: 1.8, shy: 1.2 };
 export const KIND_MIX = ['wanderer', 'wanderer', 'dawdler', 'sprinter', 'shy'] as const;
+const USUAL_SECONDS = { walk: [2, 5], peck: [1, 2], stand: [0.5, 1.5] } as const;
+export const MODE_SECONDS = {
+  wanderer: USUAL_SECONDS,
+  dawdler: { walk: [1, 2], peck: [4, 7], stand: [0.5, 1.5] },
+  sprinter: { walk: [0.8, 1.6], peck: [0.5, 1], stand: [0.5, 1.5] },
+  shy: USUAL_SECONDS,
+} as const;
+export const TURN_AWAY_DISTANCE = 0.9;
+export const FENCE_ROOM = 0.1;
 export const SHY_DISTANCE = 2;
 export const KEEP_APART = 0.7;
 export const CROWDED_SECONDS_LIMIT = 1;
