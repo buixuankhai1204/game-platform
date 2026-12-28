@@ -27,6 +27,7 @@ import { createFarmer } from './farmer-model';
 import { createFeathers } from './feathers';
 import { createHenFlock } from './hen-model';
 import { createScenery, type Picture } from './scenery';
+import { createSpots } from './spots';
 
 export interface View {
   load(progress: (share: number) => void): Promise<void>;
@@ -87,10 +88,12 @@ export function createView(container: HTMLElement, first: Picture): View | null 
   const hens = createHenFlock();
   const farmer = createFarmer();
   const feathers = createFeathers();
+  const spots = createSpots();
   const white = ring(0.46, 0.56, 0xffffff);
   const red = ring(0.4, 0.64, 0xd81e1e);
   const yellow = ring(0.46, 0.56, 0xffd21f);
-  scene.add(hens.object, farmer.object, white.mesh, red.mesh, yellow.mesh, feathers.mesh);
+  const rings = [white.mesh, red.mesh, yellow.mesh];
+  scene.add(spots.mesh, hens.object, farmer.object, ...rings, feathers.mesh);
   scenery.shadowed(hens.object, farmer.object);
   const hops = new Map<number, number>();
   const lift = (id: number) => hopHeight(hops.get(id));
@@ -104,10 +107,15 @@ export function createView(container: HTMLElement, first: Picture): View | null 
   const camera = new PerspectiveCamera(CAMERA_FOV_DEGREES, 1, 0.5, 500);
   let side: ViewSide = 'short';
 
+  function dressed(next: Picture) {
+    scenery.picture(next);
+    spots.mesh.visible = next === 'lighter';
+  }
+
   function resize() {
     const { clientWidth: width, clientHeight: height } = container;
     if (width === 0 || height === 0) return;
-    scenery.picture(picture);
+    dressed(picture);
     renderer.setSize(width, height, false);
     const framing = frame(width, height, keptClear(width, height));
     side = framing.side;
@@ -120,9 +128,9 @@ export function createView(container: HTMLElement, first: Picture): View | null 
   }
 
   function prepareLighter() {
-    scenery.picture('lighter');
+    dressed('lighter');
     renderer.render(scene, camera);
-    scenery.picture(picture);
+    dressed(picture);
     renderer.render(scene, camera);
   }
 
@@ -143,7 +151,9 @@ export function createView(container: HTMLElement, first: Picture): View | null 
       flockDrawn = flock;
       unseen = 0;
       farmer.show(walker);
-      hens.show(flock.map(({ id }) => ({ ...drawn.get(id)!, sincePick: hops.get(id) })));
+      const looks = flock.map(({ id }) => ({ ...drawn.get(id)!, sincePick: hops.get(id) }));
+      hens.show(looks);
+      spots.show(looks, walker);
       white.show(flock, [marks.white]);
       red.show(flock, [marks.red]);
       yellow.show(flock, marks.yellow);

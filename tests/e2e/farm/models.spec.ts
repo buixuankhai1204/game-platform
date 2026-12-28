@@ -9,6 +9,7 @@ import {
   evidence,
   nextFrames,
   open,
+  ownFrameClock,
   pickByKeys,
   skipDrawing,
   state,
@@ -27,6 +28,22 @@ async function closeUp(page: Page, name: string, { screen }: Placed, width = 200
   const clip = { x: screen.x - width / 2, y: screen.y - height * 0.65, width, height };
   await page.screenshot({ path: `${folder}/${name}.jpg`, quality: 85, clip });
 }
+
+const holdDrawing = (page: Page) =>
+  page.addInitScript(() => {
+    Object.assign(window, { drawing: true });
+    for (const draw of [
+      'drawArrays',
+      'drawElements',
+      'drawArraysInstanced',
+      'drawElementsInstanced',
+    ] as const) {
+      const real = WebGL2RenderingContext.prototype[draw] as (...given: number[]) => void;
+      WebGL2RenderingContext.prototype[draw] = function (this: unknown, ...given: number[]) {
+        if ((window as unknown as { drawing: boolean }).drawing) real.apply(this, given);
+      };
+    }
+  });
 
 test.describe('close up', () => {
   test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
@@ -49,19 +66,36 @@ test.describe('close up', () => {
   test('draws a pecking hen without complaint', async ({ page }) => {
     test.slow();
     const problems = watchForProblems(page);
-    await page.clock.install();
+    await page.addInitScript(() => {
+      let seed = 1;
+      Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    });
+    await ownFrameClock(page);
+    await holdDrawing(page);
     await open(page, 'full');
-    await page.clock.pauseAt(Date.now() + 60_000);
-    const pecking = async () =>
-      ((await state(page)).hens as unknown as (Placed & { mode: string; heading: number })[]).find(
-        (hen) => hen.mode === 'peck' && Math.abs(Math.cos(hen.heading)) > 0.8,
-      );
-    await expect(async () => {
-      await page.clock.runFor(100);
-      expect(await pecking()).toBeDefined();
-    }).toPass();
-    await page.clock.runFor(200);
-    await closeUp(page, 'pecking', (await pecking())!, 110, 90);
+    const side = await page.evaluate(
+      () =>
+        new Promise<number>((done) => {
+          let framesSeen = 0;
+          const observer = new MutationObserver(() => {
+            const { hens } = JSON.parse(document.body.dataset.state!);
+            const found = hens.findIndex(
+              (hen: { mode: string; heading: number }) =>
+                hen.mode === 'peck' && Math.abs(Math.cos(hen.heading)) > 0.8,
+            );
+            framesSeen = found < 0 ? 0 : framesSeen + 1;
+            if (framesSeen < 6) return;
+            observer.disconnect();
+            Object.assign(window, { frameMs: 0, drawing: true });
+            done(found);
+          });
+          observer.observe(document.body, { attributeFilter: ['data-state'] });
+          Object.assign(window, { frameMs: 50, drawing: false });
+        }),
+    );
+    await nextFrames(page);
+    const hen = (await state(page)).hens[side]!;
+    await closeUp(page, 'pecking', hen, 110, 90);
     expect(problems).toEqual([]);
   });
 

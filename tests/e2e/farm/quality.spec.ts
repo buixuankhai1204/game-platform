@@ -134,6 +134,33 @@ test.describe('counting frames', () => {
   });
 });
 
+test('the lighter picture alone draws a soft spot under each hen and the farmer', async ({
+  page,
+}) => {
+  await skipDrawing(page);
+  await page.addInitScript(() => {
+    const spots = new Set<number>();
+    Object.assign(window, { spots });
+    WebGL2RenderingContext.prototype.drawElementsInstanced = (_, corners, __, ___, count) => {
+      if (corners === 6) spots.add(count);
+    };
+  });
+  const drawnSpots = async () => {
+    await page.evaluate(() => (window as unknown as { spots: Set<number> }).spots.clear());
+    await frames(page, 2);
+    return page.evaluate(() => [...(window as unknown as { spots: Set<number> }).spots]);
+  };
+  await page.goto('/');
+  await loaded(page);
+  expect(await drawnSpots()).toEqual([]);
+  const underAll = [(await state(page)).hens.length + 1];
+  await frameTakes(page, SLOW_FRAME_MS);
+  await expect.poll(async () => (await state(page)).quality, { timeout: 30_000 }).toBe('lighter');
+  expect(await drawnSpots()).toEqual(underAll);
+  await open(page);
+  expect(await drawnSpots()).toEqual(underAll);
+});
+
 test('the lighter picture is ready before play and smooths its edges', async ({ page }) => {
   await skipDrawing(page);
   await page.addInitScript(() => {
