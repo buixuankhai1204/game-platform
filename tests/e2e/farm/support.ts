@@ -1,4 +1,11 @@
 import { expect, type Page } from '@playwright/test';
+import {
+  BUTTON_PX,
+  HUD_BAR_PX,
+  HUD_STRIP_PX,
+  REACH,
+  SMALLEST_TEXT_PX,
+} from '../../../src/logic/hens/rules';
 
 export interface Placed {
   x: number;
@@ -44,7 +51,7 @@ const NEXT_TO_HER = 0.9;
 const CLEAR_OF_OTHERS = 0.6;
 const CLEAR_ON_SCREEN_PX = 40;
 
-export async function walkByKeys(page: Page, id: number) {
+export async function walkByKeys(page: Page, id: number, clearOfOthers = CLEAR_OF_OTHERS) {
   await page.waitForFunction(
     ({ id, near, clear }) => {
       const { side, farmer, hens, rings }: FarmState = JSON.parse(document.body.dataset.state!);
@@ -66,7 +73,7 @@ export async function walkByKeys(page: Page, id: number) {
       }
       return there;
     },
-    { id, near: NEXT_TO_HER, clear: CLEAR_OF_OTHERS },
+    { id, near: NEXT_TO_HER, clear: clearOfOthers },
   );
 }
 
@@ -114,4 +121,40 @@ export async function pickByPointer(page: Page, id: number) {
     await page.mouse.up();
     expect(await pickedOrOver(page, count)).toBe(true);
   }).toPass();
+}
+
+export async function expectReadable(page: Page) {
+  const size = page.viewportSize()!;
+  await expect.poll(async () => (await state(page)).width).toBe(size.width);
+  const wide = size.width > size.height;
+  const count = (await page.locator('#bar').boundingBox())!;
+  const panel = (await page.locator('#panel').boundingBox())!;
+  const room = wide ? HUD_BAR_PX : HUD_BAR_PX + HUD_STRIP_PX;
+  expect(panel.y + panel.height).toBeLessThanOrEqual(room);
+  for (const corner of (await state(page)).corners) expect(corner.y).toBeGreaterThan(room);
+  if (wide) {
+    expect(panel.x).toBeGreaterThanOrEqual(count.x + count.width);
+    expect(panel.x + panel.width).toBeLessThanOrEqual(size.width - 2 * BUTTON_PX);
+  }
+  for (const text of await page.locator('#bar, #panel span').all()) {
+    const box = (await text.boundingBox())!;
+    const font = await text.evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
+    expect(font).toBeGreaterThanOrEqual(SMALLEST_TEXT_PX);
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(size.width);
+    if ((await text.getAttribute('id')) !== 'bar') expect(box.height).toBeLessThan(2 * font);
+  }
+}
+
+export async function walkUpAndTap(page: Page) {
+  const count = (await state(page)).picked.length;
+  await expect(async () => {
+    const { farmer, hens, picked } = await state(page);
+    const away = (hen: Placed) => Math.hypot(hen.x - farmer.x, hen.z - farmer.z);
+    const id = picked[0] ?? [...hens].sort((a, b) => away(a) - away(b))[0]!.id;
+    await walkByKeys(page, id, -REACH);
+    const { x, y } = (await state(page)).hens[id]!.screen;
+    await page.touchscreen.tap(x, y);
+    expect(await pickedOrOver(page, count)).toBe(true);
+  }).toPass({ intervals: [100] });
 }

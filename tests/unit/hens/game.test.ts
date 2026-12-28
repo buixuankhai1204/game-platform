@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { advance, startGame, type Game } from '../../../src/logic/hens/game';
+import { advance, levelReached, startGame, type Game } from '../../../src/logic/hens/game';
 
 function pickAll(game: Game, hens: number[]): Game {
   return hens.reduce((now, hen, i) => advance(now, { type: 'pick', hen, time: i }), game);
@@ -34,15 +34,26 @@ describe('a game', () => {
   });
 
   it.each([
-    ['won', [1, 2, 3, 4, 5, 6]],
-    ['lost', [1, 1]],
-  ])('%s starts the same level again, after half a second', (name, hens) => {
+    [1, 5],
+    [2, 6],
+    [25, 29],
+    [26, 30],
+    [27, 30],
+  ])('gives level %i its %i hens', (level, hens) => {
+    expect(startGame(level).round.hens).toBe(hens);
+  });
+
+  it.each([
+    ['won', [1, 2, 3, 4, 5, 6], 3],
+    ['lost', [1, 1], 2],
+  ])('once %s, a press half a second on starts the next round', (name, hens, level) => {
     const over = pickAll(startGame(2), hens);
     const end = hens.length - 1;
     expect(over.name).toBe(name);
+    expect(levelReached(over)).toBe(level);
     expect(advance(over, { type: 'pick', hen: 1, time: end + 0.4 })).toBe(over);
     expect(advance(over, { type: 'press', time: end })).toBe(over);
     expect(advance(over, { type: 'press', time: end + 0.49 })).toBe(over);
-    expect(advance(over, { type: 'press', time: end + 0.5 })).toEqual(startGame(2));
+    expect(advance(over, { type: 'press', time: end + 0.5 })).toEqual(startGame(level));
   });
 });
