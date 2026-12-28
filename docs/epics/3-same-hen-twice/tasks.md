@@ -4,18 +4,18 @@
 
 | ID | Title | Area | Kind | Depends on | Wave | Size | Reviewers | Issue |
 |---|---|---|---|---|---|---|---|---|
-| T1 | Open a 3D yard beside the coin room | gameplay | scene | — | 1 | M | game-reviewer |#5 |
-| T2 | Teach the workflow about Three.js | tooling | docs | — | 1 | S | — |#6 |
-| T3 | Walk the farmer among standing hens | gameplay | scene | T1, T2 | 2 | M | game-reviewer |#7 |
-| T4 | Decide picks, wins and losses | gameplay | logic | T1 | 2 | S | — |#8 |
-| T5 | Play a round from pick to retry | gameplay | scene | T3, T4 | 3 | M | game-reviewer |#9 |
-| T6 | Make four kinds of hen wander | gameplay | logic | T5 | 4 | M | game-reviewer |#10 |
-| T7 | Add a hen with every level | gameplay | scene | T6 | 5 | M | game-reviewer |#11 |
-| T8 | Model and animate the hens and the farmer | gameplay | scene | T6 | 5 | M | game-reviewer |#12 |
-| T9 | Make the yard look like a sunny farm | assets | asset | T7, T8 | 6 | M | game-reviewer, asset-reviewer |#13 |
-| T10 | Pause, and keep up on slow devices | gameplay | scene | T9 | 7 | M | game-reviewer |#14 |
-| T11 | Time each level and keep the best | gameplay | scene | T10 | 8 | M | game-reviewer |#15 |
-| T12 | Add sounds, feathers and a sound button | gameplay | scene | T11 | 9 | M | game-reviewer, asset-reviewer |#16 |
+| T1 | Open a 3D yard beside the coin room | gameplay | scene | — | 1 | M | game-reviewer | #5 |
+| T2 | Teach the workflow about Three.js | tooling | docs | — | 1 | S | — | #6 |
+| T3 | Walk the farmer among standing hens | gameplay | scene | T1, T2 | 2 | M | game-reviewer | #7 |
+| T4 | Decide picks, wins and losses | gameplay | logic | T1 | 2 | S | — | #8 |
+| T5 | Play a round from pick to retry | gameplay | scene | T3, T4 | 3 | M | game-reviewer | #9 |
+| T6 | Make four kinds of hen wander | gameplay | logic | T5 | 4 | M | game-reviewer | #10 |
+| T7 | Add a hen with every level | gameplay | scene | T6 | 5 | M | game-reviewer | #11 |
+| T8 | Model and animate the hens and the farmer | gameplay | scene | T6 | 5 | M | game-reviewer | #12 |
+| T9 | Make the yard look like a sunny farm | assets | asset | T7, T8 | 6 | M | game-reviewer, asset-reviewer | #13 |
+| T10 | Pause, and keep up on slow devices | gameplay | scene | T9 | 7 | M | game-reviewer | #14 |
+| T11 | Time each level and keep the best | gameplay | scene | T10 | 8 | M | game-reviewer | #15 |
+| T12 | Add sounds, feathers and a sound button | gameplay | scene | T11 | 9 | M | game-reviewer, asset-reviewer | #16 |
 
 Kinds: `logic`, `scene`, `level`, `asset`, `tooling`, `docs`. `verifier` and `code-reviewer` always run.
 
