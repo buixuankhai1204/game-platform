@@ -1,43 +1,47 @@
-Spec stage: keep Summary, Requirements, Flow diagrams, Tasks, How to approve.
-Final stage: replace How to approve with the sections below Tasks.
+**Epic issue:** #<n> · **Stage:** <Spec in review | Running | Ready> · **Merge policy:** <human | auto>
 
 ## Summary
 
-<fill in>
+<The game or feature, the approach, what a player can do once this merges.>
 
 ## Requirements
 
-<fill in>
+| ID | Requirement | Status | Evidence |
+|---|---|---|---|
 
 ## Flow diagrams
 
-<fill in>
+<Every diagram from design.md.>
 
 ## Tasks
 
-<fill in>
+| Task | Title | Wave | Issue | PR | Status |
+|---|---|---|---|---|---|
 
 ## How to approve
 
-<fill in>
+<Spec stage only.> Comment here and run `/epic <id>` to revise. `/epic-run <id>` approves the spec and starts the build. Please do not merge this draft by hand. <Final stage: delete this section.>
+
+## Evidence
+
+<Final stage: screenshots by task.>
 
 ## Verification
 
-<fill in>
+<Final stage: check and result table.>
 
 ## Review
 
-<fill in>
+<Final stage: each reviewer and outcome.>
 
 ## Decisions
 
-<fill in>
+<Assumptions that held, and choices made.>
 
 ## Risk, rollout and rollback
 
-<fill in>
+<Final stage.>
 
 ## Not verified
 
-<fill in>
-
+<Final stage: what was not run or played. "Nothing" only when true.>

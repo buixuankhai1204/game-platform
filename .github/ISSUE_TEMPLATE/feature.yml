@@ -1,0 +1,16 @@
+name: Feature or chore
+description: A change that fits in one pull request.
+labels: ['status: needs-triage']
+body:
+  - type: textarea
+    id: outcome
+    attributes: { label: What the player (or developer) should be able to do }
+    validations: { required: true }
+  - type: textarea
+    id: done
+    attributes:
+      { label: Done when, description: Checks a test or a playthrough can make. One per line. }
+    validations: { required: true }
+  - type: textarea
+    id: scope
+    attributes: { label: Out of scope }

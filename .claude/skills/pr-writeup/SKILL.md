@@ -1,17 +1,22 @@
 ---
 name: pr-writeup
-description: Write a PR description a person can review in minutes, built from the diff and real check output.
+description: Write a PR description a person can review in minutes, built from the diff and real check output, never from memory.
+argument-hint: "[PR number, or nothing for the current branch]"
 ---
 
 # PR description
 
-Sources: the diff, the contract, commands actually run, review findings. Never memory.
+Sources: `git diff <base>...HEAD`, the contract, commands actually run, review reports. If the reason for
+something is in none of them, say it is unknown.
 
-- What changed lists what a player or developer will notice, not file names.
-- Flow diagram: Mermaid of the changed flow, or "No runtime flow changes."
-- Verification names exact commands and results; anything not run is listed with the reason.
-- Player-visible changes show screenshots.
+- **What changed** is what a player or developer will notice, not file names.
+- **Flow diagram**: Mermaid of the changed flow, or "No runtime flow changes."
+- **Verification**: exact commands with counts. Anything not run is named with the reason.
+- **Evidence**: screenshots for anything a player sees. Commit them under
+  `docs/epics/<id>/evidence/` and link them at the head commit.
+- Plain words, no praise, no template text left. End with this session's attribution line.
 
-Templates: `templates/issue-pr.md` (also for hand-made PRs, without `Closes`),
-`templates/task-pr.md`, `templates/epic-pr.md`. Check with
-`python3 scripts/check-pr-body.py --head <branch> --draft <true|false> --body-file <file>`.
+Templates: `templates/issue-pr.md` (`issue/`), `task-pr.md` (`task/`), `epic-pr.md` (`epic/`). Other
+branches: the issue template without `Closes`. Check it before publishing; CI runs the same check:
+
+`python3 scripts/check-pr-body.py --head <branch> --draft <true|false> --body-file <file>`

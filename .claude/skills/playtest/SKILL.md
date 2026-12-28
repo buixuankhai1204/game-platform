@@ -1,14 +1,21 @@
 ---
 name: playtest
-description: Play the game in a browser and report what breaks, with screenshots. Use after any player-visible change.
+description: Play the game in a browser like a player would and report what breaks, with screenshots. Use after any player-visible change.
 ---
 
 # Playtest
 
-1. `npm run dev` (or `npm run build && npm run preview`); note the address it prints.
-2. In the browser tool, or a Playwright script with `channel: 'chrome'`: load it, read the console,
-   screenshot the first frame.
-3. Play the changed flow to its end. Then try: hold two opposite keys, push into walls and
-   corners, reload mid-game, switch tabs and back, resize to 375 px wide.
-4. Report console errors and warnings, stuck states, unreadable text, and what was not tried.
-   Touch controls do not exist yet: say so rather than passing a phone layout.
+Use the build, not the dev server: `npx vite build --mode e2e --outDir <scratch>/play` and
+`npx vite preview --outDir <scratch>/play --port <free port> --strictPort`, in the background. Stop it by
+its process id when done. Drive it with a Playwright script (`channel: 'chrome'`) or the browser tool.
+`document.body.dataset.state` holds the game state, so wait on that, not on time.
+
+1. Load it. Read the console: a Phaser warning usually means an asset or layer did not load.
+2. Play the changed flow to its end with keys, then again with touch at 375x667 (`hasTouch: true`).
+3. Restart twice, then play again: leftovers from the last run show up here.
+4. Try to break it: opposite keys together, a corner, a key held while the scene changes, reload in the
+   middle, resize while playing.
+5. Screenshot each state and look at it: is text readable at phone size, does anything overlap?
+
+Report findings with steps to reproduce and a screenshot, and say what you did not try. Fun, difficulty
+and sound are for a person to judge: say so instead of passing them.

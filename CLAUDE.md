@@ -1,41 +1,34 @@
 # CLAUDE.md
 
-HTML games on Phaser 4.3, TypeScript 6, Vite. One game so far: a top-down coin room.
-
-## Layout
+HTML games on Phaser 4.3, TypeScript 6 and Vite. One game so far: a top-down coin room.
 
 | Path | Holds |
 |---|---|
-| `src/logic/` | game rules as pure functions. No Phaser, no DOM, no `Math.random` or clock inside: pass them in |
-| `src/scenes/` | Phaser scenes: load, draw, input, physics. They call `logic`, they don't decide rules |
-| `public/assets/` | art, sound, maps. Every file is listed in `credits.json` |
-| `scripts/` | asset checks, placeholder art, PR checks |
-| `tests/unit`, `tests/e2e` | Vitest, Playwright |
+| `src/logic/` | game rules as pure functions: no Phaser, DOM, clock or `Math.random`; pass those in |
+| `src/scenes/` | Phaser scenes: load, draw, input, physics. They ask `logic`, they do not decide |
+| `public/assets/` | art, sound, Tiled maps; every file is listed in `credits.json` |
+| `docs/scenes.md` | the scene flow, checked against the code |
+| `scripts/` | asset, scene, PR and epic tooling |
 
-## Commands
-
-`npm run dev` (port 8080) · `npm run check` (everything except the browser) · `npm run test:e2e`.
-
-## Phaser 4, not Phaser 3
-
-Most code written from memory is Phaser 3. Before using a Phaser API, read the matching skill in
-`node_modules/phaser/skills/<topic>/SKILL.md` (start with `phaser4-core`, and
-`v3-to-v4-migration` for anything that renders). They ship with the installed version.
+`npm run dev` · `npm run check` (all but the browser) · `npm run test:e2e` (plays the build in Chrome).
 
 ## Rules
 
-- No comments in code; names carry the intent.
-- Movement and timers are frame-rate independent: velocities, tweens, timer events or `delta`.
-- A scene that can restart removes what it registered on global emitters in `shutdown`.
-- Tiled maps: JSON, orthogonal, tilesets embedded, no layer compression.
-- Assets: CC0, CC BY (credit shown to players) or our own. Never NC, Sampling+, or anything
-  copied from another game. Characters, names, levels and music are original.
-- Downloading an asset needs the user's yes, one file or pack at a time.
-- No API keys in the game or the repo.
+- **Phaser 4, not 3.** Most Phaser code in memory and on the web is v3. Load the `phaser` skill before
+  writing any.
+- **No comments in code**; names carry the intent.
+- **Playable by touch and by keyboard**, readable at 375 px wide, and restartable.
+- **Frame-rate independent**: velocities, tweens, timer events or `delta`, never per-frame steps.
+- **Original work.** Names, characters, levels, art and music are ours or licensed: CC0, CC BY with
+  credit in the game, never NC. No copies of existing games.
+- **Downloads** of assets need the user's yes, each time.
+- **No keys or tokens** in the repo or the game: everything shipped is public.
 
 ## Workflow
 
-- Bigger than one PR: `/epic`, the user reviews the draft PR, then `/epic-run` (the only approval).
-- One PR: `/issue <n>`.
-- Building blocks: `/phaser`, `/new-level`, `/add-asset`, `/playtest`, `/trailer`.
-- Never push to `main`. Details: `docs/development-workflow.md`.
+- Bigger than one PR: `/epic`, the user's review of the draft PR, then `/epic-run`, the only approval.
+- One PR: `/issue <n>`; the backlog: `/issues`. Branches are `issue/`, `task/` and `epic/`.
+- By hand: `/new-level`, `/add-asset`, `/playtest`, `/trailer`, `/pr-writeup`.
+- Never push to `main`. A new convention updates this file and the skill or agent it affects.
+
+How it fits together: `docs/development-workflow.md`. Why these tools: `docs/research/game-tools.md`.

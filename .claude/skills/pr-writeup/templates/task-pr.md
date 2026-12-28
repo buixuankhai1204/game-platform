@@ -1,30 +1,42 @@
-Task T<k> of epic <id>.
+**Epic:** <title> (#<epic issue>) · **Task:** T<k> · **Resolves:** #<task issue>
 
 ## Summary
 
-<fill in>
+<What was wrong or missing for the player, and what is true now. Two sentences.>
 
 ## What changed
 
-<fill in>
+- <behaviour, not file names>
 
 ## Flow diagram
 
-<fill in>
+<The changed flow in Mermaid, or "No runtime flow changes.">
 
 ## Acceptance criteria
 
-<fill in>
+| Criterion | Evidence |
+|---|---|
+| <criterion> | <test name or screenshot> |
+
+## Evidence
+
+<Each Evidence name with its image, or "none" and why.>
 
 ## Verification
 
-<fill in>
+| Check | Result |
+|---|---|
+| `npm run check` | <result with counts> |
+| `npm run test:e2e` | <result with counts> |
+
+Not run: <what and why, or "nothing">.
 
 ## Review
 
-<fill in>
+| Reviewer | Findings | Outcome |
+|---|---|---|
+| code-reviewer | <n> | <fixed, disputed with reason, minor left> |
 
 ## Risk and rollback
 
-<fill in>
-
+<Output of `scripts/pr-risk.py --format md`, and how to undo it.>

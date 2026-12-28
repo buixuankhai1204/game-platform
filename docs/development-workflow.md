@@ -1,25 +1,50 @@
 # Development workflow
 
+| Work | Flow | Your part |
+|---|---|---|
+| A new game, or more than one PR | `/epic`, then `/epic-run` | review one spec, approve with one command, play the result |
+| One PR | `/issue <n>`, or `/issues` for the backlog | open the issue, review PRs that are not low risk |
+
 ```mermaid
-flowchart LR
-    I[idea or issue] --> S{fits one PR?}
-    S -- yes --> IS["/issue n"]
-    S -- no --> E["/epic: spec as draft PR"]
-    E --> R[you review] --> ER["/epic-run: your approval"]
-    IS --> B[implementer in a worktree]
-    ER --> B
-    B --> V[verifier, code, asset and game review]
-    V -- findings, 3 rounds --> B
-    V -- clean --> M[merge by risk, or you merge]
+sequenceDiagram
+    actor U as You
+    participant O as Claude
+    participant I as implementer, own worktree
+    participant V as verifier and reviewers
+    U->>O: /epic "a game about ..."
+    O->>U: draft PR: requirements, flows, tasks
+    U->>O: comments, then /epic-run - the approval
+    loop each task whose dependencies are merged
+        O->>I: task, spec, checks to pass
+        I->>O: PR into the epic branch, with screenshots
+        O->>V: run, review and play it
+        V-->>I: findings, at most three rounds
+        O->>O: merge-task.py merges when nothing is open
+    end
+    O->>V: verify and play the whole game
+    O->>U: epic PR, ready for you to play and merge
 ```
 
-| Guard | What enforces it |
-|---|---|
-| no push to `main`, no force-push, no admin merge | `.claude/settings.json` deny rules |
-| lint, format, types, assets before a commit | `hooks/pre-commit-check.sh` |
-| removed Phaser 3 APIs | `hooks/phaser-v3-check.sh` (a short list, not a full check) |
-| asset licence declared, maps loadable | `npm run check:assets`, CI |
-| the licence is true, the game plays | `asset-reviewer`, `game-reviewer` |
-| merge risk | `scripts/pr-risk.py` from `origin/main` |
+GitHub is the state, so any command can be run again to resume. `/epic-status` shows where things are.
 
-The `/issue` and `/epic` flows have not been run in this repo yet.
+## What enforces the rules
+
+| Rule | Enforced by |
+|---|---|
+| no push to `main`, force-push or admin merge | deny rules in `.claude/settings.json` |
+| lint, format, types, assets and scenes pass before a commit | `hooks/pre-commit-check.sh`, then CI |
+| common removed Phaser 3 calls | `hooks/phaser-v3-check.sh`; the full list is in Phaser's skills |
+| rules stay out of scenes | ESLint: `src/logic` cannot import Phaser |
+| a level loads and can be won, assets are credited | `npm run check:assets` |
+| the scene diagram matches the code | `npm run check:scenes` |
+| a PR description is complete | `scripts/check-pr-body.py`, in CI for `issue/`, `task/`, `epic/` |
+| no merge with an open finding, stale check or missing screenshot | `scripts/merge-task.py` |
+| who may merge | `scripts/pr-risk.py`, read from `origin/main` so a PR cannot lower its own risk |
+
+Parallel agents do not collide: each has its own worktree, a cloned `node_modules`, and a browser-test port
+derived from its folder.
+
+## Starting
+
+`scripts/setup-labels.sh` once creates the labels. `/epic` and `/issue` need `gh` logged in and Google
+Chrome installed.
