@@ -15,10 +15,28 @@ function panelLines(game: Game, untouched: boolean): [string, string] | null {
   return null;
 }
 
-function onPress(button: HTMLButtonElement, act: () => void) {
-  button.addEventListener('click', () => {
+const NEAR_TAP_PX = 8;
+
+const byFinger = (event: PointerEvent) =>
+  event.pointerType === 'touch' || event.pointerType === 'pen';
+
+function onPress(button: HTMLButtonElement, act: () => void, nearPx = 0) {
+  const press = () => {
     button.blur();
     act();
+  };
+  button.addEventListener('mousedown', (event) => {
+    event.preventDefault();
+    button.blur();
+  });
+  button.addEventListener('pointerup', (event) => {
+    const { left, right, top, bottom } = button.getBoundingClientRect();
+    const across = event.clientX >= left - nearPx && event.clientX <= right + nearPx;
+    const down = event.clientY >= top - nearPx && event.clientY <= bottom + nearPx;
+    if (byFinger(event) && across && down) press();
+  });
+  button.addEventListener('click', (event) => {
+    if (!byFinger(event as PointerEvent)) press();
   });
 }
 
@@ -29,7 +47,7 @@ export function createHud(
   buttons: { pause(): void; restart(): void },
 ) {
   const paused = root.querySelector<HTMLElement>('#paused')!;
-  onPress(root.querySelector('#pause')!, buttons.pause);
+  onPress(root.querySelector('#pause')!, buttons.pause, NEAR_TAP_PX);
   onPress(root.querySelector('#restart')!, buttons.restart);
   const bar = root.querySelector('#bar')!;
   const panel = root.querySelector<HTMLElement>('#panel')!;
