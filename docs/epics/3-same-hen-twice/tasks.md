@@ -334,3 +334,6 @@ game live in `tests/e2e/farm/`, sharing `tests/e2e/farm/support.ts`.
 - 28 December 2026: T11 also changes `index.html` (the time line in the bar) and `tests/e2e/farm/pause.spec.ts`
   (the timer stands still in a pause), beyond its file list. No other task works on them at the same time
   except T12, which builds on T11's branch.
+- 28 December 2026: the follow-up after T12 also looks at one freeze of 0.7 s that T10's playtest saw once, at
+  the switch to the lighter picture: prepare that picture behind the loading bar, if it does not make loading
+  much longer.
