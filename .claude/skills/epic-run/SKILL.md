@@ -16,7 +16,8 @@ Run commands from the main checkout.
 
 - Requirements and flows do not change after approval; a needed change goes back to the user (step 6).
 - Never push to `main`, force-push, use `--admin`, or merge red or unverified work.
-- At most three implementers at once, never two whose `Files` overlap.
+- Run as much side by side as is safe: at most four implementers at once, never two editing the same file
+  at the same time. Dependencies decide when a task merges, not when it starts (step 3).
 - Keep your context small: prompts carry ids and paths; agents write reports to files; answer a
   report in one line until the last one for that PR is in.
 
@@ -43,12 +44,22 @@ Return the JSON status block your instructions define.
 ```
 
 `python3 scripts/worktree.py gc --apply`, then one background `implementer` per ready task. Start the
-next as soon as its dependencies merge. `NEEDS_SPLIT` without a changed requirement: record it in the
+next as soon as its dependencies merge.
+
+**Start ahead** with every free place: a waiting task starts on the files in its `Files` list that no
+running or waiting task before it changes, mostly new ones. Add to its prompt: the files it may touch now; the
+shape of any data it shares with a task built at the same time; "run `npm run check`, push, open no PR,
+return `PREPARED`". When its dependencies are merged, message the same implementer: merge
+`origin/epic/<id>` into the branch, finish the shared files, run the browser tests and evidence, open the
+PR. Only then is it checked and merged, as every task is. A `Before it starts` condition holds here too.
+
+`NEEDS_SPLIT` without a changed requirement: record it in the
 Change log and go on.
 
 ## 4. Check, fix, merge
 
-Check as in `.claude/skills/issue/SKILL.md` step 3, with base `origin/epic/<id>`, worktree
+Start all checks of a PR in one message; other tasks go on meanwhile. The user playing a build holds up
+nothing. Check as in `.claude/skills/issue/SKILL.md` step 3, with base `origin/epic/<id>`, worktree
 `review-<id>-T<k>` and the task's Reviewers. Three fix rounds at most. Then:
 
 ```bash
