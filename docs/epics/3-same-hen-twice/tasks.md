@@ -328,3 +328,6 @@ game live in `tests/e2e/farm/`, sharing `tests/e2e/farm/support.ts`.
 - 28 December 2026: the user decided that the follow-up after T12 also takes two things from T9's playtest: a
   bare patch that looks like warm brown earth, not grey gravel, and fence rails that are not jagged in the
   lighter picture.
+- 28 December 2026: T9 was merged with three late commits that no reviewer saw: the flock test split by seed
+  (c2727e7), the first drawing behind the loading bar (106ca47) and two browser workers on GitHub (30ffe8d).
+  The final check reviews them.
