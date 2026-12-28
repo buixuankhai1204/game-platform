@@ -1,0 +1,10 @@
+node_modules/
+dist/
+dist-e2e/
+test-results/
+playwright-report/
+.DS_Store
+.env
+.claude/worktrees/
+.claude/settings.local.json
+raw-assets/
