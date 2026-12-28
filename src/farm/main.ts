@@ -9,7 +9,7 @@ import {
 import { marks, ringedHen, touchedHen } from '../logic/hens/picking';
 import { HEN_LENGTH, YARD } from '../logic/hens/rules';
 import { startQuality, watchFrame } from '../logic/hens/quality';
-import { changeSave, readSave, type Save } from '../logic/hens/save';
+import { changeSave, keepWin, readSave, type Save } from '../logic/hens/save';
 import { steps, turned, walk, walkTowards, type Spot } from '../logic/hens/steering';
 import { keepBest, NEW_TIMER, runTimer, startTimer } from '../logic/hens/timing';
 import { fromKeys } from '../logic/movement';
@@ -22,12 +22,12 @@ function report(state: () => object) {
   if (import.meta.env.MODE !== 'production') document.body.dataset.state = JSON.stringify(state());
 }
 
-function move(farmer: Spot, input: Input, view: View, seconds: number): Spot {
+function move(farmer: Spot, hens: Hen[], input: Input, view: View, seconds: number): Spot {
   const keys = fromKeys(input.keys());
-  if (keys.x !== 0 || keys.y !== 0) return walk(farmer, turned(keys, view.side()), seconds);
+  if (keys.x !== 0 || keys.y !== 0) return walk(farmer, turned(keys, view.side()), seconds, hens);
   const finger = input.finger();
   const target = finger && view.toGround(finger);
-  return target ? walkTowards(farmer, target, seconds) : farmer;
+  return target ? walkTowards(farmer, target, seconds, hens) : farmer;
 }
 
 function moving(input: Input): boolean {
@@ -150,7 +150,7 @@ function open(container: HTMLElement) {
       const { bests } = readSave(storage, save);
       const kept = keepBest(bests, next.level, timer.milliseconds);
       newBest = kept.isNew;
-      keep({ level: levelReached(next), bests: kept.bests });
+      save = keepWin(storage, save, levelReached(next), kept.bests);
     }
     if (event.type === 'restart' && next !== game) keep({ level: next.level });
     if ((next.name === 'paused') !== (game.name === 'paused')) input.forget();
@@ -231,7 +231,7 @@ function open(container: HTMLElement) {
       if (game.name !== 'playing') continue;
       if (moving(input)) timer = startTimer(timer);
       timer = runTimer(timer, step);
-      farmer = move(farmer, input, view, step);
+      farmer = move(farmer, hens, input, view, step);
       hens = stepFlock(hens, farmer, step, Math.random);
     }
     last = now;

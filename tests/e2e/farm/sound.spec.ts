@@ -10,6 +10,7 @@ import {
   loaded,
   open,
   ownFrameClock,
+  pickByKeys,
   skipDrawing,
   state,
   walkByKeys,
@@ -224,6 +225,41 @@ test('an older tab changes only what it must in the saved game', async ({ page }
   await page.getByRole('button', { name: 'Start from level 1' }).click();
   await expect.poll(() => soundOn(page)).toBe(true);
   expect(await kept(page)).toEqual({ level: 1, bests: {}, sound: true });
+  expect(problems).toEqual([]);
+});
+
+test('a win in an older tab does not lower the level kept', async ({ page }) => {
+  test.slow();
+  const problems = watchForProblems(page);
+  await skipDrawing(page);
+  await open(page);
+  await page.evaluate(
+    (key) => localStorage.setItem(key, '{"level":9,"bests":{},"sound":true}'),
+    SAVE_KEY,
+  );
+  for (const { id } of (await state(page)).hens) await pickByKeys(page, id);
+  await expect.poll(() => named(page)).toBe('Won');
+  expect((await kept(page)).level).toBe(9);
+  expect(problems).toEqual([]);
+});
+
+test('sound turned off stays off when storage refuses to save', async ({ page }) => {
+  const problems = watchForProblems(page);
+  await page.addInitScript((key) => {
+    localStorage.setItem(key, '{"level":2,"bests":{},"sound":true}');
+    Storage.prototype.setItem = () => {
+      throw new Error('QuotaExceededError');
+    };
+  }, SAVE_KEY);
+  await skipDrawing(page);
+  await open(page);
+  await page.keyboard.press('m');
+  await expect.poll(() => soundOn(page)).toBe(false);
+  await page.keyboard.press('p');
+  await page.getByRole('button', { name: 'Start from level 1' }).click();
+  await expect.poll(() => named(page)).toBe('Playing');
+  await frames(page, 3);
+  expect(await soundOn(page)).toBe(false);
   expect(problems).toEqual([]);
 });
 

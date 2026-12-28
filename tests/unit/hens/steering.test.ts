@@ -1,10 +1,11 @@
 import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { CAMERA_FOV_DEGREES, frame, keptClear } from '../../../src/logic/hens/framing';
-import { YARD } from '../../../src/logic/hens/rules';
+import { FARMER_ROOM, YARD } from '../../../src/logic/hens/rules';
 import {
   FARMER_HALF_WIDTH,
   steps,
+  type Spot,
   turned,
   walk,
   walkTowards,
@@ -30,6 +31,73 @@ describe('the farmer', () => {
     expect(walk(middle, { x: -1, z: -1 }, 60)).toEqual({ x: -x, z: -z });
     expect(walkTowards(middle, { x: 50, z: 0 }, 60)).toEqual({ x, z: 0 });
     expect(walkTowards(middle, { x: 0.05, z: 0 }, 1 / 30)).toEqual({ x: 0.05, z: 0 });
+  });
+});
+
+describe('a hen in the way', () => {
+  const apart = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
+  const STEP = 1 / 30;
+  const path = (from: Spot, hens: Spot[], stride: (at: Spot) => Spot, seconds = 2) => {
+    const seen = [from];
+    for (let frame = 0; frame < seconds / STEP; frame++) seen.push(stride(seen.at(-1)!));
+    for (const at of seen) {
+      for (const hen of hens) expect(apart(at, hen)).toBeGreaterThanOrEqual(FARMER_ROOM - 1e-9);
+    }
+    return seen;
+  };
+
+  it('is walked round by key, without slowing down', () => {
+    const hens = [{ x: 1, z: 0 }];
+    const seen = path(middle, hens, (at) => walk(at, { x: 1, z: 0 }, STEP, hens));
+    expect(seen.at(-1)!.x).toBeGreaterThan(3);
+    for (let frame = 1; frame <= 30; frame++) {
+      expect(apart(seen[frame]!, seen[frame - 1]!)).toBeGreaterThan(0.08);
+    }
+  });
+
+  it('is walked round to a finger behind her', () => {
+    const hens = [{ x: 1, z: 0 }];
+    const finger = { x: 2.5, z: 0 };
+    const seen = path(middle, hens, (at) => walkTowards(at, finger, STEP, hens));
+    expect(seen.at(-1)).toEqual(finger);
+  });
+
+  it('stops him beside her when the finger is on her, and there he stays', () => {
+    const hens = [{ x: 1, z: 0.1 }];
+    const seen = path(middle, hens, (at) => walkTowards(at, hens[0]!, STEP, hens));
+    expect(apart(seen.at(-1)!, hens[0]!)).toBeLessThan(FARMER_ROOM + 0.1);
+    expect(seen.at(-1)).toEqual(seen.at(-10));
+  });
+
+  const limit = {
+    x: YARD.width / 2 - FARMER_HALF_WIDTH,
+    z: YARD.length / 2 - FARMER_HALF_WIDTH,
+  };
+
+  it.each([
+    ['right', { x: limit.x - 0.1, z: 1 }, { x: limit.x, z: 0 }, { x: 0, z: 1 }],
+    ['left', { x: 0.1 - limit.x, z: 1 }, { x: -limit.x, z: 0 }, { x: 0, z: 1 }],
+    ['far', { x: 1, z: 0.1 - limit.z }, { x: 2, z: -limit.z }, { x: -1, z: 0 }],
+    ['near', { x: 1, z: limit.z - 0.1 }, { x: 0, z: limit.z }, { x: 1, z: 0 }],
+  ])('is walked round when she stands at the %s fence', (_, hen, from, direction) => {
+    const hens = [hen];
+    const seen = path(from, hens, (at) => walk(at, direction, STEP, hens));
+    for (const { x, z } of seen) {
+      expect(Math.abs(x)).toBeLessThanOrEqual(limit.x);
+      expect(Math.abs(z)).toBeLessThanOrEqual(limit.z);
+    }
+    const along = (at: Spot) => at.x * direction.x + at.z * direction.z;
+    expect(along(seen.at(-1)!)).toBeGreaterThan(along(hen) + 1);
+  });
+
+  it('does not hold him when he is already against her and walks away', () => {
+    const away = walk(middle, { x: -1, z: 0 }, STEP, [{ x: 0.2, z: 0 }]);
+    expect(away.x).toBeCloseTo(-3 * STEP);
+  });
+
+  it('does not keep him from walking where she is not', () => {
+    const to = walk(middle, { x: 1, z: 0 }, STEP, [{ x: -2, z: 0 }]);
+    expect(to).toEqual({ x: 3 * STEP, z: 0 });
   });
 });
 
