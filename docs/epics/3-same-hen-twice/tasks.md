@@ -325,3 +325,6 @@ game live in `tests/e2e/farm/`, sharing `tests/e2e/farm/support.ts`.
   models, where the game's camera cannot show them, and no pale band round a pecking hen's neck.
 - 28 December 2026: "Start from level 1" also saves level 1, so a reload does not jump back to the old level.
   T10's implementer chose it and both reviews agreed. T11 keeps the best times when that happens.
+- 28 December 2026: the user decided that the follow-up after T12 also takes two things from T9's playtest: a
+  bare patch that looks like warm brown earth, not grey gravel, and fence rails that are not jagged in the
+  lighter picture.
