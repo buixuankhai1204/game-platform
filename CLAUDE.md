@@ -28,7 +28,8 @@ HTML games on Phaser 4.3, TypeScript 6 and Vite. One game so far: a top-down coi
 
 - Bigger than one PR: `/epic`, the user's review of the draft PR, then `/epic-run`, the only approval.
 - One PR: `/issue <n>`; the backlog: `/issues`. Branches are `issue/`, `task/` and `epic/`.
-- After a merge: `/retro` measures it and proposes workflow changes as a PR; only the user merges those.
+- After every merge: `/retro` runs without asking and opens a PR when the workflow should change; only the
+  user merges it.
 - By hand: `/new-level`, `/add-asset`, `/playtest`, `/trailer`, `/pr-writeup`.
 - Never push to `main`. A new convention updates this file and the skill or agent it affects.
 

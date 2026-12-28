@@ -31,7 +31,7 @@ text = []
 if running:
     text.append('Epics running: ' + running + '. If this session continues one, run python3 scripts/epic-state.py <id> before anything else; GitHub holds the state.')
 if unreviewed:
-    text.append('Merged without a retrospective: ' + unreviewed + '. When the work the user asked for is done, offer /retro once.')
+    text.append('Merged without a retrospective: ' + unreviewed + '. When the work the user asked for is done, run /retro without asking; the user wants its PR opened automatically and merges it themself.')
 print(json.dumps({'hookSpecificOutput': {'hookEventName': 'SessionStart', 'additionalContext': ' '.join(text)}}))
 " "$RUNNING" "$UNREVIEWED"
     ;;

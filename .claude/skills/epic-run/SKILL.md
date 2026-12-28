@@ -80,8 +80,8 @@ tasks, two rounds at most.
 Then `status: done`, push, write the final description from the template (remove "How to approve"),
 check it with `--draft false`, `gh pr edit`, and only then `gh pr ready`.
 
-- `merge_policy: human` (default): comment what to play and look at, and stop. `/retro <id>` follows the
-  user's merge, when their feedback is in.
+- `merge_policy: human` (default): comment what to play and look at, and stop. Once the user has
+  merged, run `/retro <id>` without asking: here if they say so, else the next session does.
 - `merge_policy: auto`: merge when every check is green, every task closed, nothing `needs-human`; then
   `/retro <id>`.
 

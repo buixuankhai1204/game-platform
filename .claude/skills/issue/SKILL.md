@@ -74,6 +74,7 @@ python3 -I <scratch>/pr-risk.py --repo .claude/worktrees/review-issue-<n> --base
 Label issue and PR `needs-human`; comment what was tried, the finding verbatim, the decision needed and
 your recommendation. Tell the user.
 
-After a merge, run `/retro <pr>`. A PR the user merges later is picked up by the next `/retro`.
+After a merge, run `/retro <pr>` without asking. A PR the user merges later gets one when the next session
+starts, or as soon as they say here that they merged it.
 
 Report: the PR, merged or not, risk and why, what was not verified, what waits on the user.
