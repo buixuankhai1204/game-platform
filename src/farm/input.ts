@@ -4,10 +4,13 @@ export interface Input {
   keys(): Directions;
   finger(): { x: number; y: number } | null;
   used(): boolean;
+  unuse(): void;
+  forget(): void;
 }
 
 export interface Presses {
   space(time: number): void;
+  pause(time: number): void;
   tap(pixel: { x: number; y: number }, time: number): { walks: boolean };
 }
 
@@ -38,11 +41,15 @@ export function createInput(yard: HTMLElement, presses: Presses): Input {
   window.addEventListener('keydown', (event) => {
     const arrow = ARROWS[event.code];
     const space = event.code === 'Space';
-    if ((!arrow && !space) || event.altKey || event.ctrlKey || event.metaKey) return;
+    const pause = event.code === 'KeyP';
+    if ((!arrow && !space && !pause) || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (space && event.target instanceof HTMLButtonElement) return;
     event.preventDefault();
     used = true;
+    if (event.repeat) return;
     if (arrow) held[arrow] = true;
-    else if (!event.repeat) presses.space(event.timeStamp / 1000);
+    else if (space) presses.space(event.timeStamp / 1000);
+    else presses.pause(event.timeStamp / 1000);
   });
   window.addEventListener('keyup', (event) => {
     const arrow = ARROWS[event.code];
@@ -71,5 +78,7 @@ export function createInput(yard: HTMLElement, presses: Presses): Input {
     keys: () => held,
     finger: () => (pointer?.walks ? { x: pointer.x, y: pointer.y } : null),
     used: () => used,
+    unuse: () => (used = false),
+    forget,
   };
 }
