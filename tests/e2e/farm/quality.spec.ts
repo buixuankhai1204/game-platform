@@ -134,6 +134,37 @@ test.describe('counting frames', () => {
   });
 });
 
+test('the lighter picture is ready before play and smooths its edges', async ({ page }) => {
+  await skipDrawing(page);
+  await page.addInitScript(() => {
+    Object.assign(window, { programs: 0 });
+    const link = WebGL2RenderingContext.prototype.linkProgram;
+    WebGL2RenderingContext.prototype.linkProgram = function (program) {
+      (window as unknown as { programs: number }).programs++;
+      link.call(this, program);
+    };
+  });
+  const programs = () => page.evaluate(() => (window as unknown as { programs: number }).programs);
+  await page.goto('/');
+  await loaded(page);
+  await frames(page, 2);
+  const readied = await programs();
+  await frameTakes(page, SLOW_FRAME_MS);
+  await expect.poll(async () => (await state(page)).quality, { timeout: 30_000 }).toBe('lighter');
+  await frames(page, 2);
+  expect(await programs()).toBe(readied);
+
+  await open(page);
+  expect(
+    await page
+      .locator('canvas')
+      .evaluate(
+        (canvas: HTMLCanvasElement) =>
+          canvas.getContext('webgl2')!.getContextAttributes()!.antialias,
+      ),
+  ).toBe(true);
+});
+
 test('an address that asks for the full picture keeps it', async ({ page }) => {
   await skipDrawing(page);
   await open(page, 'full');

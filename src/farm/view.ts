@@ -77,7 +77,7 @@ function ring(inner: number, outer: number, color: number) {
 export function createView(container: HTMLElement, first: Picture): View | null {
   const canvas = document.createElement('canvas');
   let picture = first;
-  const context = canvas.getContext('webgl2', { antialias: picture === 'full' });
+  const context = canvas.getContext('webgl2', { antialias: true });
   if (!context) return null;
   const renderer = new WebGLRenderer({ canvas, context });
   container.append(canvas);
@@ -119,6 +119,12 @@ export function createView(container: HTMLElement, first: Picture): View | null 
     if (walker?.walked === 0) walker = undefined;
   }
 
+  function prepareLighter() {
+    scenery.picture('lighter');
+    renderer.render(scene, camera);
+    scenery.picture(picture);
+  }
+
   return {
     load: (progress) => scenery.load(progress),
     resize,
@@ -142,8 +148,10 @@ export function createView(container: HTMLElement, first: Picture): View | null 
       yellow.show(flock, marks.yellow);
       renderer.render(scene, camera);
     },
-    waitUntilDrawn: () =>
-      context.readPixels(0, 0, 1, 1, context.RGBA, context.UNSIGNED_BYTE, new Uint8Array(4)),
+    waitUntilDrawn() {
+      if (picture === 'full') prepareLighter();
+      context.readPixels(0, 0, 1, 1, context.RGBA, context.UNSIGNED_BYTE, new Uint8Array(4));
+    },
     hop(id) {
       hops.set(id, 0);
       const hen = flockDrawn.find((one) => one.id === id);

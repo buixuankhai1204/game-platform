@@ -33,6 +33,25 @@ test.describe('close up', () => {
     expect(problems).toEqual([]);
   });
 
+  test('draws a pecking hen without complaint', async ({ page }) => {
+    test.slow();
+    const problems = watchForProblems(page);
+    await page.clock.install();
+    await open(page, 'full');
+    await page.clock.pauseAt(Date.now() + 60_000);
+    const pecking = async () =>
+      ((await state(page)).hens as unknown as (Placed & { mode: string; heading: number })[]).find(
+        (hen) => hen.mode === 'peck' && Math.abs(Math.cos(hen.heading)) > 0.8,
+      );
+    await expect(async () => {
+      await page.clock.runFor(100);
+      expect(await pecking()).toBeDefined();
+    }).toPass();
+    await page.clock.runFor(200);
+    await closeUp(page, 'pecking', (await pecking())!, 110, 90);
+    expect(problems).toEqual([]);
+  });
+
   test('walks the farmer a step between one picture and the next', async ({ page }) => {
     test.slow();
     const problems = watchForProblems(page);

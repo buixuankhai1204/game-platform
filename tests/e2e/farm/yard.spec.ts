@@ -40,6 +40,48 @@ for (const size of [PHONE, { width: 667, height: 375 }, { width: 768, height: 10
   });
 }
 
+async function middleColour(page: Page) {
+  const { farmer } = await state(page);
+  const picture = (await page.screenshot()).toString('base64');
+  return page.evaluate(
+    async ({ picture, x, y }) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${picture}`;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      const context = canvas.getContext('2d')!;
+      context.drawImage(image, x - 35, y - 35, 70, 70, 0, 0, 70, 70);
+      const { data } = context.getImageData(0, 0, 70, 70);
+      return [0, 1, 2].map((channel) => {
+        const values = data.filter((_, i) => i % 4 === channel).sort();
+        return values[values.length >> 1]!;
+      });
+    },
+    { picture, ...farmer.screen },
+  );
+}
+
+for (const quality of ['full', 'lighter'] as const) {
+  test(`the trodden patch is warm brown earth in the ${quality} picture`, async ({ page }) => {
+    const problems = watchForProblems(page);
+    await page.setViewportSize(PHONE);
+    await open(page, quality);
+    const [red, green, blue] = await middleColour(page);
+    expect(red! / green!).toBeGreaterThan(1.15);
+    expect(green! / blue!).toBeGreaterThan(1.2);
+    if (quality === 'full' && process.env.EVIDENCE_DIR) {
+      await expect
+        .poll(
+          async () => (await state(page)).hens.filter(({ x, z }) => Math.hypot(x, z) < 2.2).length,
+          { timeout: 25_000, intervals: [100] },
+        )
+        .toBeGreaterThan(0);
+      await evidence(page, 'earth-375');
+    }
+    expect(problems).toEqual([]);
+  });
+}
+
 test('the whole yard still shows after the window turns', async ({ page }) => {
   const problems = watchForProblems(page);
   await page.setViewportSize(PHONE);

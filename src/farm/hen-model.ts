@@ -46,16 +46,24 @@ export function paint(geometry: BufferGeometry, color: Color | Paint, uvs = fals
 const curve = (a: number, b: number, c: number, d: number, t: number) =>
   b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
 
-export function loft(rings: Ring[], color: Color | Paint, tile?: [number, number], around = 28) {
+const BETWEEN_RINGS = 3;
+
+export function loft(rings: Ring[], color: Color | Paint, tile?: [number, number], around = 16) {
   const value = (i: number, k: number) =>
     rings[Math.max(0, Math.min(i, rings.length - 1))]![k] ?? 0;
   const spine: number[][] = [];
-  const steps = (rings.length - 1) * 5;
+  const steps = (rings.length - 1) * BETWEEN_RINGS;
   for (let s = 0; s <= steps; s++) {
-    const i = Math.min(Math.floor(s / 5), rings.length - 2);
+    const i = Math.min(Math.floor(s / BETWEEN_RINGS), rings.length - 2);
     spine.push(
       [0, 1, 2, 3, 4].map((k) =>
-        curve(value(i - 1, k), value(i, k), value(i + 1, k), value(i + 2, k), s / 5 - i),
+        curve(
+          value(i - 1, k),
+          value(i, k),
+          value(i + 1, k),
+          value(i + 2, k),
+          s / BETWEEN_RINGS - i,
+        ),
       ),
     );
   }
@@ -105,7 +113,12 @@ export function ball(
   [wide, tall, long]: [number, number, number],
   color: Color | Paint,
 ) {
-  return paint(new SphereGeometry(1, 18, 12).scale(wide, tall, long).translate(x, y, z), color);
+  const largest = Math.max(wide, tall, long);
+  const [around, down] = largest < 0.02 ? [6, 4] : largest < 0.06 ? [10, 6] : [16, 10];
+  return paint(
+    new SphereGeometry(1, around, down).scale(wide, tall, long).translate(x, y, z),
+    color,
+  );
 }
 
 export function pattern(size: number, texel: (u: number, v: number) => number[]) {
@@ -166,6 +179,8 @@ const coat: Paint = ({ x, y, z }) =>
     y + Math.abs(x) * 0.3 - z * 0.2,
   );
 
+const hackles: Paint = ({ y }) => blend(RUSSET, NECK, 0.42, 0.52, y);
+
 function tailFeather(side: number, rise: number, reach: number) {
   return loft(
     [
@@ -176,7 +191,7 @@ function tailFeather(side: number, rise: number, reach: number) {
     ],
     ({ z }) => blend(DARK, RUSSET, -0.3, -0.18, z),
     [2, 8],
-    10,
+    8,
   );
 }
 
@@ -191,7 +206,7 @@ function wing(side: number) {
       ],
       ({ z }) => blend(DARK, RUSSET, -reach, -0.09, z),
       [3, 9],
-      14,
+      10,
     );
   return [layer(0, 0, 0.23), layer(0.014, 0.035, 0.19)];
 }
@@ -210,6 +225,7 @@ const bodyShape = () =>
       ],
       coat,
       [4, 3.6],
+      20,
     ),
     ...wing(1),
     ...wing(-1),
@@ -243,10 +259,10 @@ function neckShape() {
         [0.675, 0.325, 0.045, 0.048],
         [0.665, 0.355, 0, 0],
       ],
-      (point) => blend(coat(point), NECK, 0.42, 0.52, point.y),
+      hackles,
       [4, 5],
     ),
-    paint(new ConeGeometry(0.026, 0.075, 10).rotateX(1.75).translate(0, 0.655, 0.377), HORN),
+    paint(new ConeGeometry(0.026, 0.075, 8).rotateX(1.75).translate(0, 0.655, 0.377), HORN),
     ...comb,
     ...[-1, 1].flatMap((side) => [
       ball([side * 0.022, 0.605, 0.325], [0.016, 0.04, 0.022], RED),
@@ -269,7 +285,7 @@ const legShape = () =>
       ],
       BROWN,
       [3, 9],
-      12,
+      8,
     ),
     loft(
       [
@@ -279,7 +295,7 @@ const legShape = () =>
       ],
       YELLOW,
       undefined,
-      10,
+      6,
     ),
   ]);
 
@@ -295,7 +311,7 @@ const footShape = () =>
         ],
         YELLOW,
         undefined,
-        8,
+        5,
       ).rotateY(turn);
     }),
   );

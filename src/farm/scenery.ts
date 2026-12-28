@@ -59,7 +59,7 @@ const GRASS_METRES = 2.4;
 const WOOD_METRES = 1.6;
 const PLANKS = [158, 316, 473, 709].map((row) => 1 - row / 1024);
 const POSTS_APART = 1.2;
-const RAIL = { thickness: 0.06, depth: 0.1, heights: [0.4, 0.82] };
+const RAIL = { thickness: 0.09, depth: 0.11, heights: [0.4, 0.82] };
 const SHADOW_REACH = 9.5;
 const SHARPEST = { full: 8, lighter: 2 };
 
@@ -77,11 +77,17 @@ float noise(vec2 p) {
 
 const GROUND_MIX = `
 float patchy = noise(vGround * 0.7) * 0.65 + noise(vGround * 2.3) * 0.35;
+float blade = dot(grass, vec3(0.3, 0.6, 0.1));
 grass *= mix(vec3(0.68, 1.12, 0.45), vec3(1.05, 1.25, 0.5), patchy);
 float fromMiddle = length(vGround / (halfYard * vec2(0.66, 0.6))) + (patchy - 0.5) * 1.1;
-float worn = 1.0 - smoothstep(0.45, 1.15, fromMiddle);
-float light = dot(grass, vec3(0.3, 0.6, 0.1));
-grass = mix(grass, light * vec3(1.55, 1.2, 0.75), worn * 0.75);
+float fringe = fromMiddle + (noise(vGround * 4.0) - 0.5) * 0.35 + (blade - 0.12) * 1.4;
+float worn = 1.0 - smoothstep(0.6, 1.2, fringe);
+mat2 slant = mat2(0.8, 0.6, -0.6, 0.8);
+float clods = noise(slant * vGround * 1.3) * 0.5 + noise(vGround * slant * 3.1 + 11.0) * 0.3 +
+  noise(slant * vGround * 6.7) * 0.2;
+vec3 earth = mix(vec3(0.36, 0.187, 0.075), vec3(0.48, 0.272, 0.12), smoothstep(0.25, 0.75, clods));
+earth *= 0.82 + min(blade, 0.3) * 1.4;
+grass = mix(grass, earth, worn * 0.94);
 vec2 past = abs(vGround) - halfYard;
 grass *= mix(1.0, 0.68, smoothstep(0.0, 0.5, max(past.x, past.y)));
 diffuseColor.rgb *= grass;
@@ -137,7 +143,7 @@ function patched(material: MeshStandardMaterial | MeshLambertMaterial, grass: st
     if (grass === TURNED_GRASS) {
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <normal_fragment_maps>',
-        'normal = normalize(tbn * groundNormal);',
+        'normal = normalize(tbn * mix(groundNormal, vec3(0.0, 0.0, 1.0), worn * 0.7));',
       );
     }
   };
