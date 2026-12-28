@@ -3,7 +3,7 @@ import { advance, levelReached, startLoading, type GameEvent } from '../logic/he
 import { marks, ringedHen, touchedHen } from '../logic/hens/picking';
 import { HEN_LENGTH, YARD } from '../logic/hens/rules';
 import { startQuality, watchFrame } from '../logic/hens/quality';
-import { readSave, writeSave, type Save } from '../logic/hens/save';
+import { mergeSave, readSave, writeSave, type Save } from '../logic/hens/save';
 import { steps, turned, walk, walkTowards, type Spot } from '../logic/hens/steering';
 import { keepBest, NEW_TIMER, runTimer, startTimer } from '../logic/hens/timing';
 import { fromKeys } from '../logic/movement';
@@ -100,8 +100,9 @@ function open(container: HTMLElement) {
     restart: () => dispatch({ type: 'restart' }),
   });
   let save = readSave(storage);
+  const latest = () => mergeSave(save, readSave(storage));
   const keep = (change: Partial<Save>) => {
-    save = { ...save, ...change };
+    save = { ...latest(), ...change };
     writeSave(storage, save);
   };
   let game = startLoading(save.level);
@@ -125,7 +126,7 @@ function open(container: HTMLElement) {
       newBest = false;
     }
     if (next.name === 'won' && game.name !== 'won') {
-      const { bests, isNew } = keepBest(save.bests, next.level, timer.milliseconds);
+      const { bests, isNew } = keepBest(latest().bests, next.level, timer.milliseconds);
       newBest = isNew;
       keep({ level: levelReached(next), bests });
     }
@@ -203,7 +204,7 @@ function open(container: HTMLElement) {
       view.step(step);
       if (game.name !== 'playing') continue;
       if (moving(input)) timer = startTimer(timer);
-      timer = runTimer(timer, step, true);
+      timer = runTimer(timer, step);
       farmer = move(farmer, input, view, step);
       hens = stepFlock(hens, farmer, step, Math.random);
     }
