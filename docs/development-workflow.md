@@ -49,6 +49,12 @@ before it are in. At most four implementers run at once.
 Parallel agents do not collide: each has its own worktree, a cloned `node_modules`, and a browser-test port
 derived from its folder.
 
+## Models
+
+Every agent in `.claude/agents/` has `model: opus`, and `.claude/settings.json` makes Opus the default for the
+session that leads them. To save cost later, lower one agent's `model:` line at a time and compare serious
+findings per round in `/retro` before and after.
+
 ## Getting better
 
 Each merge leaves facts behind, and `/retro` reads them:

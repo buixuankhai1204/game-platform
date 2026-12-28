@@ -62,7 +62,8 @@ in one agent or skill; `CLAUDE.md` last. Prefer to sharpen or delete a line over
 that grows says in the PR why nothing could go.
 
 Never weaken a deny rule, a merge gate, `pr-risk.py`, a license rule or an approval of the user. If the
-numbers say a check is not worth its time, give them to the user as a question.
+numbers say a check is not worth its time, or an agent could run on a cheaper model than Opus, give them to
+the user as a question.
 
 Branch `retro/<date>-<slug>` from `origin/main` in `.claude/worktrees/`. Each change adds a row to
 `docs/retro/log.md` with a number that should move; verdicts from step 2 go in the same PR.

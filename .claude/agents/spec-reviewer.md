@@ -2,7 +2,7 @@
 name: spec-reviewer
 description: Read-only cross-check of an epic spec (epic.md, design.md, tasks.md) before the user reviews it - gaps, contradictions, untestable requirements, undesigned failure states, bad task order, over-engineering. Used by /epic.
 tools: Read, Grep, Glob, Bash
-model: sonnet
+model: opus
 effort: high
 ---
 
