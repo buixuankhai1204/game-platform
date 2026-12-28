@@ -1,4 +1,11 @@
 import { expect, type Page } from '@playwright/test';
+import {
+  BUTTON_PX,
+  HUD_BAR_PX,
+  HUD_STRIP_PX,
+  REACH,
+  SMALLEST_TEXT_PX,
+} from '../../../src/logic/hens/rules';
 
 export interface Placed {
   x: number;
@@ -9,6 +16,7 @@ export interface Placed {
 export interface FarmState {
   name: string;
   side: 'short' | 'long';
+  shadows: boolean;
   width: number;
   height: number;
   corners: { x: number; y: number }[];
@@ -25,9 +33,17 @@ export async function state(page: Page): Promise<FarmState> {
   return JSON.parse(json ?? '{}');
 }
 
-export async function open(page: Page) {
-  await page.goto('/');
-  await expect.poll(async () => (await state(page)).name).toBe('Playing');
+export const LOADED_WITHIN_MS = 20_000;
+
+export async function loaded(page: Page) {
+  await expect
+    .poll(async () => (await state(page)).name, { timeout: LOADED_WITHIN_MS })
+    .toBe('Playing');
+}
+
+export async function open(page: Page, quality: 'full' | 'lighter' = 'lighter') {
+  await page.goto(`/?quality=${quality}`);
+  await loaded(page);
 }
 
 export async function evidence(page: Page, name: string) {
@@ -40,67 +56,114 @@ export const nextFrames = (page: Page) =>
     () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
   );
 
-const NEAR_ENOUGH = 0.2;
+const NEXT_TO_HER = 0.9;
+const CLEAR_OF_OTHERS = 0.6;
+const CLEAR_ON_SCREEN_PX = 40;
 
-const ARROW_TOWARDS = {
-  short: { x: ['ArrowLeft', 'ArrowRight'], z: ['ArrowUp', 'ArrowDown'] },
-  long: { x: ['ArrowUp', 'ArrowDown'], z: ['ArrowRight', 'ArrowLeft'] },
-} as const;
-
-async function arrowUntil(
-  page: Page,
-  id: number,
-  key: string,
-  axis: 'x' | 'z',
-  goal: number,
-  from: number,
-) {
-  await page.keyboard.down(key);
+export async function walkByKeys(page: Page, id: number, clearOfOthers = CLEAR_OF_OTHERS) {
   await page.waitForFunction(
-    ({ id, axis, goal, from }) => {
-      const s: FarmState = JSON.parse(document.body.dataset.state!);
-      return s.rings.white === id || (goal - s.farmer[axis]) * Math.sign(goal - from) < 0.1;
+    ({ id, near, clear }) => {
+      const { side, farmer, hens, rings }: FarmState = JSON.parse(document.body.dataset.state!);
+      const away = (hen: Placed) => Math.hypot(hen.x - farmer.x, hen.z - farmer.z);
+      const target = hens[id]!;
+      const there =
+        rings.white === id &&
+        away(target) < near &&
+        hens.every((hen) => hen.id === id || away(hen) > away(target) + clear);
+      const x = target.x - farmer.x;
+      const z = target.z - farmer.z;
+      const wanted =
+        side === 'short'
+          ? { ArrowLeft: -x, ArrowRight: x, ArrowUp: -z, ArrowDown: z }
+          : { ArrowLeft: z, ArrowRight: -z, ArrowUp: -x, ArrowDown: x };
+      for (const [code, distance] of Object.entries(wanted)) {
+        const type = !there && distance > 0.2 ? 'keydown' : 'keyup';
+        window.dispatchEvent(new KeyboardEvent(type, { code }));
+      }
+      return there;
     },
-    { id, axis, goal, from },
+    { id, near: NEXT_TO_HER, clear: clearOfOthers },
   );
-  await page.keyboard.up(key);
-  await nextFrames(page);
 }
 
-export async function walkByKeys(page: Page, id: number) {
+const pickedOrOver = async (page: Page, count: number) => {
+  await nextFrames(page);
+  const now = await state(page);
+  return now.picked.length > count || now.name !== 'Playing';
+};
+
+export async function pickByKeys(page: Page, id: number) {
+  const count = (await state(page)).picked.length;
   await expect(async () => {
-    for (const axis of ['x', 'z'] as const) {
-      const { side, farmer, hens, rings } = await state(page);
-      if (rings.white === id) return;
-      const goal = hens[id]![axis];
-      const away = goal - farmer[axis];
-      if (Math.abs(away) <= NEAR_ENOUGH) continue;
-      const key = ARROW_TOWARDS[side][axis][away < 0 ? 0 : 1];
-      await arrowUntil(page, id, key, axis, goal, farmer[axis]);
-    }
-    expect((await state(page)).rings.white).toBe(id);
+    await walkByKeys(page, id);
+    await page.keyboard.press('Space');
+    expect(await pickedOrOver(page, count)).toBe(true);
   }).toPass();
 }
 
+async function follow(page: Page, id: number) {
+  await expect(async () => {
+    const { farmer, hens, rings } = await state(page);
+    const target = hens[id]!;
+    const { x, y } = target.screen;
+    await page.mouse.move(x, y);
+    expect(rings.white).toBe(id);
+    expect(Math.hypot(target.x - farmer.x, target.z - farmer.z)).toBeLessThan(NEXT_TO_HER);
+    const others = hens.filter((hen) => hen.id !== id);
+    for (const { screen } of others) {
+      expect(Math.hypot(screen.x - x, screen.y - y)).toBeGreaterThan(CLEAR_ON_SCREEN_PX);
+    }
+  }).toPass({ intervals: [50] });
+}
+
 export async function pickByPointer(page: Page, id: number) {
-  const { hens, picked } = await state(page);
-  const count = picked.length;
-  const done = async () => {
-    await nextFrames(page);
-    const now = await state(page);
-    return now.picked.length > count || now.name !== 'Playing';
-  };
-  const { x, y } = hens[id]!.screen;
-  await page.mouse.move(x, y);
-  await page.mouse.down();
-  if (!(await done())) {
-    await page.waitForFunction(
-      (id) => JSON.parse(document.body.dataset.state!).rings.white === id,
-      id,
-    );
+  const count = (await state(page)).picked.length;
+  await expect(async () => {
+    const { x, y } = (await state(page)).hens[id]!.screen;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    if (!(await pickedOrOver(page, count))) {
+      await follow(page, id);
+      await page.mouse.up();
+      await page.mouse.down();
+    }
+    await page.mouse.up();
+    expect(await pickedOrOver(page, count)).toBe(true);
+  }).toPass();
+}
+
+export async function expectReadable(page: Page) {
+  const size = page.viewportSize()!;
+  await expect.poll(async () => (await state(page)).width).toBe(size.width);
+  const wide = size.width > size.height;
+  const count = (await page.locator('#bar').boundingBox())!;
+  const panel = (await page.locator('#panel').boundingBox())!;
+  const room = wide ? HUD_BAR_PX : HUD_BAR_PX + HUD_STRIP_PX;
+  expect(panel.y + panel.height).toBeLessThanOrEqual(room);
+  for (const corner of (await state(page)).corners) expect(corner.y).toBeGreaterThan(room);
+  if (wide) {
+    expect(panel.x).toBeGreaterThanOrEqual(count.x + count.width);
+    expect(panel.x + panel.width).toBeLessThanOrEqual(size.width - 2 * BUTTON_PX);
   }
-  await page.mouse.up();
-  if (await done()) return;
-  await page.mouse.down();
-  await page.mouse.up();
+  for (const text of await page.locator('#bar, #panel span').all()) {
+    const box = (await text.boundingBox())!;
+    const font = await text.evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
+    expect(font).toBeGreaterThanOrEqual(SMALLEST_TEXT_PX);
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(size.width);
+    if ((await text.getAttribute('id')) !== 'bar') expect(box.height).toBeLessThan(2 * font);
+  }
+}
+
+export async function walkUpAndTap(page: Page) {
+  const count = (await state(page)).picked.length;
+  await expect(async () => {
+    const { farmer, hens, picked } = await state(page);
+    const away = (hen: Placed) => Math.hypot(hen.x - farmer.x, hen.z - farmer.z);
+    const id = picked[0] ?? [...hens].sort((a, b) => away(a) - away(b))[0]!.id;
+    await walkByKeys(page, id, -REACH);
+    const { x, y } = (await state(page)).hens[id]!.screen;
+    await page.touchscreen.tap(x, y);
+    expect(await pickedOrOver(page, count)).toBe(true);
+  }).toPass({ intervals: [100] });
 }

@@ -2,24 +2,43 @@ import { hasPassed, outcome, pick, startRound, type Outcome, type Round } from '
 import { hensIn, ROUND_OVER_WAIT_SECONDS } from './rules';
 
 export interface Game {
-  name: Outcome;
+  name: Outcome | 'loading' | 'loadFailed';
   level: number;
   round: Round;
   endedAt: number | null;
 }
 
 export type GameEvent =
-  { type: 'pick'; hen: number; time: number } | { type: 'press'; time: number };
+  | { type: 'pick'; hen: number; time: number }
+  | { type: 'press'; time: number }
+  | { type: 'loaded' }
+  | { type: 'loadFailed' };
 
 export function startGame(level: number): Game {
   return { name: 'playing', level, round: startRound(hensIn(level)), endedAt: null };
 }
 
+export function startLoading(level: number): Game {
+  return { ...startGame(level), name: 'loading' };
+}
+
+export function levelReached(game: Game): number {
+  return game.name === 'won' ? game.level + 1 : game.level;
+}
+
 export function advance(game: Game, event: GameEvent): Game {
+  if (game.name === 'loading') {
+    if (event.type === 'loaded') return { ...game, name: 'playing' };
+    return event.type === 'loadFailed' ? { ...game, name: 'loadFailed' } : game;
+  }
+  if (game.name === 'loadFailed') {
+    return event.type === 'press' ? { ...game, name: 'loading' } : game;
+  }
+  if (event.type === 'loaded' || event.type === 'loadFailed') return game;
   if (event.type === 'press') {
     const over =
       game.endedAt !== null && hasPassed(ROUND_OVER_WAIT_SECONDS, game.endedAt, event.time);
-    return over ? startGame(game.level) : game;
+    return over ? startGame(levelReached(game)) : game;
   }
   const round = pick(game.round, event.hen, event.time);
   if (round === game.round) return game;
