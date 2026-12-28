@@ -145,10 +145,10 @@ function feather(u: number, v: number) {
   return [shade, shade, shade];
 }
 
-const BROWN = new Color(0xb45e24);
-const GOLD = new Color(0xd98a3a);
-const RUSSET = new Color(0x7a3416);
-const DARK = new Color(0x2e140c);
+const BROWN = new Color(0xbe6a30);
+const GOLD = new Color(0xf0c488);
+const RUSSET = new Color(0x82320f);
+const DARK = new Color(0x17100e);
 const RED = new Color(0xc4161c);
 const YELLOW = new Color(0xe3a61f);
 const HORN = new Color(0xd9a441);
@@ -157,7 +157,13 @@ const blend = (from: Color, to: Color, start: number, end: number, value: number
   from.clone().lerp(to, Math.min(Math.max((value - start) / (end - start), 0), 1));
 
 const coat: Paint = ({ x, y, z }) =>
-  blend(blend(BROWN, GOLD, 0.02, 0.2, z), RUSSET, 0.4, 0.52, y + Math.abs(x) * 0.3 - z * 0.2);
+  blend(
+    blend(BROWN, GOLD, 0, 0.2, z - (y - 0.36) * 0.6),
+    RUSSET,
+    0.4,
+    0.52,
+    y + Math.abs(x) * 0.3 - z * 0.2,
+  );
 
 function tailFeather(side: number, rise: number, reach: number) {
   return loft(
@@ -177,10 +183,10 @@ function wing(side: number) {
   const layer = (out: number, drop: number, reach: number) =>
     loft(
       [
-        [0.4 - drop, 0.13, 0, 0, side * 0.11],
-        [0.38 - drop, 0.06, 0.03, 0.085, side * (0.14 + out)],
-        [0.37 - drop, -0.08, 0.025, 0.07, side * (0.145 + out)],
-        [0.41 - drop, -reach, 0, 0, side * (0.09 + out)],
+        [0.4 - drop, 0.13, 0, 0, side * 0.125],
+        [0.38 - drop, 0.06, 0.03, 0.085, side * (0.158 + out)],
+        [0.37 - drop, -0.08, 0.025, 0.07, side * (0.163 + out)],
+        [0.41 - drop, -reach, 0, 0, side * (0.1 + out)],
       ],
       ({ z }) => blend(DARK, RUSSET, -reach, -0.09, z),
       [3, 9],
@@ -195,14 +201,14 @@ const bodyShape = () =>
       [
         [0.43, -0.26, 0, 0],
         [0.41, -0.22, 0.07, 0.07],
-        [0.37, -0.12, 0.145, 0.125],
-        [0.35, 0.02, 0.17, 0.15],
-        [0.36, 0.13, 0.145, 0.14],
-        [0.39, 0.21, 0.09, 0.095],
+        [0.37, -0.12, 0.162, 0.128],
+        [0.35, 0.02, 0.19, 0.152],
+        [0.36, 0.13, 0.162, 0.142],
+        [0.39, 0.21, 0.1, 0.097],
         [0.41, 0.245, 0, 0],
       ],
       coat,
-      [4, 6],
+      [4, 3.6],
     ),
     ...wing(1),
     ...wing(-1),
@@ -228,16 +234,16 @@ function neckShape() {
   return mergeGeometries([
     loft(
       [
-        [0.36, 0.09, 0, 0],
-        [0.42, 0.135, 0.088, 0.088],
-        [0.52, 0.21, 0.07, 0.074],
+        [0.35, 0.07, 0, 0],
+        [0.405, 0.115, 0.11, 0.102],
+        [0.505, 0.2, 0.068, 0.073],
         [0.61, 0.25, 0.05, 0.052],
         [0.665, 0.275, 0.063, 0.062],
         [0.675, 0.325, 0.045, 0.048],
         [0.665, 0.355, 0, 0],
       ],
-      ({ y }) => blend(BROWN, GOLD, 0.45, 0.6, y),
-      [4, 7],
+      (point) => blend(coat(point), GOLD, 0.44, 0.6, point.y),
+      [4, 5],
     ),
     paint(new ConeGeometry(0.026, 0.075, 10).rotateX(1.75).translate(0, 0.655, 0.377), HORN),
     ...comb,
@@ -302,8 +308,8 @@ export function createHenFlock() {
     vertexColors: true,
     map: plumage,
     bumpMap: plumage,
-    bumpScale: 1,
-    roughness: 0.75,
+    bumpScale: 0.6,
+    roughness: 0.9,
   });
   const part = (shape: BufferGeometry, each: number) => {
     const mesh = new InstancedMesh(shape, material, MOST_HENS * each);

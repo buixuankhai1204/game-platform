@@ -57,11 +57,13 @@ const weave = (u: number, v: number) => {
 const limb = (length: number, top: number, bottom: number, color: Color, tile?: [number, number]) =>
   loft(
     [
-      [top * 0.6, 0, 0, 0],
+      [top * 0.9, 0, 0, 0],
+      [top * 0.55, 0, top * 0.8, top * 0.8],
       [0, 0, top, top],
       [-length * 0.5, 0, (top + bottom) / 2, (top + bottom) / 2],
       [-length, 0, bottom, bottom],
-      [-length - bottom * 0.6, 0, 0, 0],
+      [-length - bottom * 0.55, 0, bottom * 0.8, bottom * 0.8],
+      [-length - bottom * 0.9, 0, 0, 0],
     ],
     color,
     tile,
@@ -189,14 +191,14 @@ export function createFarmer() {
   torso.add(head);
 
   const arms = [1, -1].map((side) => {
-    const shoulder = new Group().add(mesh([limb(0.25, 0.07, 0.05, WHITE, [2, 6])], shirt));
+    const shoulder = new Group().add(mesh([limb(0.25, 0.062, 0.046, WHITE, [2, 6])], shirt));
     const elbow = new Group().add(
       mesh([
-        limb(0.22, 0.042, 0.032, SKIN),
+        limb(0.22, 0.043, 0.031, SKIN),
         ball([0, -0.275, 0.008], [0.028, 0.055, 0.042], SKIN),
         ball([-side * 0.022, -0.25, 0.042], [0.014, 0.032, 0.015], SKIN),
       ]),
-      mesh([limb(0.04, 0.056, 0.056, WHITE, [2, 6])], shirt),
+      mesh([limb(0.035, 0.05, 0.05, WHITE, [2, 6])], shirt),
     );
     elbow.position.y = -0.25;
     shoulder.position.set(side * 0.205, 0.39, 0);
@@ -207,8 +209,8 @@ export function createFarmer() {
   });
 
   const legs = [1, -1].map((side) => {
-    const thigh = new Group().add(mesh([limb(THIGH, 0.076, 0.064, DENIM)]));
-    const shin = new Group().add(mesh([limb(SHIN - 0.04, 0.066, 0.055, DENIM)]));
+    const thigh = new Group().add(mesh([limb(THIGH, 0.076, 0.062, DENIM)]));
+    const shin = new Group().add(mesh([limb(SHIN - 0.04, 0.062, 0.055, DENIM)]));
     const boot = mesh([
       loft(
         [

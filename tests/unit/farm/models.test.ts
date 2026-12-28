@@ -2,7 +2,7 @@ import { Box3, InstancedMesh, Matrix4, Mesh, Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { createFarmer } from '../../../src/farm/farmer-model';
 import { createHenFlock, type HenLook } from '../../../src/farm/hen-model';
-import { HEN_LENGTH, MOST_HENS } from '../../../src/logic/hens/rules';
+import { FARMER_HEIGHT, HEN_LENGTH, MOST_HENS } from '../../../src/logic/hens/rules';
 
 const hen = (x: number): HenLook => ({
   x,
@@ -53,7 +53,7 @@ it('stands the farmer on the ground, taller than a hen', () => {
   const box = new Box3().setFromObject(farmer.object);
   expect(box.min.y).toBeCloseTo(0, 1);
   expect(box.max.y).toBeGreaterThan(1.5);
-  expect(box.max.y).toBeLessThan(1.8);
+  expect(box.max.y).toBeLessThanOrEqual(FARMER_HEIGHT);
   let meshes = 0;
   farmer.object.traverse((part) => (meshes += part instanceof Mesh ? 1 : 0));
   expect(meshes).toBeLessThan(25);

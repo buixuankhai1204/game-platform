@@ -2,6 +2,7 @@ import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { CAMERA_FOV_DEGREES, frame, keptClear } from '../../../src/logic/hens/framing';
 import {
+  FARMER_HEIGHT,
   FENCE_HEIGHT,
   FENCE_POST_WIDTH,
   HEN_LENGTH,
@@ -48,9 +49,11 @@ describe.each(WINDOWS)('a %i by %i window', (width, height, side) => {
     expect(along).toBeCloseTo(0);
   });
 
-  it('shows ground and fence whole below the room kept for text, and fills the room it has', () => {
+  it('shows ground, fence and farmer whole below the room kept for text, and fills the room it has', () => {
     const points = [-outerX, outerX].flatMap((px) =>
-      [-outerZ, outerZ].flatMap((pz) => [0, FENCE_HEIGHT].map((py) => pixel(px, py, pz))),
+      [-outerZ, outerZ].flatMap((pz) =>
+        [0, FENCE_HEIGHT, FARMER_HEIGHT].map((py) => pixel(px, py, pz)),
+      ),
     );
     const left = Math.min(...points.map((p) => p.x));
     const right = width - Math.max(...points.map((p) => p.x));
