@@ -313,3 +313,11 @@ game live in `tests/e2e/farm/`, sharing `tests/e2e/farm/support.ts`.
   it (`HUD_STRIP_PX`), so they cover no hen. T5 also changed `rules.ts`, `framing.ts`, their tests and
   `walk.spec.ts`.
 - 28 December 2026: at the user's wish, tasks start ahead on files no other task is changing. T6, T8 and T9 did.
+- 28 December 2026, T6: a walking hen turns away from another hen or the farmer at 0.9 metres, a still one
+  steps aside at 0.7 (flow D1). A hen of any kind owes a peck 7 to 11 seconds after her last one, and pecks
+  before she heeds the farmer, so that R2 also holds for a hen he follows. Room between hens comes first.
+- 28 December 2026: T7 moved `expectReadable` from `round.spec.ts` to `support.ts`. T8 also changes
+  `framing.ts` and `rules.ts`, for the farmer's height, and `flock.test.ts`. T10 also needs `index.html`.
+- 28 December 2026: the user put one follow-up after T12 and before the final check. The farmer goes round
+  hens and no longer through them, with every hen still in reach, and hens in a big flock do not tremble. An
+  untested draft lies uncommitted in the worktree of the local branch `fix/3-hens-and-farmer`.
