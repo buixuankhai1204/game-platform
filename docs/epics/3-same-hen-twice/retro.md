@@ -1,6 +1,7 @@
 # Retro: Same Hen Twice
 
-Written on 29 December 2026 with 14 of 15 tasks merged. T15 and the final check are not in it yet.
+Written on 29 December 2026 with 14 of 16 tasks merged; the numbers stop there. What came after is under
+"Since then".
 Numbers come from GitHub, the Change log in `tasks.md` and the session's own records.
 
 ## In numbers
@@ -54,7 +55,7 @@ Cost in tokens, not money:
 
 ## What to change
 
-Nothing here is applied yet; the user decides.
+The user chose 1, 2 and 3; they are on `main` since #39. The rest is open.
 
 | # | Change | Where | Solves |
 |---|---|---|---|
@@ -67,6 +68,14 @@ Nothing here is applied yet; the user decides.
 | 7 | The spec review splits any task likely to pass 400 lines | `spec-reviewer` agent | 5 |
 
 Start with 1, 2 and 3: they cost little and go straight at the lost time.
+
+## Since then
+
+- T15 (WASD) and T16 were added and merged. T15 was red on GitHub once, for a test that measured speed before
+  both keys were down.
+- The final check approved T13's movement and T9's late commits, which had gone in unreviewed.
+- Its first run on GitHub was red: a test drew every frame while it waited for a hen to stand sideways. T16
+  fixed it, and its review found a fault in the first version of the fix.
 
 ## Not known
 
