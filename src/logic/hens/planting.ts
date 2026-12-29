@@ -17,7 +17,7 @@ export interface Garden {
 
 const HALF = { x: YARD.width / 2, z: YARD.length / 2 };
 
-const SWAY_SHARE = { tree: 0.1, bush: 0.12, tuft: 0.35 };
+const SWAY_SHARE = { tree: 0.27, bush: 0.3, tuft: 0.35 };
 
 const TREES = [
   [-4.9, -8.5, 3, 1.1],
