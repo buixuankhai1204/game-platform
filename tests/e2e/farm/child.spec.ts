@@ -105,11 +105,22 @@ test.describe('pictures', () => {
   const drawing = (page: Page, wanted: boolean) =>
     page.evaluate((value) => Object.assign(window, { drawing: value }), wanted);
 
+  const stopAt = (page: Page, seconds: number) =>
+    page.waitForFunction(
+      (from) => {
+        const { surprise }: FarmState = JSON.parse(document.body.dataset.state!);
+        const reached = surprise !== null && surprise.seconds >= from;
+        if (reached) Object.assign(window, { frameMs: 0 });
+        return reached;
+      },
+      seconds,
+      { polling: 'raf' },
+    );
+
   const drawnAt = async (page: Page, seconds: number) => {
     await drawing(page, false);
     await frameTakes(page, 25);
-    await until(page, seconds);
-    await frameTakes(page, 0);
+    await stopAt(page, seconds);
     await drawing(page, true);
     await nextFrames(page);
   };
@@ -154,7 +165,7 @@ test.describe('pictures', () => {
   for (const [name, size, from] of [
     ['child-comes-wide', WIDE, 0],
     ['child-comes-375', PHONE, 0],
-    ['child-goes-wide', WIDE, 3.5],
+    ['child-goes-wide', WIDE, 3.45],
   ] as const) {
     test(`pictures ${name}`, async ({ page }) => {
       test.setTimeout(400_000);

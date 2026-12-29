@@ -186,24 +186,27 @@ function shareSeen(eye: Vector3, { x, z }: { x: number; z: number }): number {
   return points.filter((point) => !leavesBetween(eye, point)).length / points.length;
 }
 
-it.each(WINDOWS)(
-  'hides the child behind a crown where they come and go, at %i by %i',
-  (...size) => {
-    const { side, position } = frame(...size, keptClear(...size));
+const PICTURES = WINDOWS.flatMap(([width, height]) =>
+  (['full', 'lighter'] as const).map((picture) => [width, height, picture] as const),
+);
+
+it.each(PICTURES)(
+  'hides the child behind a crown at the ends of the walk, %i by %i, %s',
+  (...of) => {
+    const [width, height, picture] = of;
+    trees.picture(picture);
+    const { side, position } = frame(width, height, keptClear(width, height));
     const eye = new Vector3(position.x, position.y, position.z);
     const now = { hens: [{ x: 0, z: 0 }], side, running: true, over: false };
-    for (const picture of ['full', 'lighter'] as const) {
-      trees.picture(picture);
-      for (const turn of [0, 0.75]) {
-        for (const along of [0, 1]) {
-          const chances = [along, turn];
-          const waiting = startSurprises({ level: 1, asked: 'stone', random: () => 0 });
-          const begun = stepSurprises({ ...waiting, wait: 0 }, now, 0.001, () => chances.shift()!);
-          const seen = (seconds: number) =>
-            shareSeen(eye, whereabouts({ ...begun.surprises.going!, seconds }).child!);
-          expect(seen(0), `${picture} ${turn} ${along}`).toBeLessThanOrEqual(0.25);
-          if (picture === 'full' && along === 0) expect(seen(0.9)).toBe(1);
-        }
+    for (const turn of [0, 0.75]) {
+      for (const along of [0, 1]) {
+        const chances = [along, turn];
+        const waiting = startSurprises({ level: 1, asked: 'stone', random: () => 0 });
+        const begun = stepSurprises({ ...waiting, wait: 0 }, now, 0.001, () => chances.shift()!);
+        const seen = (seconds: number) =>
+          shareSeen(eye, whereabouts({ ...begun.surprises.going!, seconds }).child!);
+        expect(seen(0), `${turn} ${along}`).toBeLessThanOrEqual(0.25);
+        if (picture === 'full' && along === 0) expect(seen(0.9)).toBe(1);
       }
     }
   },
