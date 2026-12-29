@@ -19,6 +19,7 @@ import {
   type ViewSide,
 } from '../logic/hens/framing';
 import { MOST_HENS } from '../logic/hens/rules';
+import type { Light } from '../logic/hens/daylight';
 import type { Hen } from '../logic/hens/flock';
 import { drawnHen, followed, HOP, hopHeight, type DrawnHen, type Walker } from '../logic/hens/gait';
 import type { Marks } from '../logic/hens/picking';
@@ -27,16 +28,26 @@ import type { Surprise } from '../logic/hens/surprises';
 import { createFarmer } from './farmer-model';
 import { createFeathers } from './feathers';
 import { createHenFlock } from './hen-model';
+import { createNature } from './nature';
 import { createScenery, type Picture } from './scenery';
 import { createSpots } from './spots';
 import { createSurprises } from './surprises';
+import type { Wind } from './sway';
 
 export interface View {
   load(progress: (share: number) => void): Promise<void>;
   resize(): void;
   picture(picture: Picture): void;
+  light(light: Light): void;
+  lit(): Light;
   animate(frame: (milliseconds: number) => void): void;
-  draw(farmer: Spot, hens: readonly Hen[], marks: Marks, surprise: Surprise | null): void;
+  draw(
+    farmer: Spot,
+    hens: readonly Hen[],
+    marks: Marks,
+    surprise: Surprise | null,
+    wind: Wind,
+  ): void;
   waitUntilDrawn(): void;
   hop(id: number): void;
   step(seconds: number): void;
@@ -92,11 +103,20 @@ export function createView(container: HTMLElement, first: Picture): View | null 
   const feathers = createFeathers();
   const spots = createSpots();
   const surprises = createSurprises();
+  const nature = createNature();
   const white = ring(0.46, 0.56, 0xffffff);
   const red = ring(0.4, 0.64, 0xd81e1e);
   const yellow = ring(0.46, 0.56, 0xffd21f);
   const rings = [white.mesh, red.mesh, yellow.mesh];
-  scene.add(spots.mesh, hens.object, farmer.object, ...rings, feathers.mesh, surprises.object);
+  scene.add(
+    spots.mesh,
+    hens.object,
+    farmer.object,
+    ...rings,
+    feathers.mesh,
+    surprises.object,
+    nature.object,
+  );
   scenery.shadowed(hens.object, farmer.object);
   const hops = new Map<number, number>();
   const lift = (id: number) => hopHeight(hops.get(id));
@@ -109,9 +129,11 @@ export function createView(container: HTMLElement, first: Picture): View | null 
 
   const camera = new PerspectiveCamera(CAMERA_FOV_DEGREES, 1, 0.5, 500);
   let side: ViewSide = 'short';
+  let lit: Light;
 
   function dressed(next: Picture) {
     scenery.picture(next);
+    nature.picture(next);
     spots.mesh.visible = next === 'lighter';
   }
 
@@ -144,8 +166,14 @@ export function createView(container: HTMLElement, first: Picture): View | null 
       picture = next;
       resize();
     },
+    light(light) {
+      lit = light;
+      scenery.light(light);
+      farmer.light(light);
+    },
+    lit: () => lit,
     animate: (frame) => renderer.setAnimationLoop(frame),
-    draw(at, flock, marks, surprise) {
+    draw(at, flock, marks, surprise, wind) {
       const facing = side === 'short' ? 0 : Math.PI / 2;
       walker = followed(walker ?? { ...at, heading: facing, walked: 0, effort: 0 }, at, unseen);
       if (flock !== flockDrawn) {
@@ -161,6 +189,7 @@ export function createView(container: HTMLElement, first: Picture): View | null 
       red.show(flock, [marks.red]);
       yellow.show(flock, marks.yellow);
       surprises.show(surprise, picture);
+      nature.blow(wind);
       renderer.render(scene, camera);
     },
     waitUntilDrawn() {
