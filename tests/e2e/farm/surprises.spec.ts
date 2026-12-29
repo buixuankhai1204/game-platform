@@ -282,18 +282,17 @@ async function loseDuringThrow(page: Page) {
   await openWithStones(page);
   await pickByKeys(page, 0);
   await page.waitForTimeout(PICK_GAP_SECONDS * 1000 + 50);
-  await page.evaluate(
-    ({ throws, fast, slow }) =>
-      new Promise<void>((done) => {
+  const lost = await page.evaluate(
+    ({ from, to, fast, slow }) =>
+      new Promise<FarmState>((done) => {
         const key = (type: string, code: string) =>
           window.dispatchEvent(new KeyboardEvent(type, { code }));
         const observer = new MutationObserver(() => {
-          const { name, farmer, hens, picked, rings, surprise, running }: FarmState = JSON.parse(
-            document.body.dataset.state!,
-          );
-          const flies = surprise?.stone !== undefined && running.length === 0;
-          Object.assign(window, { frameMs: flies ? slow : fast });
+          const now: FarmState = JSON.parse(document.body.dataset.state!);
+          const { name, farmer, hens, picked, rings, surprise } = now;
+          const flies = surprise !== null && surprise.seconds >= from && surprise.seconds < to;
           const over = name !== 'Playing';
+          Object.assign(window, { frameMs: flies || over ? slow : fast });
           const her = hens[picked[0]!]!;
           const x = her.x - farmer.x;
           const z = her.z - farmer.z;
@@ -303,17 +302,21 @@ async function loseDuringThrow(page: Page) {
           }
           if (over) {
             observer.disconnect();
-            done();
-          } else if (flies && surprise.seconds >= throws + 0.2 && rings.white === her.id) {
+            done(now);
+          } else if (flies && rings.white === her.id) {
             key('keydown', 'Space');
             key('keyup', 'Space');
           }
         });
         observer.observe(document.body, { attributeFilter: ['data-state'] });
       }),
-    { throws: STONE_SECONDS.throws, fast: FAST_MS, slow: SLOW_MS },
+    {
+      from: STONE_SECONDS.throws + 0.3,
+      to: STONE_SECONDS.lands - 0.1,
+      fast: FAST_MS,
+      slow: SLOW_MS,
+    },
   );
-  const lost = await state(page);
   expect(lost.name).toBe('Lost');
   expect(lost.surprise!.stone!.y).toBeGreaterThan(0.1);
   return lost;
