@@ -67,9 +67,9 @@ python3 scripts/merge-task.py <pr> --issue <t> --reports <scratch>/reports/<pr> 
   --review-worktree .claude/worktrees/review-<id>-T<k>
 ```
 
-Run it from the main checkout: it checks the reports, the evidence, the description and CI, merges exactly
-the commit that was checked, and closes the issue. It refuses while the epic branch is red: build the fix
-first and merge that PR with `--fixes-base`. Then
+Run it from the main checkout: it checks the reports, the evidence and the description, merges exactly the
+commit that was checked, and closes the issue. Nobody waits for GitHub's CI on a task PR: the verifier has run
+the same checks, and CI runs once the epic PR into `main` is ready. Then
 `git -C .claude/worktrees/epic-<id> pull --ff-only`, so the next state you read is current.
 
 ## 5. Integrate and finish
@@ -79,7 +79,8 @@ When every task is merged: `status: integrating`; `verifier` and `game-reviewer`
 tasks, two rounds at most.
 
 Then `status: done`, push, write the final description from the template (remove "How to approve"),
-check it with `--draft false`, `gh pr edit`, and only then `gh pr ready`.
+check it with `--draft false`, `gh pr edit`, and only then `gh pr ready`. That starts its CI;
+the epic is not handed over before it is green.
 
 - `merge_policy: human` (default): comment what to play and look at, and stop. Once the user has
   merged, run `/retro <id>` without asking: here if they say so, else the next session does.

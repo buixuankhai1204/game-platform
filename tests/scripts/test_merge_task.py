@@ -34,6 +34,10 @@ class MergeTaskTest(unittest.TestCase):
         self.assertEqual(merge_task.base_problems(runs("cancelled", "success", "failure"), "epic/1-x"), [])
         self.assertEqual(merge_task.base_problems([], "epic/1-x"), [])
 
+    def test_only_a_merge_into_main_waits_for_ci(self):
+        self.assertTrue(merge_task.waits_for_ci("main"))
+        self.assertFalse(merge_task.waits_for_ci("epic/1-x"))
+
     def test_a_fenced_report_is_read_and_its_text_cannot_break_the_table(self):
         with tempfile.TemporaryDirectory() as folder:
             Path(folder, "code-reviewer.json").write_text('```json\n{"verdict": "APPROVE", "findings": [{"severity": "MINOR", "problem": "`<id>` | TODO"}]}\n```')
