@@ -26,6 +26,7 @@ import {
 } from 'three';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import type { Light } from '../logic/hens/daylight';
 import {
   FENCE_HEIGHT,
   FENCE_POST_WIDTH,
@@ -35,20 +36,6 @@ import {
 } from '../logic/hens/rules';
 
 export type Picture = 'full' | 'lighter';
-
-export interface Glow {
-  colour: number;
-  strength: number;
-}
-
-export interface Light {
-  sky: 'day' | 'evening' | 'night';
-  sun: Glow;
-  skyShare: number;
-  haze: Glow;
-  exposure: number;
-  lantern: Glow;
-}
 
 export interface Scenery {
   load(progress: (share: number) => void): Promise<void>;
@@ -277,7 +264,7 @@ async function surfaceTexture(file: ArrayBuffer): Promise<Texture> {
 }
 
 function sunLight(): DirectionalLight {
-  const sun = new DirectionalLight(0xffe4bd, 4.6);
+  const sun = new DirectionalLight();
   const { elevation } = SUN_IN_PHOTO;
   sun.position
     .set(
@@ -300,12 +287,10 @@ function sunLight(): DirectionalLight {
 
 export function createScenery(renderer: WebGLRenderer, scene: Scene): Scenery {
   renderer.toneMapping = NeutralToneMapping;
-  renderer.toneMappingExposure = 1.15;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
   const sun = sunLight();
-  const haze = new AmbientLight(0xffffff, 0);
-  scene.environmentIntensity = 1.15;
+  const haze = new AmbientLight();
   scene.add(sun, haze);
 
   const loaded = new Map<string, Texture>();

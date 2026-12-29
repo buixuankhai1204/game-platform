@@ -12,9 +12,9 @@ import {
   type Texture,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import type { Light } from '../logic/hens/daylight';
 import { bend, farmerPose } from '../logic/hens/gait';
 import { ball, grain, loft, paint, pattern, type Ring } from './hen-model';
-import type { Light } from './scenery';
 
 export interface FarmerLook {
   x: number;
