@@ -3,7 +3,6 @@ import { FRIGHT_SECONDS } from '../../../src/logic/hens/rules';
 import { GUST_SECONDS } from '../../../src/logic/hens/wind';
 import { watchForProblems } from '../support';
 import {
-  evidence,
   frames,
   frameTakes,
   open,
@@ -213,32 +212,3 @@ for (const kind of ['gust', 'bird'] as const) {
     expect(problems).toEqual([]);
   });
 }
-
-test.describe('pictures', () => {
-  test.skip(!process.env.EVIDENCE_DIR, 'only drawn as evidence');
-
-  for (const [kind, name, size, seconds] of [
-    ['gust', 'gust-plain', { width: 1440, height: 900 }, 1.5],
-    ['bird', 'bird-plain-375', PHONE, 0],
-  ] as const) {
-    test(`pictures ${name}`, async ({ page }) => {
-      test.slow();
-      const problems = watchForProblems(page);
-      await ownFrameClock(page);
-      await page.setViewportSize(size);
-      await open(page, 'full', kind);
-      await frameTakes(page, 100);
-      await startTimer(page);
-      await page.waitForFunction(
-        (from) => {
-          const { surprise, running }: FarmState = JSON.parse(document.body.dataset.state!);
-          return surprise !== null && surprise.seconds >= from && running.length > 0;
-        },
-        seconds,
-        { polling: 'raf' },
-      );
-      await evidence(page, name);
-      expect(problems).toEqual([]);
-    });
-  }
-});
