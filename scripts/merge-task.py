@@ -88,6 +88,18 @@ def replace_review(body, section):
     return body.rstrip() + "\n\n" + section
 
 
+def base_problems(runs, base):
+    decided = [r for r in runs if r.get("conclusion") in ("success", "failure", "timed_out", "startup_failure")]
+    if not decided or decided[0]["conclusion"] == "success":
+        return []
+    return [f"{base} is red at {decided[0]['headSha'][:8]}: merge its fix first, with --fixes-base"]
+
+
+def base_runs(base):
+    listed = run("gh", "run", "list", "--branch", base, "--limit", "20", "--json", "conclusion,headSha,createdAt").stdout
+    return sorted(json.loads(listed), key=lambda r: r["createdAt"], reverse=True)
+
+
 def evidence_problems(head_ref, worktree):
     parts = head_ref.split("/")
     if len(parts) != 3 or parts[0] != "task":
@@ -106,6 +118,7 @@ def main():
     parser.add_argument("--merge-commit", action="store_true", help="merge with a merge commit instead of squashing")
     parser.add_argument("--note", action="append", default=[], metavar="AGENT=TEXT", help="earlier rounds to mention")
     parser.add_argument("--review-worktree")
+    parser.add_argument("--fixes-base", action="store_true", help="this PR repairs its red base branch")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
     notes = dict(n.split("=", 1) for n in args.note)
@@ -113,6 +126,8 @@ def main():
     info = json.loads(run("gh", "pr", "view", str(args.pr), "--json", "headRefName,headRefOid,body,baseRefName").stdout)
     reports = load_reports(args.reports)
     found = problems(reports, info["headRefOid"]) + evidence_problems(info["headRefName"], args.review_worktree)
+    if not args.fixes_base:
+        found += base_problems(base_runs(info["baseRefName"]), info["baseRefName"])
     if found:
         sys.exit("not ready to merge:\n  " + "\n  ".join(found))
 
