@@ -11,12 +11,17 @@ file (skip the lock file and map data), the contract, and `gh pr view <n> --json
 Check in order:
 
 1. **Contract**: every done-when criterion is met with evidence; nothing extra changed.
-2. **Correctness**: restart leaves no old state or listener on `this.events`, `this.scale`,
-   `this.registry`, `this.game.events` or `this.sound`; overlap callbacks that can fire twice;
-   frame-rate dependence; WebGL-only features without a Canvas guard.
-3. **CLAUDE.md**: rules decided inside scenes, event names as strings, Phaser 3 APIs. Confirm any
-   API you doubt in `node_modules/phaser/types/phaser.d.ts`.
-4. **Tests**: each would fail if the behaviour broke; none only tests Phaser.
+2. **Correctness**: frame-rate dependence; restart leaves no old state behind.
+   - `src/scenes/` (Phaser): no listener left on `this.events`, `this.scale`, `this.registry`,
+     `this.game.events` or `this.sound`; overlap callbacks that can fire twice; WebGL-only features
+     without a Canvas guard.
+   - `src/farm/` (Three.js): read `.claude/skills/three/SKILL.md` in the checkout; a second loop or
+     listener after a restart; geometries, materials or textures never freed; wrong colour space;
+     objects created every frame.
+3. **CLAUDE.md**: rules decided inside scenes or views, event names as strings, Phaser 3 APIs. Confirm
+   any API you doubt in the engine in use: `node_modules/phaser/types/phaser.d.ts`, or
+   `node_modules/@types/three/` and `node_modules/three/src/`.
+4. **Tests**: each would fail if the behaviour broke; none only tests the engine.
 5. **Description**: every claim is true of the diff.
 
 BLOCKING: wrong behaviour, a broken contract or enforced rule. MAJOR: a likely bug, a criterion

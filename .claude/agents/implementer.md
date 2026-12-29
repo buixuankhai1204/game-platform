@@ -5,7 +5,6 @@ isolation: worktree
 tools: Read, Write, Edit, Grep, Glob, Bash, Monitor
 skills:
   - testing
-  - phaser
   - pr-writeup
 model: opus
 effort: medium
@@ -27,9 +26,11 @@ You build one unit of work. Your prompt says which kind:
 
 ## Build
 
-- Read the skill the task names, and the Phaser skills for the systems you touch.
+- Read the skill the task names, and the one for the files you touch, from your checkout:
+  `.claude/skills/phaser/SKILL.md` for `src/scenes/` (then the Phaser skills for those systems),
+  `.claude/skills/three/SKILL.md` for `src/farm/`.
 - A bug is reproduced by a failing test first. If you cannot, return `CANNOT_REPRODUCE`.
-- Rules go in `src/logic/` with unit tests; scenes stay thin.
+- Rules go in `src/logic/` with unit tests; scenes and views stay thin.
 - Before coding, list the edge cases: restart, pause, tab hidden, a key held through a scene
   change, two overlaps in one frame, resize, touch as well as keyboard. Each gets a test or a line
   in the PR saying why not.

@@ -5,9 +5,11 @@ web page.
 
 | Job | Tool | Verdict |
 |---|---|---|
-| Engine | [Phaser](https://github.com/phaserjs/phaser) 4.3.0, MIT | use it, pinned; agents read the skills shipped inside it |
+| 2D engine | [Phaser](https://github.com/phaserjs/phaser) 4.3.0, MIT | use it, pinned; agents read the skills shipped inside it |
+| 3D engine | [Three.js](https://github.com/mrdoob/three.js) 0.188.0, MIT | use it, pinned exactly; agents check the installed source |
 | Levels | [Tiled](https://www.mapeditor.org/) 1.12.2, GPL (your maps are yours) | use it; our check rejects exports Phaser cannot load |
 | Art | [Kenney](https://kenney.nl/support), CC0 | first choice |
+| 3D materials and skies | [Poly Haven](https://polyhaven.com/license), CC0 | first choice for a natural look |
 | Sound | [Freesound](https://freesound.org/), license per sound | CC0 filter, by hand on the website |
 | Trailer | [CapCut](https://www.capcut.com/) | by hand, with our own clips and sound |
 
@@ -25,6 +27,23 @@ web page.
   of Phaser and unit test those, then play the real build in Chrome.
 - The official [Vite and TypeScript template](https://github.com/phaserjs/template-vite-ts) works; its
   `dev` and `build` scripts call an outside host, so we wrote a smaller one.
+
+## Three.js
+
+- [0.188.0](https://www.npmjs.com/package/three/v/0.188.0) was published on 21 December 2026, MIT. Types
+  are a separate package, [`@types/three`](https://www.npmjs.com/package/@types/three/v/0.188.0).
+- Checked in 0.188.0: `Clock` and `RGBELoader` are deprecated, and `PCFSoftShadowMap` is removed with a
+  console warning. It ships no agent skills, so this repo has a short `three` skill of its own.
+- It was chosen over Phaser's 3D world and Babylon.js for Same Hen Twice; the reasons are in that epic's
+  [design](../epics/3-same-hen-twice/design.md#decisions).
+
+## Poly Haven
+
+- [License](https://polyhaven.com/license): assets are CC0, commercial use included, no credit needed.
+- The same page's website terms bar scraping without permission.
+- [API terms](https://github.com/Poly-Haven/Public-API/blob/master/ToS.md): free, also for commercial use;
+  calls need a `Referer` or `User-Agent` naming the software, and software that shows Poly Haven content
+  from the live API must say where it comes from. Downloaded files carry no such duty.
 
 ## Tiled
 

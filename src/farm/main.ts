@@ -1,0 +1,243 @@
+import { FARMER_START, startingFlock, stepFlock, type Hen } from '../logic/hens/flock';
+import {
+  advance,
+  levelReached,
+  soundAfter,
+  startLoading,
+  type GameEvent,
+} from '../logic/hens/game';
+import { marks, ringedHen, touchedHen } from '../logic/hens/picking';
+import { HEN_LENGTH, YARD } from '../logic/hens/rules';
+import { startQuality, watchFrame } from '../logic/hens/quality';
+import { changeSave, keepWin, readSave, type Save } from '../logic/hens/save';
+import { steps, turned, walk, walkTowards, type Spot } from '../logic/hens/steering';
+import { keepBest, NEW_TIMER, runTimer, startTimer } from '../logic/hens/timing';
+import { fromKeys } from '../logic/movement';
+import { createHud } from './hud';
+import { createInput, type Input } from './input';
+import { createSounds } from './sound';
+import { createView, HEN_MIDDLE_HEIGHT, type View } from './view';
+
+function report(state: () => object) {
+  if (import.meta.env.MODE !== 'production') document.body.dataset.state = JSON.stringify(state());
+}
+
+function move(farmer: Spot, hens: Hen[], input: Input, view: View, seconds: number): Spot {
+  const keys = fromKeys(input.keys());
+  if (keys.x !== 0 || keys.y !== 0) return walk(farmer, turned(keys, view.side()), seconds, hens);
+  const finger = input.finger();
+  const target = finger && view.toGround(finger);
+  return target ? walkTowards(farmer, target, seconds, hens) : farmer;
+}
+
+function moving(input: Input): boolean {
+  const { x, y } = fromKeys(input.keys());
+  return x !== 0 || y !== 0 || input.finger() !== null;
+}
+
+const onGround = ({ x, z }: Spot) => ({ x, y: z });
+
+function asSeen(view: View, hen: Hen) {
+  const pixel = view.toScreen({ x: hen.x, y: HEN_MIDDLE_HEIGHT, z: hen.z });
+  return { id: hen.id, place: onGround(hen), pixel };
+}
+
+function measure(view: View, container: HTMLElement, farmer: Spot, hens: Hen[]) {
+  const x = YARD.width / 2;
+  const z = YARD.length / 2;
+  const half = HEN_LENGTH / 2;
+  const [from, to] =
+    view.side() === 'short'
+      ? [
+          { x: -half, y: 0, z: -z },
+          { x: half, y: 0, z: -z },
+        ]
+      : [
+          { x: -x, y: 0, z: -half },
+          { x: -x, y: 0, z: half },
+        ];
+  const a = view.toScreen(from);
+  const b = view.toScreen(to);
+  return {
+    side: view.side(),
+    shadows: view.shadows(),
+    feathers: view.feathers(),
+    width: container.clientWidth,
+    height: container.clientHeight,
+    corners: [
+      { x: -x, y: 0, z: -z },
+      { x, y: 0, z: -z },
+      { x, y: 0, z },
+      { x: -x, y: 0, z },
+    ].map((corner) => view.toScreen(corner)),
+    farHenLength: Math.hypot(b.x - a.x, b.y - a.y),
+    farmer: { ...farmer, screen: view.toScreen({ ...farmer, y: 0 }) },
+    hens: hens.map((hen) => ({
+      ...hen,
+      screen: asSeen(view, hen).pixel,
+      lift: view.lift(hen.id),
+    })),
+  };
+}
+
+const storage = () => localStorage;
+
+const NAMES = {
+  loading: 'Loading',
+  loadFailed: 'LoadFailed',
+  playing: 'Playing',
+  paused: 'Paused',
+  won: 'Won',
+  lost: 'Lost',
+};
+
+const element = (id: string) => document.getElementById(id)!;
+
+function open(container: HTMLElement) {
+  let quality = startQuality(new URLSearchParams(location.search).get('quality'));
+  const view = createView(container, quality.picture);
+  const loading = element('loading');
+  if (!view) {
+    loading.hidden = true;
+    element('message').hidden = false;
+    report(() => ({ name: 'Unsupported' }));
+    return;
+  }
+  const hud = createHud(element('hud'), loading, element('failed'), {
+    pause: () => dispatch({ type: 'pause' }),
+    restart: () => dispatch({ type: 'restart' }),
+    sound: () => toggleSound(),
+  });
+  let save = readSave(storage);
+  const sounds = createSounds();
+  sounds.setMuted(!save.sound);
+  const adopt = (next: Save) => {
+    save = next;
+    sounds.setMuted(!save.sound);
+  };
+  const keep = (change: Partial<Save>) => adopt(changeSave(storage, save, change));
+  for (const type of ['keydown', 'pointerup']) {
+    window.addEventListener(type, () => sounds.unlock(), true);
+  }
+  const toggleSound = () => {
+    keep({ sound: !save.sound });
+    sounds.unlock();
+    show();
+  };
+  let game = startLoading(save.level);
+  let timer = NEW_TIMER;
+  let newBest = false;
+  let farmer = FARMER_START;
+  let hens = startingFlock(game.round.hens, Math.random);
+  let last: number | undefined;
+
+  const dispatch = (event: GameEvent) => {
+    const next = advance(game, event);
+    if (event.type === 'pick' && next.round.picked.length > game.round.picked.length) {
+      view.hop(event.hen);
+    }
+    const heard = soundAfter(game, event, next);
+    if (heard) sounds.play(heard);
+    if (next.name === 'paused') sounds.stop();
+    if (event.type === 'pick' && next.round !== game.round) timer = startTimer(timer);
+    if (event.type !== 'pick' && next.round !== game.round) {
+      farmer = FARMER_START;
+      hens = startingFlock(next.round.hens, Math.random);
+      view.reset();
+      timer = NEW_TIMER;
+      newBest = false;
+    }
+    if (next.name === 'won' && game.name !== 'won') {
+      const { bests } = readSave(storage, save);
+      const kept = keepBest(bests, next.level, timer.milliseconds);
+      newBest = kept.isNew;
+      adopt(keepWin(storage, save, levelReached(next), kept.bests));
+    }
+    if (event.type === 'restart' && next !== game) keep({ level: next.level });
+    if ((next.name === 'paused') !== (game.name === 'paused')) input.forget();
+    if (next.name === 'loading' && game.name === 'loadFailed') load();
+    if (next.name === 'playing' && game.name === 'loading') input.unuse();
+    game = next;
+  };
+  const load = () =>
+    view.load(hud.progress).then(
+      () => {
+        view.draw(farmer, hens, { white: null, red: null, yellow: [] });
+        view.waitUntilDrawn();
+        last = undefined;
+        dispatch({ type: 'loaded' });
+      },
+      (error) => {
+        console.warn(error);
+        dispatch({ type: 'loadFailed' });
+      },
+    );
+  const seen = () => hens.map((hen) => asSeen(view, hen));
+  const input = createInput(container, {
+    pause(time) {
+      dispatch(game.name === 'paused' ? { type: 'press', time } : { type: 'pause' });
+    },
+    sound: toggleSound,
+    space(time) {
+      if (game.name !== 'playing') return dispatch({ type: 'press', time });
+      const hen = ringedHen(onGround(farmer), seen());
+      if (hen) dispatch({ type: 'pick', hen: hen.id, time });
+    },
+    tap(finger, time) {
+      if (game.name !== 'playing') {
+        dispatch({ type: 'press', time });
+        return { walks: false };
+      }
+      const hen = touchedHen(finger, onGround(farmer), seen());
+      if (hen) dispatch({ type: 'pick', hen: hen.id, time });
+      return { walks: !hen };
+    },
+  });
+  const show = () => {
+    const rings = marks(game.round, ringedHen(onGround(farmer), seen())?.id);
+    if (game.name !== 'loading' && game.name !== 'loadFailed') view.draw(farmer, hens, rings);
+    const clock = { milliseconds: timer.milliseconds, best: save.bests[game.level], newBest };
+    hud.show(game, !input.used(), clock, save.sound);
+    report(() => ({
+      name: NAMES[game.name],
+      level: game.level,
+      picked: game.round.picked,
+      rings,
+      quality: quality.picture,
+      soundOn: save.sound,
+      lastSound: sounds.last(),
+      ...clock,
+      ...measure(view, container, farmer, hens),
+    }));
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) return;
+    sounds.stop();
+    dispatch({ type: 'pause' });
+    last = undefined;
+    show();
+  });
+  load();
+  new ResizeObserver(() => {
+    view.resize();
+    show();
+  }).observe(container);
+  view.animate((now) => {
+    const seconds = (now - (last ?? now)) / 1000;
+    const watched = watchFrame(quality, seconds, game.name === 'playing');
+    if (watched.picture !== quality.picture) view.picture(watched.picture);
+    quality = watched;
+    for (const step of game.name === 'paused' ? [] : steps(seconds)) {
+      view.step(step);
+      if (game.name !== 'playing') continue;
+      if (moving(input)) timer = startTimer(timer);
+      timer = runTimer(timer, step);
+      farmer = move(farmer, hens, input, view, step);
+      hens = stepFlock(hens, farmer, step, Math.random);
+    }
+    last = now;
+    show();
+  });
+}
+
+open(element('farm'));

@@ -8,9 +8,15 @@ const baseURL = `http://localhost:${port}`;
 export default defineConfig({
   testDir: 'tests/e2e',
   fullyParallel: true,
-  workers: 3,
+  workers: process.env.CI ? 2 : 3,
   forbidOnly: !!process.env.CI,
-  use: { baseURL, channel: 'chrome', screenshot: 'only-on-failure', trace: 'retain-on-failure' },
+  use: {
+    baseURL,
+    channel: 'chrome',
+    launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] },
+    screenshot: 'only-on-failure',
+    trace: 'retain-on-failure',
+  },
   webServer: {
     command: `vite build --mode e2e --outDir dist-e2e && vite preview --outDir dist-e2e --port ${port} --strictPort`,
     url: baseURL,
