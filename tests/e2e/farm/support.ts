@@ -300,6 +300,8 @@ const PLAIN_CHUNKS = {
   '#include <begin_vertex>': 'vec3 transformed = position;',
   '#include <project_vertex>': `gl_Position = projectionMatrix * viewMatrix * modelMatrix *
     instanceMatrix * vec4(transformed, 1.0);`,
+  '#include <worldpos_vertex>':
+    'vec4 worldPosition = modelMatrix * instanceMatrix * vec4(transformed, 1.0);',
 };
 
 interface SwayRun {
