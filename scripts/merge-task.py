@@ -88,6 +88,10 @@ def replace_review(body, section):
     return body.rstrip() + "\n\n" + section
 
 
+def waits_for_ci(base):
+    return not base.startswith("epic/")
+
+
 def base_problems(runs, base):
     decided = [r for r in runs if r.get("conclusion") in ("success", "failure", "timed_out", "startup_failure")]
     if not decided or decided[0]["conclusion"] == "success":
@@ -111,7 +115,7 @@ def evidence_problems(head_ref, worktree):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Record reviews on a task PR, wait for CI, merge it and clean up.")
+    parser = argparse.ArgumentParser(description="Record reviews on a PR, merge it and clean up; only a merge into main waits for CI.")
     parser.add_argument("pr", type=int)
     parser.add_argument("--reports", required=True, help="directory with r<round>/<agent>.json; the latest report of each agent counts")
     parser.add_argument("--issue", type=int, required=True)
@@ -126,7 +130,8 @@ def main():
     info = json.loads(run("gh", "pr", "view", str(args.pr), "--json", "headRefName,headRefOid,body,baseRefName").stdout)
     reports = load_reports(args.reports)
     found = problems(reports, info["headRefOid"]) + evidence_problems(info["headRefName"], args.review_worktree)
-    if not args.fixes_base:
+    ci = waits_for_ci(info["baseRefName"])
+    if ci and not args.fixes_base:
         found += base_problems(base_runs(info["baseRefName"]), info["baseRefName"])
     if found:
         sys.exit("not ready to merge:\n  " + "\n  ".join(found))
@@ -142,11 +147,12 @@ def main():
         print("dry run: description valid, nothing changed")
         return
     run("gh", "pr", "edit", str(args.pr), "--body-file", handle.name)
-    run("gh", "pr", "checks", str(args.pr), "--watch", check=False)
-    states = json.loads(run("gh", "pr", "checks", str(args.pr), "--json", "name,state").stdout)
-    bad = [c["name"] for c in states if c["state"] not in ("SUCCESS", "SKIPPED")]
-    if bad:
-        sys.exit("checks not green: " + ", ".join(bad))
+    if ci:
+        run("gh", "pr", "checks", str(args.pr), "--watch", check=False)
+        states = json.loads(run("gh", "pr", "checks", str(args.pr), "--json", "name,state").stdout)
+        bad = [c["name"] for c in states if c["state"] not in ("SUCCESS", "SKIPPED")]
+        if bad:
+            sys.exit("checks not green: " + ", ".join(bad))
     run("gh", "pr", "merge", str(args.pr), "--merge" if args.merge_commit else "--squash", "--match-head-commit", info["headRefOid"], "--delete-branch", check=False)
     state = json.loads(run("gh", "pr", "view", str(args.pr), "--json", "state,mergeCommit").stdout)
     if state["state"] != "MERGED":
