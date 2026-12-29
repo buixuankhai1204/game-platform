@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { CAMERA_FOV_DEGREES, frame, keptClear } from '../../../src/logic/hens/framing';
+import { SAVE_KEY } from '../../../src/logic/hens/save';
 import { CHILD_HAND, CHILD_HEIGHT, STONE_SECONDS } from '../../../src/logic/hens/surprises';
 import { watchForProblems } from '../support';
 import {
@@ -19,6 +20,7 @@ const SIDEWAYS = { width: 667, height: 375 };
 const WINDOWS = [PHONE, SIDEWAYS, { width: 768, height: 1024 }, { width: 1440, height: 900 }];
 const HAND_ROOM = 0.1;
 const STEP_SECONDS = 0.3;
+const DRAWN_WITHIN_MS = 120_000;
 
 const startTimer = async (page: Page) => {
   await page.keyboard.down('ArrowUp');
@@ -87,6 +89,13 @@ test.describe('pictures', () => {
       };
     });
 
+  const openDrawn = async (page: Page) => {
+    await page.goto('/?quality=full&surprise=stone');
+    await expect
+      .poll(async () => (await state(page)).name, { timeout: DRAWN_WITHIN_MS })
+      .toBe('Playing');
+  };
+
   const drawing = (page: Page, wanted: boolean) =>
     page.evaluate((value) => Object.assign(window, { drawing: value }), wanted);
 
@@ -99,19 +108,25 @@ test.describe('pictures', () => {
     await nextFrames(page);
   };
 
-  for (const [size, throwing, landing] of [
-    [PHONE, 'child-throw-375', 'child-dust-375'],
-    [SIDEWAYS, 'child-throw-sideways', 'child-dust-sideways'],
+  for (const [size, level, throwing, landing] of [
+    [PHONE, 1, 'child-throw-375', 'child-dust-375'],
+    [PHONE, 2, 'child-throw-evening', 'child-dust-evening'],
+    [PHONE, 3, 'child-throw-night', 'child-dust-night'],
+    [SIDEWAYS, 1, 'child-throw-sideways', 'child-dust-sideways'],
   ] as const) {
     test(`pictures ${throwing}`, async ({ page }) => {
-      test.slow();
+      test.setTimeout(240_000);
       const problems = watchForProblems(page);
       await ownFrameClock(page);
       await drawWhenAsked(page);
+      await page.addInitScript(
+        ([key, kept]) => localStorage.setItem(key!, kept!),
+        [SAVE_KEY, JSON.stringify({ level })],
+      );
       await page.setViewportSize(size);
-      await open(page, 'full', 'stone');
+      await openDrawn(page);
       await startTimer(page);
-      await drawnAt(page, 2.3);
+      await drawnAt(page, 2.45);
       await evidence(page, throwing);
       await drawnAt(page, 2.9);
       await evidence(page, landing);
@@ -125,7 +140,7 @@ test.describe('pictures', () => {
     await ownFrameClock(page);
     await drawWhenAsked(page);
     await page.setViewportSize({ width: 1920, height: 1200 });
-    await open(page, 'full', 'stone');
+    await openDrawn(page);
     await startTimer(page);
     const shot = async (wide: number, tall: number) => {
       const { x, y } = (await state(page)).surprise!.child!.screen;

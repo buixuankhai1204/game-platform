@@ -17,7 +17,7 @@ import { grain } from './hen-model';
 import { createSpot, flatSquare, softCircle } from './spots';
 import type { SurprisePart } from './surprises';
 
-export const STONE_LEAST_PX = 8;
+export const STONE_LEAST_PX = 9;
 
 const { stands, throws, lands } = STONE_SECONDS;
 const GROWS = { from: throws + 0.1, until: throws + 0.45 };
@@ -74,8 +74,8 @@ function roughStone() {
   for (let i = 0; i < at.count; i++) {
     const [x, y, z] = [at.getX(i), at.getY(i), at.getZ(i)].map((each) => each / STONE_WIDTH);
     const dent =
-      0.86 + 0.28 * grain(Math.round(x! * 50) + Math.round(y! * 50) * 7, Math.round(z! * 50));
-    at.setXYZ(i, at.getX(i) * dent * 1.12, at.getY(i) * dent * 0.8, at.getZ(i) * dent * 0.95);
+      0.78 + 0.4 * grain(Math.round(x! * 50) + Math.round(y! * 50) * 7, Math.round(z! * 50));
+    at.setXYZ(i, at.getX(i) * dent * 1.2, at.getY(i) * dent * 0.8, at.getZ(i) * dent * 0.95);
   }
   geometry.computeVertexNormals();
   return geometry;
@@ -96,8 +96,8 @@ export function createStone(): SurprisePart {
   const stone = new Mesh(
     roughStone(),
     new MeshStandardMaterial({
-      color: 0xc9c3b6,
-      emissive: 0x3a3833,
+      color: 0x8f897d,
+      emissive: 0x5c5952,
       roughness: 0.9,
       flatShading: true,
     }),

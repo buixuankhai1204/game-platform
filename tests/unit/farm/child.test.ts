@@ -24,6 +24,7 @@ import {
 type Rest = Parameters<Mesh['onBeforeRender']> extends [unknown, ...infer Others] ? Others : never;
 
 const FRAME = 1 / 60;
+const FROM_FENCE = 0.3;
 const THROWS = 2;
 const GONE = 4.2;
 
@@ -113,8 +114,13 @@ it('lets the stone go from the hand, wherever in the yard it is thrown', () => {
     ...[-0.25, 0.25].map((x) => ({ x, z: -along - CHILD_BEHIND_FENCE })),
     ...[-0.25, 0.25].map((z) => ({ x: -across - CHILD_BEHIND_FENCE, z })),
   ];
-  const shares = [-0.94, -0.5, 0, 0.5, 0.94];
-  const landings = shares.flatMap((x) => shares.map((z) => ({ x: x * across, z: z * along })));
+  const shares = [-1, -0.5, 0, 0.5, 1];
+  const landings = shares.flatMap((x) =>
+    shares.map((z) => ({
+      x: x * (across - FROM_FENCE),
+      z: z * (along - FROM_FENCE),
+    })),
+  );
   for (const from of stands) {
     const yard = Math.atan2(-from.x, -from.z);
     for (const to of landings) {
