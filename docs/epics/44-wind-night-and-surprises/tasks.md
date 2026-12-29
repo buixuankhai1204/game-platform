@@ -18,8 +18,9 @@
 | T8 | Send a gust and a bird over the yard | gameplay | scene | T4 | 4 | M | game-reviewer | #55 |
 | T9 | Grow real trees and bushes | gameplay | scene | T7b, T8 | 5 | M | game-reviewer | #54 |
 | T10 | Grow real grass | gameplay | scene | T7b, T8 | 5 | S | game-reviewer | #56 |
+| T10b | Show the grass inside the fence and bend plants plainly | gameplay | scene | T10 | 6 | S | game-reviewer | #80 |
 | T11 | Give the gust its leaves and the bird its wings | gameplay | scene | T7b, T8 | 5 | M | game-reviewer | #57 |
-| T12 | Light the night with a moon and a lantern | gameplay | scene | T9, T10 | 6 | M | game-reviewer | #58 |
+| T12 | Light the night with a moon and a lantern | gameplay | scene | T9, T10b | 6 | M | game-reviewer | #58 |
 | T13 | Bring the child out of the trees and calm the penned hen | gameplay | logic | T9 | 6 | S | game-reviewer | #77 |
 
 Kinds: `logic`, `scene`, `level`, `asset`, `tooling`, `docs`. `verifier` and `code-reviewer` always run.
@@ -313,6 +314,24 @@ a unit test takes at most a second: split it by seed, count of hens and kind of 
 - **Evidence:** `grass-375`, `grass-wide`, `grass-close`, `grass-ring`
 - **Out of scope:** the ground picture, `src/farm/sway.ts`
 
+## T10b - Show the grass inside the fence and bend plants plainly
+
+- **Goal:** the grass of T10 is seen as grass on both sides of the fence, and a gust is seen in the trees.
+- **Requirements:** R2, R4, R20 (grass)
+- **Flows:** D1, D6
+- **Skill:** three
+- **Files:** `src/farm/grass.ts`, `src/logic/hens/planting.ts`, `tests/unit/farm/grass.test.ts`,
+  `tests/unit/hens/planting.test.ts`, `tests/e2e/farm/grass.spec.ts`, and its look in `design.md`
+- **Done when:**
+  - [ ] short tufts inside the fence are seen at 1440x900 and hide no ring and no hen
+  - [ ] long grass stands thicker along the foot of the fence, and reads as grass in the lighter picture too
+  - [ ] `planting.ts` decides which tufts a bush leaves room for; the view only draws them
+  - [ ] a gust bends tree crowns plainly at 375x667 and 1440x900, the breeze stays gentle, and R2's test still holds
+  - [ ] the triangle and draw call limits of T10 hold
+- **Verify:** `npm run check`, `npm run test:e2e`
+- **Evidence:** `none` (T10's pictures are drawn from the finished epic)
+- **Out of scope:** the ground picture, `src/farm/sway.ts`, `src/farm/trees.ts`
+
 ## T11 - Give the gust its leaves and the bird its wings
 
 - **Goal:** the plain flakes and cross become blown leaves and a gliding bird of prey.
@@ -384,3 +403,4 @@ a unit test takes at most a second: split it by seed, count of hens and kind of 
 - 2026-12-29: T1c was added. T1b's pictures showed running hens facing sideways, since the drawn hen follows quick turns late.
 - 2026-12-29: T1d was added. The epic branch failed CI once: at one frame a second a walk did not end within 5 seconds.
 - 2026-12-29: T13 was added from what playing T1c and T9 showed: the child pops up beside the airy crowns, and a penned hen can whirl.
+- 2026-12-29: T10b was added. T10 was merged before its review's one finding was fixed: the grass inside the fence cannot be seen. It also takes up T11's, that trees bend too little.
