@@ -34,6 +34,21 @@ class MakeSounds(unittest.TestCase):
                 self.assertEqual(len(kept), len(made))
                 self.assertLessEqual(max(abs(a - b) for a, b in zip(kept, made)), 1)
 
+    def test_a_gust_swells_and_fades(self):
+        samples = sounds.gust()
+        fifth = len(samples) // 5
+        start, _, middle, _, end = (sum(abs(s) for s in samples[i * fifth:(i + 1) * fifth]) for i in range(5))
+        self.assertGreater(middle, 3 * start)
+        self.assertGreater(middle, 3 * end)
+
+    def test_a_bird_is_the_shrillest(self):
+        def crossings(samples):
+            return sum(a * b < 0 for a, b in zip(samples, samples[1:])) / len(samples)
+
+        heard = {name: crossings(make()) for name, make in sounds.SOUNDS.items()}
+        others = max(rate for name, rate in heard.items() if name != "bird")
+        self.assertGreater(heard["bird"], 1.5 * others, heard)
+
 
 if __name__ == "__main__":
     unittest.main()

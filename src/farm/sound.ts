@@ -1,4 +1,4 @@
-export const SOUND_NAMES = ['pick', 'win', 'lose'] as const;
+export const SOUND_NAMES = ['pick', 'win', 'lose', 'stone', 'gust', 'bird'] as const;
 
 export type SoundName = (typeof SOUND_NAMES)[number];
 

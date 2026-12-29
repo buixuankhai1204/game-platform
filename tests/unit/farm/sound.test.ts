@@ -36,7 +36,14 @@ describe('sounds', () => {
       return new Response('x');
     });
     await createSounds(audio).ready;
-    expect(asked).toHaveLength(3);
+    expect(asked.map((url) => url.split('/').pop())).toEqual([
+      'pick.wav',
+      'win.wav',
+      'lose.wav',
+      'stone.wav',
+      'gust.wav',
+      'bird.wav',
+    ]);
     for (const url of asked) expect(existsSync(`public/${url}`), url).toBe(true);
   });
 

@@ -153,6 +153,18 @@ describe('a wandering flock', () => {
     }
   });
 
+  it('moves as it did before hens could be frightened', () => {
+    const random = seeded(3);
+    let hens = startingFlock(MOST_HENS, random);
+    for (let frame = 0; frame < 300; frame++) {
+      hens = stepFlock(hens, { x: 1, z: 1 }, FRAME, random);
+    }
+    const sum = (of: 'x' | 'z' | 'walked') => hens.reduce((total, hen) => total + hen[of], 0);
+    expect(sum('x')).toBeCloseTo(10.4952878, 6);
+    expect(sum('z')).toBeCloseTo(7.4207605, 6);
+    expect(sum('walked')).toBeCloseTo(165.3341296, 6);
+  });
+
   it('leaves the flock it was given as it was', () => {
     const hens = startingFlock(5, seeded(1));
     const before = structuredClone(hens);
