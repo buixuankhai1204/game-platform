@@ -12,7 +12,6 @@ stateDiagram-v2
 ## Same Hen Twice
 
 Decided by `src/logic/hens/game.ts` and its unit tests; `check:scenes` reads only the diagram above.
-Pause is not built yet.
 
 ```mermaid
 stateDiagram-v2

@@ -50,12 +50,13 @@ const OUTSIDE = {
   highest: 0.45,
   radiusShare: 0.4,
 };
+export const TALLEST_INSIDE = 0.118;
 const INSIDE = {
   count: 120,
   nearest: 0.22,
   farthest: 0.9,
   lowest: 0.085,
-  highest: 0.118,
+  highest: TALLEST_INSIDE,
   radiusShare: 1.4,
 };
 const CLEAR_OF_YARD = { nearSides: 1.15, farSides: 0.78 };

@@ -9,7 +9,7 @@ import {
   MeshLambertMaterial,
   Object3D,
 } from 'three';
-import type { Plant } from '../logic/hens/planting';
+import { TALLEST_INSIDE, type Plant } from '../logic/hens/planting';
 import { YARD } from '../logic/hens/rules';
 import type { Planting } from './nature';
 import type { Picture } from './scenery';
@@ -70,7 +70,6 @@ const OUTER_HEIGHT = 0.75;
 const SHORTEST_SHARE = 0.8;
 const NORMAL_LEANS = 0.1;
 
-const TALLEST_INSIDE = 0.12;
 const BELOW_RINGS_AND_SPOTS = 0.007;
 
 const { lerp, seededRandom } = MathUtils;

@@ -32,12 +32,12 @@ const LIGHTS: readonly Light[] = [
   },
   {
     sky: 'evening',
-    sun: { colour: 0xff9638, strength: 5 },
+    sun: { colour: 0xffa840, strength: 4.6 },
     shade: 0.5,
     skyShare: 0.2,
-    haze: { colour: 0x70b0a0, strength: 4.2 },
-    ground: { colour: 0xffffff, strength: 1.06 },
-    exposure: 1.47,
+    haze: { colour: 0xa8acb0, strength: 3 },
+    ground: { colour: 0xe8ffd8, strength: 1.3 },
+    exposure: 1.3,
     lantern: UNLIT,
   },
   {

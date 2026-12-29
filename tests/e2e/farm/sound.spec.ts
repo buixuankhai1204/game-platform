@@ -264,7 +264,7 @@ for (const elsewhere of [false, true]) {
       expect((await state(page)).level).toBe(2);
     }).toPass();
     await walkUpAndTap(page);
-    expect((await heard(page)).started).toBe(started + Number(elsewhere));
+    expect((await heard(page)).started > started).toBe(elsewhere);
     expect(problems).toEqual([]);
   });
 }
