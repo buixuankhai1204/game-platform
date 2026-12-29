@@ -4,6 +4,7 @@ import {
   Color,
   Group,
   Matrix4,
+  MeshDepthMaterial,
   MeshStandardMaterial,
   Skeleton,
   SkinnedMesh,
@@ -357,7 +358,11 @@ export function createChild() {
     bones.map(() => new Matrix4()),
   );
   const meshes = [jointed(coloured, bones, cloth), jointed(striped, bones, shirt)];
-  for (const mesh of meshes) mesh.bind(skeleton, new Matrix4());
+  const ownShadow = new MeshDepthMaterial();
+  for (const mesh of meshes) {
+    mesh.bind(skeleton, new Matrix4());
+    mesh.customDepthMaterial = ownShadow;
+  }
   const object = new Group().add(hips, ...meshes);
 
   return {
