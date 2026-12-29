@@ -11,7 +11,7 @@ import {
   Vector3,
 } from 'three';
 import type { Spot } from '../logic/hens/steering';
-import { STONE_SECONDS, STONE_WIDTH, whereabouts } from '../logic/hens/surprises';
+import { childSize, STONE_SECONDS, STONE_WIDTH, whereabouts } from '../logic/hens/surprises';
 import { childHeading, createChild } from './child-model';
 import { grain } from './hen-model';
 import { createSpot, flatSquare, softCircle } from './spots';
@@ -146,15 +146,17 @@ export function createStone(): SurprisePart {
       object.updateMatrixWorld(true);
       place.copy(places.stone ?? child.hand());
       grown = places.stone ? share(seconds, GROWS.from, GROWS.until) : 0;
-      left = 1 - share(seconds, SHRINKS.from, SHRINKS.until);
+      const childs = childSize(seconds);
+      left = places.stone ? 1 - share(seconds, SHRINKS.from, SHRINKS.until) : childs;
       stone.visible = left > 0;
       stone.position.copy(place);
       const turned = share(seconds, throws, lands) * (lands - throws) * TUMBLE;
       stone.rotation.set(turned, turned * 0.4, 0);
       dust.show(place, seconds - lands);
-      underChild.visible = picture === 'lighter';
+      underChild.visible = picture === 'lighter' && childs > 0;
+      underChild.scale.set(UNDER_CHILD * childs, 1, UNDER_CHILD * childs);
       underChild.position.setX(at.x).setZ(at.z);
-      underStone.visible = underChild.visible && places.stone !== undefined && stone.visible;
+      underStone.visible = picture === 'lighter' && places.stone !== undefined && stone.visible;
       underStone.position.setX(place.x).setZ(place.z);
     },
   };

@@ -17,7 +17,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { bend, foot, swung, type Stride } from '../logic/hens/gait';
-import { CHILD_HAND, STONE_SECONDS } from '../logic/hens/surprises';
+import { CHILD_HAND, childSize, STONE_SECONDS } from '../logic/hens/surprises';
 import { ball, loft, paint, pattern } from './hen-model';
 
 export interface ChildLook {
@@ -58,6 +58,7 @@ const SHOULDER_HEIGHT = 0.37;
 const UPPER_ARM = 0.21;
 const FOREARM = 0.24;
 const TORSO_TURNS_ALONG = 0.75;
+const SMALLEST = 0.001;
 
 const smooth: Ease = (t) => t * t * (3 - 2 * t);
 const even: Ease = (t) => t;
@@ -378,6 +379,9 @@ export function createChild() {
     object,
     show({ x, z, heading, seconds, walked, aim = heading }: ChildLook) {
       const pose = childPose(seconds, walked);
+      const size = childSize(seconds);
+      object.visible = size > 0;
+      object.scale.setScalar(Math.max(size, SMALLEST));
       object.position.set(x, 0, z);
       object.rotation.y = heading;
       hips.position.y = pose.hipHeight;

@@ -110,17 +110,52 @@ describe('gait', () => {
   });
 });
 
+const HALF_A_SECOND = 15;
+const THREE_QUARTERS = (270 * Math.PI) / 180;
+
+function chances(seed: number) {
+  let state = seed * 7919;
+  return () => {
+    state = (state * 1664525 + 1013904223) % 4294967296;
+    return state / 4294967296;
+  };
+}
+
+function whirls(seed: number, gust: boolean): number {
+  const random = chances(seed);
+  const flock = startingFlock(30, random);
+  const middle = { x: 0, z: 0 };
+  const near = seed % 2 ? { x: 3.7, z: 3 } : { x: 0.8, z: 0.8 };
+  const scare = gust
+    ? { from: middle, within: Infinity, way: Math.PI / 2 }
+    : { from: near, within: 3 };
+  let hens = frighten(flock, scare, random);
+  const drawn = hens.map((hen) => ({ hen: drawnHen(undefined, hen, 0), turns: [0], way: [hen] }));
+  const whirling = new Set<number>();
+  for (let frame = 1; frame <= 60; frame++) {
+    hens = stepFlock(hens, middle, 1 / 30, random);
+    for (const [at, each] of drawn.entries()) {
+      const hen = hens[at]!;
+      if (!isFrightened(hen)) continue;
+      const next = drawnHen(each.hen, hen, 1 / 30);
+      each.turns.push(each.turns.at(-1)! + Math.abs(next.heading - each.hen.heading));
+      each.way.push(hen);
+      each.hen = next;
+      const before = Math.max(each.turns.length - 1 - HALF_A_SECOND, 0);
+      const turned = each.turns.at(-1)! - each.turns[before]!;
+      if (turned > THREE_QUARTERS && apart(each.way[before]!, hen) < 0.5) whirling.add(at);
+    }
+  }
+  return whirling.size;
+}
+
 const apart = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
 
 function shareRunSideways(count: number, near: Spot, rate: number) {
   let sideways = 0;
   let all = 0;
   for (let seed = 1; seed <= 30; seed++) {
-    let state = seed * 7919;
-    const random = () => {
-      state = (state * 1664525 + 1013904223) % 4294967296;
-      return state / 4294967296;
-    };
+    const random = chances(seed);
     const flock = startingFlock(count, random);
     const [first] = [...flock].sort((a, b) => apart(a, near) - apart(b, near));
     const from = { x: first!.x - 0.5, z: first!.z - 0.3 };
@@ -145,6 +180,27 @@ function shareRunSideways(count: number, near: Spot, rate: number) {
 }
 
 describe('a frightened hen as drawn', () => {
+  it.each([
+    [1, 'stone'],
+    [26, 'stone'],
+    [51, 'stone'],
+    [76, 'stone'],
+    [1, 'gust'],
+    [26, 'gust'],
+  ] as const)('does not whirl on the spot among 30 hens, from seed %i, %s', (from, scare) => {
+    const seeds = Array.from({ length: 25 }, (_, i) => from + i);
+    expect(seeds.filter((seed) => whirls(seed, scare === 'gust') > 0)).toEqual([]);
+  });
+
+  it('still turns right round at once', () => {
+    let hen = drawnHen(undefined, { x: 0, z: 0, heading: 0, mode: 'walk' }, 0);
+    const back = { x: 0, heading: Math.PI, mode: 'walk' as const, fright: { blocked: false } };
+    for (let frame = 1; frame <= 12; frame++) {
+      hen = drawnHen(hen, { ...back, z: -frame * (2.6 / 60) }, 1 / 60);
+    }
+    expect(Math.cos(hen.heading)).toBeLessThan(-0.95);
+  });
+
   const places = { fence: { x: 3.7, z: 3 }, middle: { x: 0.8, z: 0.8 } };
 
   it.each([

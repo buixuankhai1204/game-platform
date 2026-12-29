@@ -14,6 +14,11 @@ export interface Surprise {
   way: number;
 }
 
+interface Hide {
+  along: number;
+  behindFence: number;
+}
+
 type Span = readonly [from: number, to: number];
 
 export interface Surprises {
@@ -58,8 +63,18 @@ export const CHILD_HAND = { height: 1.25, ahead: 0.25 };
 const FIRST_LEVEL_WITH_SURPRISES = 2;
 const WAIT_BY_CHANCE: Record<'first' | 'next', Span> = { first: [4, 9], next: [8, 15] };
 const WAIT_WHEN_ASKED: Record<'first' | 'next', Span> = { first: [1, 1], next: [2, 2] };
-const CHILD_HIDES = { offMiddle: 2.1, behindFence: 2.7 };
-const CHILD_WALK = 3;
+const CHILD_HIDES: Record<ViewSide, readonly [Hide, Hide]> = {
+  short: [
+    { along: 2.2, behindFence: 3 },
+    { along: -1.9, behindFence: 3.3 },
+  ],
+  long: [
+    { along: 2, behindFence: 3.2 },
+    { along: -2.7, behindFence: 2.6 },
+  ],
+};
+const CHILD_WALK = 3.45;
+const CHILD_GROWS_SECONDS = 0.25;
 const CHILD_OFF_MIDDLE = 0.25;
 const ARC_HEIGHT = 0.5;
 const LANDS_FROM_FENCE = 0.3;
@@ -71,12 +86,13 @@ export function askedSurprise(option: string | null): Asked {
 
 function begunStone({ side }: RoundNow, random: () => number): Surprise {
   const along = (random() - 0.5) * 2 * CHILD_OFF_MIDDLE;
-  const hides = random() < 0.5 ? CHILD_HIDES.offMiddle : -CHILD_HIDES.offMiddle;
-  const inwards = CHILD_HIDES.behindFence - CHILD_BEHIND_FENCE;
+  const hides = CHILD_HIDES[side][random() < 0.5 ? 0 : 1];
+  const sideways = along - hides.along;
+  const inwards = hides.behindFence - CHILD_BEHIND_FENCE;
   const [from, way] =
     side === 'short'
-      ? [{ x: along, z: -YARD.length / 2 - CHILD_BEHIND_FENCE }, Math.atan2(along - hides, inwards)]
-      : [{ x: -YARD.width / 2 - CHILD_BEHIND_FENCE, z: along }, Math.atan2(inwards, along - hides)];
+      ? [{ x: along, z: -YARD.length / 2 - CHILD_BEHIND_FENCE }, Math.atan2(sideways, inwards)]
+      : [{ x: -YARD.width / 2 - CHILD_BEHIND_FENCE, z: along }, Math.atan2(inwards, sideways)];
   return { kind: 'stone', seconds: 0, from, to: null, way };
 }
 
@@ -194,6 +210,11 @@ function childPlace({ seconds, from, way }: Surprise): Point3 {
   const leaving = (seconds - lands) / (gone - lands);
   const away = CHILD_WALK * Math.max(coming, leaving, 0);
   return { x: from.x - Math.sin(way) * away, y: 0, z: from.z - Math.cos(way) * away };
+}
+
+export function childSize(seconds: number): number {
+  const share = Math.min(seconds, STONE_SECONDS.gone - seconds) / CHILD_GROWS_SECONDS;
+  return Math.min(Math.max(share, 0), 1);
 }
 
 function stonePlace({ seconds, from }: Surprise, to: Spot): Point3 {
