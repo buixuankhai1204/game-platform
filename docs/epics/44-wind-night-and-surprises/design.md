@@ -239,7 +239,7 @@ the tests of today keep their quiet yard. `?surprise=stone`, `gust` or `bird` ma
 come 1 second after the timer starts and again 2 seconds after each one ends, on every level. Anything else is
 ignored. `logic/hens/surprises.ts` reads the option.
 
-What the parts agree on, built by T1b (the last two by T7) so that later tasks need not change each other's files:
+What the parts agree on, built by T1b (the last two by T7a) so that later tasks need not change each other's files:
 
 - `main.ts` starts the surprises with the level, the address option and random numbers, for the first round and
   for every new one: next level, same level, start from level 1. Nothing of the round before is left.
@@ -324,7 +324,7 @@ The game loads about 4.8 MB of assets today, so 120 KB more stays under the 6 MB
 | R1 | D1 | T2 (places), T9 |
 | R2 | D1 | T2 (places and sizes), T9, T10 |
 | R3 | D1 | T2 |
-| R4 | D1 | T2 (strength), T7, T9, T10 |
+| R4 | D1 | T2 (strength), T7a, T7b, T9, T10 |
 | R5 | D2 | T2 (rule), T5 |
 | R6 | D2 | T12 |
 | R7 | D2 | T5 (plain), T12 |
@@ -337,10 +337,10 @@ The game loads about 4.8 MB of assets today, so 120 KB more stays under the 6 MB
 | R14 | D4 | T1a (stone), T8 (gust and bird) |
 | R15 | D3, D4 | T1a, T1b, T8 |
 | R16 | D4 | T1b |
-| R17 | D5 | T4 (surprise), T7 (wind) |
+| R17 | D5 | T4 (surprise), T7b (wind) |
 | R18 | D5 | T4 |
-| R19 | D3, D6 | T3 (files), T1b and T8 (when), T7 (played) |
+| R19 | D3, D6 | T3 (files), T1b and T8 (when), T7b (played) |
 | R20 | D6 | T9, T10 |
-| R21 | D6 | T1b (`warm`), T7, T11 |
+| R21 | D6 | T1b (`warm`), T7b, T11 |
 | R22 | D6 | T3 |
 | R23 | D6 | the final check of the epic; T9 and T10 report what they measure |

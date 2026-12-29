@@ -14,13 +14,14 @@ import {
 
 const x = YARD.width / 2;
 const z = YARD.length / 2;
+const EDGE = 8;
 const outerX = x + FENCE_POST_WIDTH / 2;
 const outerZ = z + FENCE_POST_WIDTH / 2;
 
-function screen(width: number, height: number) {
+function screen(width: number, height: number, stepBack = 1) {
   const framing = frame(width, height, keptClear(width, height));
   const camera = new PerspectiveCamera(CAMERA_FOV_DEGREES, width / height, 0.5, 500);
-  camera.position.copy(framing.position);
+  camera.position.copy(framing.target).lerp(framing.position as Vector3, 1 / stepBack);
   camera.lookAt(framing.target.x, framing.target.y, framing.target.z);
   camera.updateMatrixWorld();
   const pixel = (px: number, py: number, pz: number) => {
@@ -31,16 +32,20 @@ function screen(width: number, height: number) {
 }
 
 const WINDOWS = [
-  [375, 667, 'short'],
-  [667, 375, 'long'],
-  [768, 1024, 'short'],
-  [1440, 900, 'long'],
-  [1024, 1366, 'short'],
-  [2560, 1440, 'long'],
-  [3840, 2160, 'long'],
+  [375, 667, 'short', 1],
+  [667, 375, 'long', 1],
+  [768, 1024, 'short', 1.2],
+  [1440, 900, 'long', 1.2],
+  [1024, 1366, 'short', 1.2],
+  [2560, 1440, 'long', 1.2],
+  [3840, 2160, 'long', 1.2],
+  [480, 854, 'short', 1],
+  [600, 960, 'short', 1.1],
+  [960, 600, 'long', 1.1],
+  [720, 1280, 'short', 1.2],
 ] as const;
 
-describe.each(WINDOWS)('a %i by %i window', (width, height, side) => {
+describe.each(WINDOWS)('a %i by %i window', (width, height, side, stepBack) => {
   const { framing, pixel } = screen(width, height);
 
   it('looks from the side that puts the long side of the yard along the window', () => {
@@ -49,19 +54,30 @@ describe.each(WINDOWS)('a %i by %i window', (width, height, side) => {
     expect(along).toBeCloseTo(0);
   });
 
-  it('shows ground, fence and farmer whole below the room kept for text, and fills the room it has', () => {
+  const roomAround = (at: typeof pixel) => {
     const points = [-outerX, outerX].flatMap((px) =>
       [-outerZ, outerZ].flatMap((pz) =>
-        [0, FENCE_HEIGHT, FARMER_HEIGHT].map((py) => pixel(px, py, pz)),
+        [0, FENCE_HEIGHT, FARMER_HEIGHT].map((py) => at(px, py, pz)),
       ),
     );
-    const left = Math.min(...points.map((p) => p.x));
-    const right = width - Math.max(...points.map((p) => p.x));
-    const top = Math.min(...points.map((p) => p.y)) - keptClear(width, height);
-    const bottom = height - Math.max(...points.map((p) => p.y));
+    return {
+      left: Math.min(...points.map((p) => p.x)),
+      right: width - Math.max(...points.map((p) => p.x)),
+      top: Math.min(...points.map((p) => p.y)) - keptClear(width, height),
+      bottom: height - Math.max(...points.map((p) => p.y)),
+    };
+  };
+
+  it('shows ground, fence and farmer whole and centred below the room kept for text', () => {
+    const { left, right, top, bottom } = roomAround(pixel);
     expect(Math.min(left, right, top, bottom)).toBeGreaterThan(0);
-    expect(Math.min(left + right, top + bottom)).toBeLessThan(20);
     expect(Math.abs(top - bottom)).toBeLessThan(2);
+  });
+
+  it(`stands ${stepBack} times as far away as where the yard fills the room it has`, () => {
+    const { left, right, top, bottom } = roomAround(screen(width, height, stepBack).pixel);
+    const spare = Math.min(left + right, top + bottom);
+    expect(Math.abs(spare - 2 * EDGE)).toBeLessThan(0.015 * Math.min(width, height));
   });
 });
 

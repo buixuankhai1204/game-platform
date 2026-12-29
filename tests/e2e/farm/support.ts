@@ -8,11 +8,21 @@ import {
   SMALLEST_TEXT_PX,
   YARD,
 } from '../../../src/logic/hens/rules';
+import type { SurpriseKind } from '../../../src/logic/hens/surprises';
 
 export interface Placed {
   x: number;
   z: number;
   screen: { x: number; y: number };
+}
+
+export interface SeenSurprise {
+  kind: SurpriseKind;
+  seconds: number;
+  child?: Placed & { y: number };
+  stone?: Placed & { y: number };
+  gust?: Placed & { y: number };
+  bird?: Placed & { y: number };
 }
 
 export interface FarmState {
@@ -33,6 +43,8 @@ export interface FarmState {
   rings: { white: number | null; red: number | null; yellow: number[] };
   quality: 'full' | 'lighter';
   milliseconds: number;
+  surprise: SeenSurprise | null;
+  running: number[];
 }
 
 export async function state(page: Page): Promise<FarmState> {
@@ -48,8 +60,12 @@ export async function loaded(page: Page) {
     .toBe('Playing');
 }
 
-export async function open(page: Page, quality: 'full' | 'lighter' = 'lighter') {
-  await page.goto(`/?quality=${quality}`);
+export async function open(
+  page: Page,
+  quality: 'full' | 'lighter' = 'lighter',
+  surprise: SurpriseKind | 'none' = 'none',
+) {
+  await page.goto(`/?quality=${quality}&surprise=${surprise}`);
   await loaded(page);
 }
 

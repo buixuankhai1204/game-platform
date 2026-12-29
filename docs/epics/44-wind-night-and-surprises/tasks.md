@@ -6,22 +6,25 @@
 |---|---|---|---|---|---|---|---|---|
 | T1a | Make frightened hens run | gameplay | logic | — | 1 | S | — | #46 |
 | T1b | Scatter the hens when a stone lands | gameplay | scene | T1a | 2 | M | game-reviewer | #48 |
+| T1c | Turn running hens the way they run | gameplay | logic | T1b | 3 | S | game-reviewer | #65 |
+| T1d | Free the walking tests from drawing speed | gameplay | logic | — | 1 | S | — | #66 |
 | T2 | Decide wind, light and where plants stand | gameplay | logic | — | 1 | M | game-reviewer | #47 |
 | T3 | Make the sounds of stone, gust and bird | assets | asset | — | 1 | S | asset-reviewer | #49 |
 | T4 | Let stones come by chance | gameplay | logic | T1b | 3 | S | game-reviewer | #50 |
 | T5 | Bring evening and night by level | gameplay | scene | T1b, T2 | 3 | M | game-reviewer | #51 |
 | T6 | Let a child throw the stone | gameplay | scene | T1b | 3 | M | game-reviewer | #52 |
-| T7 | Plant a plain garden that sways | gameplay | scene | T3, T5 | 4 | M | game-reviewer | #53 |
+| T7a | Build plain plants and their sway | gameplay | scene | T2 | 2 | M | — | #62 |
+| T7b | Plant a plain garden that sways | gameplay | scene | T3, T5, T7a | 4 | M | game-reviewer | #53 |
 | T8 | Send a gust and a bird over the yard | gameplay | scene | T4 | 4 | M | game-reviewer | #55 |
-| T9 | Grow real trees and bushes | gameplay | scene | T7, T8 | 5 | M | game-reviewer | #54 |
-| T10 | Grow real grass | gameplay | scene | T7, T8 | 5 | S | game-reviewer | #56 |
-| T11 | Give the gust its leaves and the bird its wings | gameplay | scene | T7, T8 | 5 | M | game-reviewer | #57 |
+| T9 | Grow real trees and bushes | gameplay | scene | T7b, T8 | 5 | M | game-reviewer | #54 |
+| T10 | Grow real grass | gameplay | scene | T7b, T8 | 5 | S | game-reviewer | #56 |
+| T11 | Give the gust its leaves and the bird its wings | gameplay | scene | T7b, T8 | 5 | M | game-reviewer | #57 |
 | T12 | Light the night with a moon and a lantern | gameplay | scene | T9, T10 | 6 | M | game-reviewer | #58 |
 
 Kinds: `logic`, `scene`, `level`, `asset`, `tooling`, `docs`. `verifier` and `code-reviewer` always run.
 
 T1b is the first that can be played: with `?surprise=stone` hens scatter from a plain stone. After it, `src/farm/main.ts`
-and `src/farm/view.ts` change only in T5 and T7, one after the other. T7 puts plain shapes in place of the real
+and `src/farm/view.ts` change only in T5 and T7b, one after the other. T7a puts plain shapes in place of the real
 ones, so that each of T9, T10 and T11 has files of its own. T12 comes last because it measures hens against the
 real trees and grass; its lantern can be started earlier.
 
@@ -73,6 +76,37 @@ a unit test takes at most a second: split it by seed, count of hens and kind of 
 - **Evidence:** `stone-before-375`, `stone-after-375`, `stone-30-hens`
 - **Out of scope:** surprises by chance, the end of a round, the child's looks, playing sounds, gust, bird
 
+## T1c - Turn running hens the way they run
+
+- **Goal:** a frightened hen is drawn facing the way she runs, not sliding sideways.
+- **Requirements:** R13
+- **Flows:** D4
+- **Skill:** none
+- **Files:** `src/logic/hens/gait.ts`, `tests/unit/hens/gait.test.ts`, `tests/e2e/farm/scatter.spec.ts` (new)
+- **Done when:**
+  - [ ] in simulated scatters with 6 and with 30 hens, near a fence and in the middle, a running hen is drawn more
+        than 45 degrees off her way at most 5% of the time, leaving out her first 0.2 seconds (before: 19 to 33%)
+  - [ ] a hen that is not frightened is drawn as before
+  - [ ] numbered pictures 0.1 seconds apart of a scatter near a fence show it
+- **Verify:** `npm run check`, `npm run test:e2e`
+- **Evidence:** `running-near-fence`
+- **Out of scope:** how hens move; only how they are drawn
+
+## T1d - Free the walking tests from drawing speed
+
+- **Goal:** a walking test passes or fails for what the farmer does, never for how fast the machine draws.
+- **Requirements:** R23
+- **Flows:** none
+- **Skill:** testing
+- **Files:** `tests/e2e/farm/walk.spec.ts`
+- **Done when:**
+  - [ ] walking tests that wait for game time to pass skip drawing, except when evidence is taken
+  - [ ] `the up arrow walks up the screen to the fence` passes on a slowed processor that failed it before
+  - [ ] they still fail when the farmer stops short of the fence
+- **Verify:** `npm run check`, `npm run test:e2e`
+- **Evidence:** none (only a test changes)
+- **Out of scope:** the game; other test files, which are reported if they share the weakness
+
 ## T2 - Decide wind, light and where plants stand
 
 - **Goal:** the rules for wind, light by level and planting exist and are proven, and large windows show more
@@ -114,7 +148,7 @@ a unit test takes at most a second: split it by seed, count of hens and kind of 
   - [ ] `SOUND_NAMES` holds the three new names, spelled `stone`, `gust` and `bird`
   - [ ] a blocked sound still leaves the game playing, and the 6 MB test passes
 - **Verify:** `npm run check`, `npm run test:e2e`
-- **Evidence:** none (nothing to see; T7 plays them)
+- **Evidence:** none (nothing to see; T7b plays them)
 - **Out of scope:** when the sounds are played
 
 ## T4 - Let stones come by chance
@@ -174,29 +208,49 @@ a unit test takes at most a second: split it by seed, count of hens and kind of 
   seconds apart)
 - **Out of scope:** `src/farm/surprises.ts`, `src/logic/hens/surprises.ts`, which T4 changes at the same time
 
-## T7 - Plant a plain garden that sways
+## T7a - Build plain plants and their sway
+
+- **Goal:** cones, blades and the shader change that leans them exist, proven by unit tests, not yet in the scene.
+- **Requirements:** R2, R4
+- **Flows:** D1
+- **Skill:** three
+- **Files:** `src/farm/nature.ts` (new), `src/farm/sway.ts` (new), `src/farm/trees.ts` (new),
+  `src/farm/grass.ts` (new), `tests/unit/farm/nature.test.ts` (new)
+- **Done when:**
+  - [ ] trees are plain cones and tufts plain blades, placed by `planting.ts`, inside the size it gives them
+  - [ ] `sway.ts` takes a lean and a flutter for each vertex, and bends a plant and its shadow alike
+  - [ ] a gust reaches plants downwind later, and none leans further than its `sway`
+  - [ ] `nature.ts` hands wind and picture to trees and grass, and T9 to T11 need not change it or `sway.ts`
+- **Verify:** `npm run check`, `npm run test:e2e`
+- **Evidence:** none (nothing a player can see before T7b)
+- **Out of scope:** everything in the scene, shadows' reach, sounds
+
+## T7b - Plant a plain garden that sways
 
 - **Goal:** plain trees and grass stand round the yard and sway, and surprises are heard.
 - **Requirements:** R4, R17 (wind), R19 (played), R21
 - **Flows:** D1, D3 (sound), D5, D6
 - **Skill:** three
 - **Files:** `src/farm/main.ts`, `src/farm/view.ts`, `src/farm/scenery.ts` (reach of the shadow camera),
-  `src/farm/nature.ts` (new), `src/farm/sway.ts` (new), `src/farm/trees.ts` (new), `src/farm/grass.ts` (new),
   `tests/e2e/farm/nature.spec.ts` (new), `tests/e2e/farm/quality.spec.ts`, `tests/e2e/farm/support.ts`,
-  `tests/e2e/farm/yard.spec.ts` (if its colour check needs the new shade)
+  `tests/e2e/farm/yard.spec.ts` (if its colour check needs the new shade), `tests/unit/farm/nature.test.ts`,
+  `tests/unit/farm/trees.test.ts` (new), `tests/unit/farm/grass.test.ts` (new), `tests/e2e/farm/models.spec.ts`
+  (if the garden slows it)
 - **Done when:**
-  - [ ] trees are plain cones and tufts plain blades, placed by `planting.ts`; both sway, and so do the trees'
-        shadows
-  - [ ] `sway.ts` takes a lean and a flutter for each vertex
-  - [ ] the wind given to `sway.ts` takes the seconds into a gust, and a gust reaches plants downwind later
+  - [ ] the garden of T7a stands in the scene and moves with the wind's time, in a gust too
   - [ ] the shadow camera reaches every tree whose shadow can be seen, and hens' shadows look as sharp as before
         side by side
+  - [ ] a browser test runs the sway shader: a gust reaches a downwind plant later than an upwind one, and no
+        plant moves further than its `sway`
   - [ ] pausing stops the wind's time, resuming goes on from it
   - [ ] a surprise that reports a sound plays the one of its name; with sounds blocked it still happens
-  - [ ] `nature.ts` hands wind and picture to trees and grass, and T9 to T11 need not change it
   - [ ] no shader program is linked after "Playing" in a round at night with a stone
   - [ ] `quality.spec.ts` counts the soft spots of hens and farmer only, whatever plants add
   - [ ] the state holds `wind`
+  - [ ] tests that must draw while game time passes (`models.spec.ts`: a pick and then a repeat) still pass with the
+        garden drawn on a machine as slow as CI at its slowest, about one frame a second in a wide window
+  - [ ] unit tests about trees alone stand in `trees.test.ts` and about grass alone (the lighter picture's share) in
+        `grass.test.ts`; `nature.test.ts` keeps only what holds for every plant, so T9 and T10 need not change it
 - **Verify:** `npm run check`, `npm run test:e2e`
 - **Evidence:** `garden-375`, `garden-wide`, `hen-shadow-before-after`
 - **Out of scope:** real leaves and blades; gust and bird, which T8 builds at the same time
@@ -218,7 +272,7 @@ a unit test takes at most a second: split it by seed, count of hens and kind of 
   - [ ] a few plain flakes and a plain cross are seen for leaves and bird
 - **Verify:** `npm run check`, `npm run test:e2e`
 - **Evidence:** `gust-plain`, `bird-plain-375`
-- **Out of scope:** `src/farm/main.ts` and `src/farm/view.ts`, which T7 changes at the same time; bending trees,
+- **Out of scope:** `src/farm/main.ts` and `src/farm/view.ts`, which T7b changes at the same time; bending trees,
   playing sounds, real leaves and wings
 
 ## T9 - Grow real trees and bushes
@@ -227,7 +281,7 @@ a unit test takes at most a second: split it by seed, count of hens and kind of 
 - **Requirements:** R1, R2, R4, R20 (trees)
 - **Flows:** D1, D6
 - **Skill:** three
-- **Files:** `src/farm/trees.ts`, `tests/unit/farm/trees.test.ts` (new),
+- **Files:** `src/farm/trees.ts`, `tests/unit/farm/trees.test.ts`,
   `tests/e2e/farm/trees.spec.ts` (new), `tests/e2e/farm/yard.spec.ts` (if its colour check needs the new shade)
 - **Done when:**
   - [ ] trunk, crown and greens are as in the Look table, and no two trees look the same
@@ -247,7 +301,7 @@ a unit test takes at most a second: split it by seed, count of hens and kind of 
 - **Requirements:** R2 (grass inside), R4, R20 (grass)
 - **Flows:** D1, D6
 - **Skill:** three
-- **Files:** `src/farm/grass.ts`, `tests/unit/farm/grass.test.ts` (new), `tests/e2e/farm/grass.spec.ts` (new)
+- **Files:** `src/farm/grass.ts`, `tests/unit/farm/grass.test.ts`, `tests/e2e/farm/grass.spec.ts` (new)
 - **Done when:**
   - [ ] tufts have several blades of different green that match the ground they stand on, by day and at night
   - [ ] blades stay inside the size `planting.ts` gives them, and those inside the fence hide no ring
@@ -300,3 +354,6 @@ a unit test takes at most a second: split it by seed, count of hens and kind of 
 ## Change log
 
 - 2026-12-29: T1 was split into T1a and T1b before the build, as its section foresaw. Waves after it moved by one.
+- 2026-12-29: T7 was split into T7a (new files) and T7b (in the scene) at its builder's advice, as it passed 400 lines.
+- 2026-12-29: T1c was added. T1b's pictures showed running hens facing sideways, since the drawn hen follows quick turns late.
+- 2026-12-29: T1d was added. The epic branch failed CI once: at one frame a second a walk did not end within 5 seconds.
