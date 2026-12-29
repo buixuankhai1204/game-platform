@@ -11,7 +11,8 @@ its process id when done. Drive it with a Playwright script (`channel: 'chrome'`
 A script
 outside the checkout imports it by path:
 `import { chromium } from '<checkout>/node_modules/@playwright/test/index.mjs'`.
-`document.body.dataset.state` holds the game state, so wait on that, not on time.
+`document.body.dataset.state` holds the game state, so wait on that, not on time. For the server, check every
+half second whether it answers.
 
 1. Load it (the coin room is at `coin-room.html`). Read the console: a Phaser warning usually means an
    asset or layer did not load, a Three.js one a shader, texture or deprecated call.
