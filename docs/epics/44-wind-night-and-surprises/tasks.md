@@ -217,7 +217,8 @@ a unit test takes at most a second: split it by seed, count of hens and kind of 
 - **Skill:** three
 - **Files:** `src/farm/main.ts`, `src/farm/view.ts`, `src/farm/scenery.ts` (reach of the shadow camera),
   `tests/e2e/farm/nature.spec.ts` (new), `tests/e2e/farm/quality.spec.ts`, `tests/e2e/farm/support.ts`,
-  `tests/e2e/farm/yard.spec.ts` (if its colour check needs the new shade)
+  `tests/e2e/farm/yard.spec.ts` (if its colour check needs the new shade), `tests/unit/farm/nature.test.ts`,
+  `tests/unit/farm/trees.test.ts` (new), `tests/unit/farm/grass.test.ts` (new)
 - **Done when:**
   - [ ] the garden of T7a stands in the scene and moves with the wind's time, in a gust too
   - [ ] the shadow camera reaches every tree whose shadow can be seen, and hens' shadows look as sharp as before
@@ -229,6 +230,8 @@ a unit test takes at most a second: split it by seed, count of hens and kind of 
   - [ ] no shader program is linked after "Playing" in a round at night with a stone
   - [ ] `quality.spec.ts` counts the soft spots of hens and farmer only, whatever plants add
   - [ ] the state holds `wind`
+  - [ ] unit tests about trees alone stand in `trees.test.ts` and about grass alone (the lighter picture's share) in
+        `grass.test.ts`; `nature.test.ts` keeps only what holds for every plant, so T9 and T10 need not change it
 - **Verify:** `npm run check`, `npm run test:e2e`
 - **Evidence:** `garden-375`, `garden-wide`, `hen-shadow-before-after`
 - **Out of scope:** real leaves and blades; gust and bird, which T8 builds at the same time
@@ -259,7 +262,7 @@ a unit test takes at most a second: split it by seed, count of hens and kind of 
 - **Requirements:** R1, R2, R4, R20 (trees)
 - **Flows:** D1, D6
 - **Skill:** three
-- **Files:** `src/farm/trees.ts`, `tests/unit/farm/trees.test.ts` (new),
+- **Files:** `src/farm/trees.ts`, `tests/unit/farm/trees.test.ts`,
   `tests/e2e/farm/trees.spec.ts` (new), `tests/e2e/farm/yard.spec.ts` (if its colour check needs the new shade)
 - **Done when:**
   - [ ] trunk, crown and greens are as in the Look table, and no two trees look the same
@@ -279,7 +282,7 @@ a unit test takes at most a second: split it by seed, count of hens and kind of 
 - **Requirements:** R2 (grass inside), R4, R20 (grass)
 - **Flows:** D1, D6
 - **Skill:** three
-- **Files:** `src/farm/grass.ts`, `tests/unit/farm/grass.test.ts` (new), `tests/e2e/farm/grass.spec.ts` (new)
+- **Files:** `src/farm/grass.ts`, `tests/unit/farm/grass.test.ts`, `tests/e2e/farm/grass.spec.ts` (new)
 - **Done when:**
   - [ ] tufts have several blades of different green that match the ground they stand on, by day and at night
   - [ ] blades stay inside the size `planting.ts` gives them, and those inside the fence hide no ring
