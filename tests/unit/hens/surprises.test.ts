@@ -1,9 +1,14 @@
 import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { FARMER_START, startingFlock, stepFlock } from '../../../src/logic/hens/flock';
-import { frighten, isFrightened } from '../../../src/logic/hens/fright-stand-in';
+import {
+  FARMER_START,
+  frighten,
+  isFrightened,
+  startingFlock,
+  stepFlock,
+} from '../../../src/logic/hens/flock';
 import { CAMERA_FOV_DEGREES, frame, keptClear } from '../../../src/logic/hens/framing';
-import { YARD } from '../../../src/logic/hens/rules';
+import { HUD_BAR_PX, YARD } from '../../../src/logic/hens/rules';
 import {
   askedSurprise,
   CHILD_BEHIND_FENCE,
@@ -158,7 +163,7 @@ const WINDOWS = [
   [1440, 900],
 ] as const;
 
-it.each(WINDOWS)('keeps child and stone below the top bar at %i by %i', (width, height) => {
+function eye(width: number, height: number) {
   const { side, position, target } = frame(width, height, keptClear(width, height));
   const camera = new PerspectiveCamera(CAMERA_FOV_DEGREES, width / height, 0.5, 500);
   camera.position.copy(position);
@@ -168,6 +173,29 @@ it.each(WINDOWS)('keeps child and stone below the top bar at %i by %i', (width, 
     const at = new Vector3(x, y, z).project(camera);
     return { x: ((at.x + 1) / 2) * width, y: ((1 - at.y) / 2) * height };
   };
+  return { side, seen };
+}
+
+it.each(WINDOWS)('throws low enough to stay below the top bar at %i by %i', (width, height) => {
+  const { side, seen } = eye(width, height);
+  const begun = run({ ...start('stone'), wait: 0 }, STEP, { side }).surprises.going!;
+  const far = { x: YARD.width / 2 - 0.3, z: YARD.length / 2 - 0.3 };
+  for (const x of [-far.x, 0, far.x]) {
+    for (const z of [-far.z, 0, far.z]) {
+      for (let seconds = STONE_SECONDS.throws; seconds < STONE_SECONDS.gone; seconds += 0.02) {
+        const { stone } = whereabouts({ ...begun, seconds, to: { x, z } });
+        const at = seen(stone!);
+        expect(at.y).toBeGreaterThan(HUD_BAR_PX);
+        expect(at.y).toBeLessThan(height);
+        expect(at.x).toBeGreaterThan(0);
+        expect(at.x).toBeLessThan(width);
+      }
+    }
+  }
+});
+
+it.each(WINDOWS)('keeps child and stone below the top bar at %i by %i', (width, height) => {
+  const { side, seen } = eye(width, height);
   for (let seed = 1; seed <= 20; seed++) {
     const random = seeded(seed);
     const hens = startingFlock(6, random);

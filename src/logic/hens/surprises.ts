@@ -1,4 +1,4 @@
-import type { Scare } from './fright-stand-in';
+import type { Scare } from './flock';
 import type { Point3, ViewSide } from './framing';
 import { YARD } from './rules';
 import type { Spot } from './steering';

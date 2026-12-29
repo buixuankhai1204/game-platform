@@ -1,5 +1,11 @@
-import { FARMER_START, startingFlock, stepFlock, type Hen } from '../logic/hens/flock';
-import { frighten, isFrightened } from '../logic/hens/fright-stand-in';
+import {
+  FARMER_START,
+  frighten,
+  isFrightened,
+  startingFlock,
+  stepFlock,
+  type Hen,
+} from '../logic/hens/flock';
 import {
   advance,
   levelReached,
