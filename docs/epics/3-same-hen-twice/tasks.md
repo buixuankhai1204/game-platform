@@ -19,6 +19,7 @@
 | T13 | Walk round hens and keep big flocks calm | gameplay | scene | T12 | 10 | M | game-reviewer | #33 |
 | T14 | Warm earth, smooth rails and lighter models | gameplay | scene | T12 | 10 | M | game-reviewer | #34 |
 | T15 | Walk with WASD as well as the arrow keys | gameplay | scene | T13 | 11 | S | game-reviewer | #37 |
+| T16 | Keep a close-up test from running out of time on GitHub | test | none | T15 | 12 | S | code-reviewer | #40 |
 
 Kinds: `logic`, `scene`, `level`, `asset`, `tooling`, `docs`. `verifier` and `code-reviewer` always run.
 
@@ -364,6 +365,20 @@ game live in `tests/e2e/farm/`, sharing `tests/e2e/farm/support.ts`.
 - **Verify:** `npm run check`, `npm run test:e2e`
 - **Evidence:** `hint-375`
 - **Out of scope:** the coin room, a menu to change keys
+
+## T16 - Keep a close-up test from running out of time on GitHub
+
+- **Goal:** the last run before the epic is handed over is green for a reason, not by luck.
+- **Requirements:** none; a finding of the final check
+- **Flows:** none
+- **Skill:** testing
+- **Files:** `tests/e2e/farm/models.spec.ts`
+- **Done when:**
+  - [ ] the close-up test looks for its hen without drawing, and then really draws her and the farmer
+  - [ ] it takes about the same time whichever way the hens stand at the start
+- **Verify:** `npm run check`, `npm run test:e2e`
+- **Evidence:** none
+- **Out of scope:** the game itself
 
 ## Change log
 

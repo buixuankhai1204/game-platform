@@ -17,6 +17,8 @@ import {
   type Placed,
 } from './support';
 
+test.describe.configure({ timeout: 90_000 });
+
 const sideOn = (hens: FarmState['hens']) =>
   (hens as unknown as (Placed & { heading: number })[])
     .filter((hen) => Math.abs(Math.cos(hen.heading)) > 0.9)
@@ -45,26 +47,36 @@ const holdDrawing = (page: Page) =>
     }
   });
 
+async function drawNow(page: Page) {
+  await page.evaluate(() => Object.assign(window, { drawing: true }));
+  await page.clock.runFor(50);
+  await page.evaluate(() => Object.assign(window, { drawing: false }));
+}
+
 test.describe('close up', () => {
   test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
 
   test('draws a hen and the farmer without complaint', async ({ page }) => {
-    test.slow();
     const problems = watchForProblems(page);
     await page.clock.install();
+    await holdDrawing(page);
     await open(page);
     await page.clock.pauseAt(Date.now() + 60_000);
+    await drawNow(page);
     await closeUp(page, 'farmer-close', (await state(page)).farmer, 120, 150);
+    let hen: Placed | undefined;
     await expect(async () => {
       await page.clock.runFor(200);
       expect(sideOn((await state(page)).hens)).toBeDefined();
-    }).toPass();
-    await closeUp(page, 'hen-close', sideOn((await state(page)).hens)!, 110, 100);
+      await drawNow(page);
+      hen = sideOn((await state(page)).hens);
+      expect(hen).toBeDefined();
+    }).toPass({ intervals: [50] });
+    await closeUp(page, 'hen-close', hen!, 110, 100);
     expect(problems).toEqual([]);
   });
 
   test('draws a pecking hen without complaint', async ({ page }) => {
-    test.slow();
     const problems = watchForProblems(page);
     await page.addInitScript(() => {
       let seed = 1;
@@ -101,7 +113,6 @@ test.describe('close up', () => {
   });
 
   test('walks the farmer a step between one picture and the next', async ({ page }) => {
-    test.slow();
     const problems = watchForProblems(page);
     await page.clock.install();
     await open(page);
@@ -123,7 +134,6 @@ test.describe('close up', () => {
 });
 
 test('a pick and then a repeat are really drawn in a small window', async ({ page }) => {
-  test.slow();
   await page.setViewportSize({ width: 320, height: 480 });
   const problems = watchForProblems(page);
   await open(page);
@@ -138,7 +148,6 @@ test('a pick and then a repeat are really drawn in a small window', async ({ pag
 test('a picked hen is back on the ground as soon as she must look like the rest', async ({
   page,
 }) => {
-  test.slow();
   await page.setViewportSize({ width: 375, height: 667 });
   const problems = watchForProblems(page);
   if (!process.env.EVIDENCE_DIR) await skipDrawing(page);
