@@ -13,17 +13,19 @@ import {
 import type { Spot } from '../logic/hens/steering';
 import { STONE_SECONDS, STONE_WIDTH, whereabouts } from '../logic/hens/surprises';
 import { childHeading, createChild } from './child-model';
+import { grain } from './hen-model';
 import { createSpot, flatSquare, softCircle } from './spots';
 import type { SurprisePart } from './surprises';
 
-export const STONE_LEAST_PX = 10;
+export const STONE_LEAST_PX = 8;
 
 const { stands, throws, lands } = STONE_SECONDS;
-const GROWS_SECONDS = 0.12;
+const GROWS = { from: throws + 0.1, until: throws + 0.45 };
+const TUMBLE = 11;
 const SHRINKS = { from: lands + 0.6, until: lands + 1.1 };
 const DUST = { seconds: 0.8, puffs: 16, out: 0.6, up: 0.35, from: 0.3, to: 0.75, opacity: 0.8 };
 const UNDER_CHILD = 0.55;
-const UNDER_STONE = 0.3;
+const UNDER_STONE = 1.8 * STONE_WIDTH;
 
 const share = (seconds: number, from: number, until: number) =>
   Math.min(Math.max((seconds - from) / (until - from), 0), 1);
@@ -64,8 +66,23 @@ function createDust() {
   };
 }
 
+const ONTO_VIEW = new Vector3();
+
+function roughStone() {
+  const geometry = new IcosahedronGeometry(STONE_WIDTH / 2, 1);
+  const at = geometry.getAttribute('position');
+  for (let i = 0; i < at.count; i++) {
+    const [x, y, z] = [at.getX(i), at.getY(i), at.getZ(i)].map((each) => each / STONE_WIDTH);
+    const dent =
+      0.86 + 0.28 * grain(Math.round(x! * 50) + Math.round(y! * 50) * 7, Math.round(z! * 50));
+    at.setXYZ(i, at.getX(i) * dent * 1.12, at.getY(i) * dent * 0.8, at.getZ(i) * dent * 0.95);
+  }
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
 export function growthOnScreen(camera: PerspectiveCamera, windowHeight: number, at: Vector3) {
-  const depth = -at.clone().applyMatrix4(camera.matrixWorldInverse).z;
+  const depth = -ONTO_VIEW.copy(at).applyMatrix4(camera.matrixWorldInverse).z;
   const pixelsWide =
     (STONE_WIDTH * camera.projectionMatrix.elements[5]! * windowHeight) / 2 / depth;
   return Math.max(STONE_LEAST_PX / pixelsWide, 1);
@@ -77,10 +94,10 @@ export function createStone(): SurprisePart {
   const underChild = createSpot(UNDER_CHILD);
   const underStone = createSpot(UNDER_STONE);
   const stone = new Mesh(
-    new IcosahedronGeometry(STONE_WIDTH / 2, 1),
+    roughStone(),
     new MeshStandardMaterial({
-      color: 0xf4ecdc,
-      emissive: 0x4a463c,
+      color: 0xc9c3b6,
+      emissive: 0x3a3833,
       roughness: 0.9,
       flatShading: true,
     }),
@@ -97,6 +114,8 @@ export function createStone(): SurprisePart {
     stone.scale.setScalar(size);
     stone.position.y = Math.max(place.y, (STONE_WIDTH / 2) * size);
     stone.updateMatrixWorld();
+    underStone.scale.set(UNDER_STONE * size, 1, UNDER_STONE * size);
+    underStone.updateMatrixWorld();
   };
   const object = new Group();
   object.add(underChild, underStone, child.object, stone, dust.mesh);
@@ -123,10 +142,12 @@ export function createStone(): SurprisePart {
       });
       object.updateMatrixWorld(true);
       place.copy(places.stone ?? child.hand());
-      grown = places.stone ? share(seconds, throws, throws + GROWS_SECONDS) : 0;
+      grown = places.stone ? share(seconds, GROWS.from, GROWS.until) : 0;
       left = 1 - share(seconds, SHRINKS.from, SHRINKS.until);
       stone.visible = left > 0;
       stone.position.copy(place);
+      const turned = (Math.min(seconds, lands) - throws) * TUMBLE;
+      stone.rotation.set(turned, turned * 0.4, 0);
       dust.show(place, seconds - lands);
       underChild.visible = picture === 'lighter';
       underChild.position.setX(at.x).setZ(at.z);

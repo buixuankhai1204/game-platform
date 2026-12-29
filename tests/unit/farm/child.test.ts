@@ -1,14 +1,27 @@
-import { Box3, Matrix4, Mesh, PerspectiveCamera, SkinnedMesh, Vector3 } from 'three';
+import {
+  Box3,
+  Mesh,
+  PerspectiveCamera,
+  Scene,
+  SkinnedMesh,
+  Vector3,
+  type Vector2,
+  type WebGLRenderer,
+} from 'three';
 import { expect, it } from 'vitest';
 import { CHILD_STRIDE, childHeading, childPose, createChild } from '../../../src/farm/child-model';
 import { createStone, growthOnScreen, STONE_LEAST_PX } from '../../../src/farm/stone';
+import { YARD } from '../../../src/logic/hens/rules';
 import {
+  CHILD_BEHIND_FENCE,
   CHILD_HAND,
   CHILD_HEIGHT,
   STONE_WIDTH,
   whereabouts,
   type Surprise,
 } from '../../../src/logic/hens/surprises';
+
+type Rest = Parameters<Mesh['onBeforeRender']> extends [unknown, ...infer Others] ? Others : never;
 
 const FRAME = 1 / 60;
 const THROWS = 2;
@@ -49,7 +62,7 @@ it('keeps a foot that is on the ground in its place while the child walks over i
 });
 
 it('takes the arm back before the throw and lets go where the stone starts', () => {
-  const back = shown(1.7).hand();
+  const back = shown(1.7).hand().clone();
   expect(back.z).toBeLessThan(-0.2);
   expect(back.y).toBeGreaterThan(0.9);
 
@@ -66,9 +79,9 @@ it('takes the arm back before the throw and lets go where the stone starts', () 
 });
 
 it('moves the hand without a jump at any moment', () => {
-  let last = shown(0, 1).hand();
+  let last = shown(0, 1).hand().clone();
   for (let seconds = FRAME; seconds < GONE; seconds += FRAME) {
-    const next = shown(seconds, 1).hand();
+    const next = shown(seconds, 1).hand().clone();
     expect(next.distanceTo(last), `at ${seconds.toFixed(2)} seconds`).toBeLessThan(0.12);
     last = next;
   }
@@ -94,13 +107,26 @@ const thrown = (seconds: number): Surprise => ({
   way: 0.8,
 });
 
-it('lets the stone go from the hand, however far to the side it is thrown', () => {
-  const { from, to } = thrown(THROWS);
-  const [yard, target] = [0, Math.atan2(to!.x - from.x, to!.z - from.z)];
-  const facing = childHeading(THROWS, { coming: 0.8, yard, target });
-  child.show({ ...from, heading: facing, aim: target, seconds: THROWS, walked: 0 });
-  child.object.updateMatrixWorld(true);
-  expect(child.hand().distanceTo(whereabouts(thrown(THROWS)).stone as Vector3)).toBeLessThan(0.01);
+it('lets the stone go from the hand, wherever in the yard it is thrown', () => {
+  const [across, along] = [YARD.width / 2, YARD.length / 2];
+  const stands = [
+    ...[-0.25, 0.25].map((x) => ({ x, z: -along - CHILD_BEHIND_FENCE })),
+    ...[-0.25, 0.25].map((z) => ({ x: -across - CHILD_BEHIND_FENCE, z })),
+  ];
+  const shares = [-0.94, -0.5, 0, 0.5, 0.94];
+  const landings = shares.flatMap((x) => shares.map((z) => ({ x: x * across, z: z * along })));
+  for (const from of stands) {
+    const yard = Math.atan2(-from.x, -from.z);
+    for (const to of landings) {
+      const target = Math.atan2(to.x - from.x, to.z - from.z);
+      const heading = childHeading(THROWS, { coming: 0.8, yard, target });
+      child.show({ ...from, heading, aim: target, seconds: THROWS, walked: 0 });
+      child.object.updateMatrixWorld(true);
+      const { stone } = whereabouts({ ...thrown(THROWS), from, to });
+      const missed = child.hand().distanceTo(stone as Vector3);
+      expect(missed, `from ${from.x} ${from.z} to ${to.x} ${to.z}`).toBeLessThan(0.01);
+    }
+  }
 });
 
 it('turns the child from the way in to the yard, to the throw and back out', () => {
@@ -129,11 +155,30 @@ it('raises dust where the stone lands, shrinks the stone away and hides with the
   expect(part.object.visible).toBe(false);
 });
 
-it('draws the stone wider in a small window only', () => {
+function cameraAway(metres: number) {
   const camera = new PerspectiveCamera(40, 1, 0.5, 500);
-  camera.position.z = 20;
+  camera.position.z = metres;
   camera.updateMatrixWorld();
-  camera.matrixWorldInverse.copy(new Matrix4().copy(camera.matrixWorld).invert());
+  return camera;
+}
+
+it('widens the spot under the stone as the stone is drawn wider', () => {
+  const part = createStone();
+  const [, underStone, , stone] = part.object.children as Mesh[];
+  const drawn = (height: number) => {
+    part.show(thrown(2.6), 'lighter');
+    const renderer = { getSize: (size: Vector2) => size.set(height, height) };
+    const rest = [new Scene(), cameraAway(20), stone!.geometry, stone!.material, null] as const;
+    stone!.onBeforeRender(renderer as unknown as WebGLRenderer, ...(rest as unknown as Rest));
+    return { stone: stone!.scale.x, spot: underStone!.scale.x };
+  };
+  const [phone, wall] = [drawn(375), drawn(4000)];
+  expect(phone.stone).toBeGreaterThan(wall.stone * 1.5);
+  expect(phone.spot / wall.spot).toBeCloseTo(phone.stone / wall.stone);
+});
+
+it('draws the stone wider in a small window only', () => {
+  const camera = cameraAway(20);
   const place = new Vector3();
   const width = (height: number) => {
     const metres = STONE_WIDTH * growthOnScreen(camera, height, place);

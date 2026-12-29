@@ -6,6 +6,7 @@ import {
   Matrix4,
   MeshDepthMaterial,
   MeshStandardMaterial,
+  Quaternion,
   Skeleton,
   SkinnedMesh,
   SphereGeometry,
@@ -29,6 +30,7 @@ export interface ChildLook {
 }
 
 type Triple = [number, number, number];
+type Quad = [Vector3, Vector3, Vector3, Vector3];
 type Ease = (share: number) => number;
 type Key = [seconds: number, values: number[], ease?: Ease];
 
@@ -55,6 +57,7 @@ const HIP_HEIGHT = 0.49;
 const SHOULDER_HEIGHT = 0.37;
 const UPPER_ARM = 0.21;
 const FOREARM = 0.24;
+const TORSO_TURNS_ALONG = 0.75;
 
 const smooth: Ease = (t) => t * t * (3 - 2 * t);
 const even: Ease = (t) => t;
@@ -289,22 +292,25 @@ function jointed(
   return mesh;
 }
 
-const acrossFrom = (along: Vector3, towards: Vector3) =>
-  towards.clone().addScaledVector(along, -towards.dot(along)).normalize();
+const acrossFrom = (into: Vector3, along: Vector3) =>
+  into.addScaledVector(along, -into.dot(along)).normalize();
 
-const basis = (along: Vector3, across: Vector3) =>
-  new Matrix4().makeBasis(along, across, along.clone().cross(across));
+function createReach() {
+  const [straight, bent, across, third] = [0, 1, 2, 3].map(() => new Vector3()) as Quad;
+  const [own, turned] = [new Matrix4(), new Matrix4()];
 
-function reach(shoulder: Object3D, elbow: Object3D, hand: Vector3, pole: Vector3) {
-  const wanted = hand.clone().sub(shoulder.position);
-  const furthest = (UPPER_ARM + FOREARM) * 0.999;
-  const { knee: flex } = bend(0, Math.min(wanted.length(), furthest), UPPER_ARM, FOREARM);
-  elbow.rotation.x = -flex;
-  const straight = new Vector3(0, -UPPER_ARM - FOREARM * Math.cos(flex), FOREARM * Math.sin(flex));
-  const along = wanted.normalize();
-  const own = basis(straight.normalize(), acrossFrom(straight, new Vector3(0, -UPPER_ARM, -0.001)));
-  const turned = basis(along, acrossFrom(along, pole)).multiply(own.transpose());
-  shoulder.quaternion.setFromRotationMatrix(turned);
+  return (shoulder: Object3D, elbow: Object3D, hand: Vector3, pole: Vector3) => {
+    const along = hand.sub(shoulder.position);
+    const furthest = (UPPER_ARM + FOREARM) * 0.999;
+    const { knee: flex } = bend(0, Math.min(along.length(), furthest), UPPER_ARM, FOREARM);
+    elbow.rotation.x = -flex;
+    straight.set(0, -UPPER_ARM - FOREARM * Math.cos(flex), FOREARM * Math.sin(flex)).normalize();
+    acrossFrom(bent.set(0, -UPPER_ARM, -0.001), straight);
+    own.makeBasis(straight, bent, third.crossVectors(straight, bent)).transpose();
+    acrossFrom(across.copy(pole), along.normalize());
+    turned.makeBasis(along, across, third.crossVectors(along, across)).multiply(own);
+    shoulder.quaternion.setFromRotationMatrix(turned);
+  };
 }
 
 export function createChild() {
@@ -364,6 +370,9 @@ export function createChild() {
     mesh.customDepthMaterial = ownShadow;
   }
   const object = new Group().add(hips, ...meshes);
+  const reach = createReach();
+  const [wanted, towards, held] = [new Vector3(), new Vector3(), new Vector3()];
+  const [alongAim, unturned] = [new Quaternion(), new Quaternion()];
 
   return {
     object,
@@ -372,7 +381,9 @@ export function createChild() {
       object.position.set(x, 0, z);
       object.rotation.y = heading;
       hips.position.y = pose.hipHeight;
+      const turn = seconds >= THROWS && seconds < AIMED ? swung(heading, aim) : 0;
       torso.rotation.set(pose.lean, pose.twist, pose.tip);
+      torso.quaternion.premultiply(alongAim.setFromAxisAngle(UP, turn * TORSO_TURNS_ALONG));
       head.rotation.set(-pose.lean, -pose.twist, -pose.tip * 0.6);
       legs.forEach(({ thigh, shin, ankle }, i) => {
         const { forward, lift } = pose.feet[i]!;
@@ -381,20 +392,19 @@ export function createChild() {
         shin.rotation.x = knee;
         ankle.rotation.x = -hip - knee + lift * 2;
       });
-      const unturned = torso.quaternion.clone().invert();
+      unturned.copy(torso.quaternion).invert();
       arms.forEach(({ shoulder, elbow }, i) => {
         const { hand, pole } = pose.arms[i]!;
-        const fromHips = new Vector3(hand[0], hand[1] - pose.hipHeight, hand[2]);
-        if (i === 1 && seconds >= THROWS && seconds < AIMED)
-          fromHips.applyAxisAngle(UP, aim - heading);
+        wanted.set(hand[0], hand[1] - pose.hipHeight, hand[2]);
+        if (i === 1) wanted.applyAxisAngle(UP, turn);
         reach(
           shoulder,
           elbow,
-          fromHips.applyQuaternion(unturned),
-          new Vector3(...pole).applyQuaternion(unturned),
+          wanted.applyQuaternion(unturned),
+          towards.fromArray(pole).applyQuaternion(unturned),
         );
       });
     },
-    hand: () => arms[1]!.palm.getWorldPosition(new Vector3()),
+    hand: () => arms[1]!.palm.getWorldPosition(held),
   };
 }
