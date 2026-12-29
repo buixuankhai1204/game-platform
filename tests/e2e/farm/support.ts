@@ -15,6 +15,13 @@ export interface Placed {
   screen: { x: number; y: number };
 }
 
+export interface SeenSurprise {
+  kind: 'stone' | 'gust' | 'bird';
+  seconds: number;
+  child?: Placed & { y: number };
+  stone?: Placed & { y: number };
+}
+
 export interface FarmState {
   name: string;
   side: 'short' | 'long';
@@ -33,6 +40,8 @@ export interface FarmState {
   rings: { white: number | null; red: number | null; yellow: number[] };
   quality: 'full' | 'lighter';
   milliseconds: number;
+  surprise: SeenSurprise | null;
+  running: number[];
 }
 
 export async function state(page: Page): Promise<FarmState> {
@@ -48,8 +57,12 @@ export async function loaded(page: Page) {
     .toBe('Playing');
 }
 
-export async function open(page: Page, quality: 'full' | 'lighter' = 'lighter') {
-  await page.goto(`/?quality=${quality}`);
+export async function open(
+  page: Page,
+  quality: 'full' | 'lighter' = 'lighter',
+  surprise: 'none' | 'stone' = 'none',
+) {
+  await page.goto(`/?quality=${quality}&surprise=${surprise}`);
   await loaded(page);
 }
 
