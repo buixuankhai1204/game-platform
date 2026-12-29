@@ -1,4 +1,5 @@
 import {
+  AmbientLight,
   BoxGeometry,
   BufferAttribute,
   BufferGeometry,
@@ -35,9 +36,24 @@ import {
 
 export type Picture = 'full' | 'lighter';
 
+export interface Glow {
+  colour: number;
+  strength: number;
+}
+
+export interface Light {
+  sky: 'day' | 'evening' | 'night';
+  sun: Glow;
+  skyShare: number;
+  haze: Glow;
+  exposure: number;
+  lantern: Glow;
+}
+
 export interface Scenery {
   load(progress: (share: number) => void): Promise<void>;
   picture(picture: Picture): void;
+  light(light: Light): void;
   shadows(): boolean;
   shadowed(...objects: Object3D[]): void;
 }
@@ -288,7 +304,9 @@ export function createScenery(renderer: WebGLRenderer, scene: Scene): Scenery {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
   const sun = sunLight();
-  scene.add(sun);
+  const haze = new AmbientLight(0xffffff, 0);
+  scene.environmentIntensity = 1.15;
+  scene.add(sun, haze);
 
   const loaded = new Map<string, Texture>();
   const dressed: { mesh: Dressed; looks: Looks }[] = [];
@@ -316,7 +334,6 @@ export function createScenery(renderer: WebGLRenderer, scene: Scene): Scenery {
     grass.colorSpace = wood.colorSpace = SRGBColorSpace;
     for (const map of [grass, grassBumps]) map.repeat.setScalar(GROUND_SIZE / GRASS_METRES);
     scene.environment = texture(SKY);
-    scene.environmentIntensity = 1.15;
     scene.environmentRotation.y = SUN_IN_PHOTO.azimuth - SUN_IN_YARD_AZIMUTH;
     const add = (geometry: BufferGeometry, looks: Looks, casts: boolean) => {
       const mesh: Dressed = new Mesh(geometry, looks.full);
@@ -377,6 +394,17 @@ export function createScenery(renderer: WebGLRenderer, scene: Scene): Scenery {
         Math.min(window.devicePixelRatio, full ? FULL_PIXEL_RATIO : LIGHTER_PIXEL_RATIO),
       );
       dress();
+    },
+    light(next) {
+      for (const [lamp, { colour, strength }] of [
+        [sun, next.sun],
+        [haze, next.haze],
+      ] as const) {
+        lamp.color.set(colour);
+        lamp.intensity = strength;
+      }
+      scene.environmentIntensity = next.skyShare;
+      renderer.toneMappingExposure = next.exposure;
     },
     shadows: () => renderer.shadowMap.enabled && sun.castShadow,
     shadowed(...objects) {

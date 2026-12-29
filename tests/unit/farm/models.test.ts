@@ -1,4 +1,4 @@
-import { Box3, InstancedMesh, Matrix4, Mesh, Vector3 } from 'three';
+import { Box3, InstancedMesh, Light, Matrix4, Mesh, Object3D, Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { createFarmer } from '../../../src/farm/farmer-model';
 import { createHenFlock, type HenLook } from '../../../src/farm/hen-model';
@@ -60,6 +60,32 @@ it('stands the farmer on the ground, taller than a hen', () => {
   let meshes = 0;
   farmer.object.traverse((part) => (meshes += part instanceof Mesh ? 1 : 0));
   expect(meshes).toBeLessThan(25);
+});
+
+it('lights and puts away the lantern without adding, removing or hiding a light', () => {
+  const farmer = createFarmer();
+  const light = (strength: number) => ({
+    sky: 'night' as const,
+    sun: { colour: 0xffffff, strength: 1 },
+    skyShare: 1,
+    haze: { colour: 0xffffff, strength: 0 },
+    exposure: 1,
+    lantern: { colour: 0xffb45e, strength },
+  });
+  const seen = () => {
+    const parts: Object3D[] = [];
+    farmer.object.traverseVisible((part) => parts.push(part));
+    return {
+      strengths: parts.filter((part) => part instanceof Light).map(({ intensity }) => intensity),
+      meshes: parts.filter((part) => part instanceof Mesh).length,
+    };
+  };
+  const before = seen();
+  expect(before.strengths).toEqual([0]);
+  farmer.light(light(5));
+  expect(seen()).toEqual({ strengths: [5], meshes: before.meshes + 1 });
+  farmer.light(light(0));
+  expect(seen()).toEqual(before);
 });
 
 const triangles = ({ geometry }: Mesh) =>

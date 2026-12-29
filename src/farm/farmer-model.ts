@@ -5,6 +5,7 @@ import {
   LatheGeometry,
   Mesh,
   MeshStandardMaterial,
+  PointLight,
   SRGBColorSpace,
   Vector2,
   type BufferGeometry,
@@ -13,6 +14,7 @@ import {
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { bend, farmerPose } from '../logic/hens/gait';
 import { ball, grain, loft, paint, pattern, type Ring } from './hen-model';
+import type { Light } from './scenery';
 
 export interface FarmerLook {
   x: number;
@@ -36,6 +38,9 @@ const BAND = new Color(0x8e2f22);
 const THIGH = 0.39;
 const SHIN = 0.39;
 const ANKLE = 0.08;
+
+const LANTERN_REACH = 3.5;
+const FLAME_BRIGHTNESS = 1.6;
 
 const check = (u: number, v: number) => {
   const dark = (Math.floor(u * 4) % 2) + (Math.floor(v * 4) % 2);
@@ -211,6 +216,15 @@ export function createFarmer() {
     return { shoulder, elbow };
   });
 
+  const flame = cloth.clone();
+  flame.color.set(0x000000);
+  flame.emissiveIntensity = FLAME_BRIGHTNESS;
+  const lantern = mesh([ball([0.03, -0.41, 0.03], [0.07, 0.085, 0.07], WHITE)], flame);
+  lantern.visible = false;
+  const lanternLight = new PointLight(0xffffff, 0, LANTERN_REACH);
+  lanternLight.position.set(0.25, -0.3, 0.3);
+  arms[0]!.elbow.add(lantern, lanternLight);
+
   const legs = [1, -1].map((side) => {
     const thigh = new Group().add(mesh([limb(THIGH, 0.076, 0.062, DENIM)]));
     const shin = new Group().add(mesh([limb(SHIN - 0.04, 0.062, 0.055, DENIM)]));
@@ -250,6 +264,12 @@ export function createFarmer() {
   const object = new Group().add(hips);
   return {
     object,
+    light({ lantern: { colour, strength } }: Light) {
+      lanternLight.color.set(colour);
+      lanternLight.intensity = strength;
+      flame.emissive.set(colour);
+      lantern.visible = strength > 0;
+    },
     show({ x, z, heading, walked, effort }: FarmerLook) {
       const pose = farmerPose(walked, effort);
       object.position.set(x, 0, z);
