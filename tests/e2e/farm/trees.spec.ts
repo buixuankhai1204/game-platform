@@ -81,7 +81,7 @@ test.describe('pictures', () => {
     await page.setViewportSize(WIDE);
     await open(page, 'full');
     await frameTakes(page, 0);
-    for (const number of [1, 2, 3, 4]) {
+    for (const name of ['trees-in-wind', 'trees-in-wind-2', 'trees-in-wind-3', 'trees-in-wind-4']) {
       await page.evaluate(async (apart) => {
         const blown = (): number => JSON.parse(document.body.dataset.state!).wind.seconds;
         const from = blown();
@@ -89,7 +89,7 @@ test.describe('pictures', () => {
         while (blown() - from < apart) await new Promise((done) => requestAnimationFrame(done));
         Object.assign(window, { frameMs: 0 });
       }, SECONDS_APART - 0.001);
-      await evidence(page, `trees-in-wind-${number}`);
+      await evidence(page, name);
     }
     expect(problems).toEqual([]);
   });
