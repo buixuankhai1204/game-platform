@@ -234,7 +234,8 @@ a unit test takes at most a second: split it by seed, count of hens and kind of 
 - **Files:** `src/farm/main.ts`, `src/farm/view.ts`, `src/farm/scenery.ts` (reach of the shadow camera),
   `tests/e2e/farm/nature.spec.ts` (new), `tests/e2e/farm/quality.spec.ts`, `tests/e2e/farm/support.ts`,
   `tests/e2e/farm/yard.spec.ts` (if its colour check needs the new shade), `tests/unit/farm/nature.test.ts`,
-  `tests/unit/farm/trees.test.ts` (new), `tests/unit/farm/grass.test.ts` (new)
+  `tests/unit/farm/trees.test.ts` (new), `tests/unit/farm/grass.test.ts` (new), `tests/e2e/farm/models.spec.ts`
+  (if the garden slows it)
 - **Done when:**
   - [ ] the garden of T7a stands in the scene and moves with the wind's time, in a gust too
   - [ ] the shadow camera reaches every tree whose shadow can be seen, and hens' shadows look as sharp as before
@@ -246,6 +247,8 @@ a unit test takes at most a second: split it by seed, count of hens and kind of 
   - [ ] no shader program is linked after "Playing" in a round at night with a stone
   - [ ] `quality.spec.ts` counts the soft spots of hens and farmer only, whatever plants add
   - [ ] the state holds `wind`
+  - [ ] tests that must draw while game time passes (`models.spec.ts`: a pick and then a repeat) still pass with the
+        garden drawn on a machine as slow as CI at its slowest, about one frame a second in a wide window
   - [ ] unit tests about trees alone stand in `trees.test.ts` and about grass alone (the lighter picture's share) in
         `grass.test.ts`; `nature.test.ts` keeps only what holds for every plant, so T9 and T10 need not change it
 - **Verify:** `npm run check`, `npm run test:e2e`
