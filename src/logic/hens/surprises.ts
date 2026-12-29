@@ -89,7 +89,8 @@ function kindsFor({ level, asked }: RoundStart): SurpriseKind[] {
   return level >= FIRST_LEVEL_WITH_SURPRISES ? KINDS : [];
 }
 
-const someTime = ([from, to]: Span, random: () => number) => from + random() * (to - from);
+const someTime = ([from, to]: Span, random: () => number) =>
+  from === to ? from : from + random() * (to - from);
 
 export function startSurprises(round: RoundStart): Surprises {
   const kinds = kindsFor(round);
@@ -99,7 +100,7 @@ export function startSurprises(round: RoundStart): Surprises {
 }
 
 function begun({ kinds }: Surprises, side: ViewSide, random: () => number): Surprise | null {
-  const kind = kinds[Math.floor(random() * kinds.length)];
+  const kind = kinds.length > 1 ? kinds[Math.floor(random() * kinds.length)] : kinds[0];
   return (kind && BEGINNINGS[kind]?.(side, random)) ?? null;
 }
 
