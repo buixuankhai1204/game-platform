@@ -22,6 +22,7 @@
 | T11 | Give the gust its leaves and the bird its wings | gameplay | scene | T7b, T8 | 5 | M | game-reviewer | #57 |
 | T12 | Light the night with a moon and a lantern | gameplay | scene | T9, T10b | 6 | M | game-reviewer | #58 |
 | T13 | Bring the child out of the trees and calm the penned hen | gameplay | logic | T9 | 6 | S | game-reviewer | #77 |
+| T14 | Take the mint out of the evening and tidy the tests | gameplay | scene | T12, T13 | 7 | S | game-reviewer | #85 |
 
 Kinds: `logic`, `scene`, `level`, `asset`, `tooling`, `docs`. `verifier` and `code-reviewer` always run.
 
@@ -187,7 +188,7 @@ a unit test takes at most a second: split it by seed, count of hens and kind of 
   - [ ] rings look the same at night as by day
   - [ ] the state holds `sky` and `lantern`
 - **Verify:** `npm run check`, `npm run test:e2e`
-- **Evidence:** `evening-plain-375`, `night-plain-375`, `night-plain-wide`
+- **Evidence:** `none` (T12's pictures show the final light)
 - **Out of scope:** the real lantern, measured contrast
 
 ## T6 - Let a child throw the stone
@@ -273,7 +274,7 @@ a unit test takes at most a second: split it by seed, count of hens and kind of 
   - [ ] `?surprise=gust` and `?surprise=bird` work
   - [ ] a few plain flakes and a plain cross are seen for leaves and bird
 - **Verify:** `npm run check`, `npm run test:e2e`
-- **Evidence:** `gust-plain`, `bird-plain-375`
+- **Evidence:** `none` (T11's pictures show the final gust and bird)
 - **Out of scope:** `src/farm/main.ts` and `src/farm/view.ts`, which T7b changes at the same time; bending trees,
   playing sounds, real leaves and wings
 
@@ -396,6 +397,26 @@ a unit test takes at most a second: split it by seed, count of hens and kind of 
 - **Evidence:** `child-comes-wide`, `child-comes-375`, `child-goes-wide` (numbered pictures 0.1 seconds apart)
 - **Out of scope:** when surprises come, how hens choose their way
 
+## T14 - Take the mint out of the evening and tidy the tests
+
+- **Goal:** the evening looks golden with natural shadows, and the tests guard what the last checks measured by hand.
+- **Requirements:** R6, R7
+- **Flows:** D2
+- **Skill:** three
+- **Files:** `src/logic/hens/daylight.ts`, `src/farm/grass.ts`, `src/logic/hens/planting.ts`,
+  `tests/unit/hens/daylight.test.ts`, `tests/e2e/farm/night.spec.ts`, `tests/e2e/farm/gusts.spec.ts`,
+  `tests/e2e/farm/sound.spec.ts`, `README.md`, `docs/scenes.md`
+- **Done when:**
+  - [ ] in the evening white feathers, fence posts and shadows on earth no longer look mint or teal
+  - [ ] every hen keeps at least 1.3 to 1 in all three lights, and a browser test also checks the far left corner at
+        the headings that measured lowest
+  - [ ] the sound test of two tabs passes when a slow machine makes it tap twice
+  - [ ] the picture tests of the plain gust and bird are gone; the height of tufts inside is written once
+  - [ ] `README.md` counts six sounds, and `docs/scenes.md` knows that pause exists
+- **Verify:** `npm run check`, `npm run test:e2e`
+- **Evidence:** `none` (T12's pictures show it)
+- **Out of scope:** day and night light, unless R6 needs it
+
 ## Change log
 
 - 2026-12-29: T1 was split into T1a and T1b before the build, as its section foresaw. Waves after it moved by one.
@@ -404,3 +425,4 @@ a unit test takes at most a second: split it by seed, count of hens and kind of 
 - 2026-12-29: T1d was added. The epic branch failed CI once: at one frame a second a walk did not end within 5 seconds.
 - 2026-12-29: T13 was added from what playing T1c and T9 showed: the child pops up beside the airy crowns, and a penned hen can whirl.
 - 2026-12-29: T10b was added. T10 was merged before its review's one finding was fixed: the grass inside the fence cannot be seen. It also takes up T11's, that trees bend too little.
+- 2026-12-29: T14 was added from the check of the whole game: small faults of light, tests and texts. T5's and T8's pictures of plain shapes are no longer asked for.

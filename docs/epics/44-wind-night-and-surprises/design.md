@@ -227,9 +227,9 @@ All random numbers come in as a function.
 | `surprises.ts` (new) | shows the surprise that is going on, one part file for each kind |
 | `stone.ts`, `child-model.ts`, `gust.ts`, `bird.ts` (new) | the child and the stone, the leaves, the bird |
 | `nature.ts` (new) | puts trees and grass in the scene, hands them wind and picture |
-| `sway.ts` (new) | the one vertex shader change that leans a plant, for its look and its shadow |
-| `trees.ts`, `grass.ts` (new) | geometry and colours; bushes belong to `trees.ts` |
-| `scenery.ts` | sun and sky follow the light; the shadow camera reaches the trees |
+| `sway.ts` (new) | the vertex shader change that leans a plant, for its look and its shadow |
+| `trees.ts`, `grass.ts` (new) | geometry and colours; bushes belong to `trees.ts`; `grass.ts` also draws its blades behind rings and hens and takes the ground's shadow |
+| `scenery.ts` | sun, sky, haze, depth of shadow and the ground's tint follow the light; the shadow camera reaches the trees |
 | `farmer-model.ts` | the lantern and its point light |
 
 `document.body.dataset.state` gains `surprise` (kind, seconds, and where the child, stone or bird is, also on
@@ -265,10 +265,10 @@ What the parts agree on, built by T1b (the last two by T7a) so that later tasks 
 | Bushes | a few, at most 0.7 metres, on the near sides, where a tree would hide the yard |
 | Grass | long tufts of 0.2 to 0.45 metres outside the fence, shorter only at its very foot, more than half of them within 1 metre of it and none beyond 3.5; the lighter picture keeps the half nearest the fence. Inside, about 120 wide tufts under 0.12 metres, a greener green than the lawn, only within 1 metre of the fence, clear of the bare earth. No tuft stands in a bush |
 | Bend | the strongest gust moves the top of a tree by 0.27 of its height and of a bush by 0.3; more would let a tree cover the yard (R2). The breeze moves them about a third as far |
-| Evening | low orange sun, warmer and dimmer sky; the sun keeps its direction, so shadows stay where they are |
+| Evening | low golden sun, cool light in the shadows, so that hens stand out from the ground; the sun keeps its direction, so shadows stay where they are |
 | Night | blue moonlight from the same direction, a dim blue sky, and the farmer's lantern: warm, about 3 metres of reach, no shadows of its own |
 | Child | same style as the farmer, 1.2 metres tall, cap, striped shirt, shorts; no resemblance to anyone |
-| Stone | thumb-sized in life, drawn 0.12 metres wide so that it can be seen; dust where it lands, then it shrinks away |
+| Stone | thumb-sized in life, drawn 0.12 metres wide so that it can be seen, and in flight never smaller than a few pixels; dust where it lands, then it shrinks away |
 | Leaves | about 40, blown across the yard in a gust, above the hens' heads |
 | Bird | dark brown bird of prey seen from above, 1.4 metres of wings, glides and beats now and then |
 
