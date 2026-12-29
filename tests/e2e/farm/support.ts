@@ -32,7 +32,7 @@ export interface FarmState {
   shadows: boolean;
   feathers: number;
   soundOn: boolean;
-  lastSound: 'pick' | 'win' | 'lose' | null;
+  lastSound: 'pick' | 'win' | 'lose' | SurpriseKind | null;
   width: number;
   height: number;
   corners: { x: number; y: number }[];
@@ -48,6 +48,7 @@ export interface FarmState {
   lantern: boolean;
   surprise: SeenSurprise | null;
   running: number[];
+  wind: { seconds: number; strength: number };
 }
 
 export async function state(page: Page): Promise<FarmState> {

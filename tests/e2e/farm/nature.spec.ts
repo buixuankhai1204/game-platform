@@ -15,16 +15,13 @@ import {
   ownFrameClock,
   skipDrawing,
   state,
-  type FarmState,
 } from './support';
 
 const PHONE = { width: 375, height: 667 };
 const WIDE = { width: 1440, height: 900 };
 const STONE_TAKES = { timeout: 20_000 };
 
-type Windy = FarmState & { wind: { seconds: number; strength: number } };
-
-const wind = async (page: Page) => ((await state(page)) as Windy).wind;
+const wind = async (page: Page) => (await state(page)).wind;
 
 const throwAStone = async (page: Page) => {
   await page.keyboard.down('ArrowUp');

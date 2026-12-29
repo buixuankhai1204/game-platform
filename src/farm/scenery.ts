@@ -1,5 +1,6 @@
 import {
   AmbientLight,
+  Box3,
   BoxGeometry,
   BufferAttribute,
   BufferGeometry,
@@ -22,12 +23,15 @@ import {
   Scene,
   SRGBColorSpace,
   Texture,
+  Vector3,
   WebGLRenderer,
 } from 'three';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Light } from '../logic/hens/daylight';
+import { plantGarden } from '../logic/hens/planting';
 import {
+  FARMER_HEIGHT,
   FENCE_HEIGHT,
   FENCE_POST_WIDTH,
   FULL_PIXEL_RATIO,
@@ -63,7 +67,7 @@ const WOOD_METRES = 1.6;
 const PLANKS = [158, 316, 473, 709].map((row) => 1 - row / 1024);
 const POSTS_APART = 1.2;
 const RAIL = { thickness: 0.09, depth: 0.11, heights: [0.4, 0.82] };
-const SHADOW_REACH = 9.5;
+const SHADOW_PIXELS_PER_METRE = 108;
 const SHARPEST = { full: 8, lighter: 2 };
 
 const GROUND_NOISE = `
@@ -263,6 +267,22 @@ async function surfaceTexture(file: ArrayBuffer): Promise<Texture> {
   return texture;
 }
 
+function shadowCasters(): Box3[] {
+  const { trees, bushes } = plantGarden();
+  const standing = (x: number, z: number, width: number, height: number, length: number) =>
+    new Box3().setFromCenterAndSize(
+      new Vector3(x, height / 2, z),
+      new Vector3(width, height, length),
+    );
+  const post = FENCE_POST_WIDTH;
+  return [
+    standing(0, 0, YARD.width + post, FARMER_HEIGHT, YARD.length + post),
+    ...[...trees, ...bushes].map(({ x, z, height, radius, sway }) =>
+      standing(x, z, 2 * (radius + sway), height, 2 * (radius + sway)),
+    ),
+  ];
+}
+
 function sunLight(): DirectionalLight {
   const sun = new DirectionalLight();
   const { elevation } = SUN_IN_PHOTO;
@@ -274,11 +294,21 @@ function sunLight(): DirectionalLight {
     )
     .multiplyScalar(30);
   const { camera } = sun.shadow;
-  camera.left = camera.bottom = -SHADOW_REACH;
-  camera.right = camera.top = SHADOW_REACH;
+  camera.position.copy(sun.position);
+  camera.lookAt(sun.target.position);
+  camera.updateMatrixWorld();
+  const casters = shadowCasters().map((box) => box.applyMatrix4(camera.matrixWorldInverse));
+  const { min, max } = casters.reduce((all, box) => all.union(box), new Box3());
+  camera.left = min.x;
+  camera.right = max.x;
+  camera.bottom = min.y;
+  camera.top = max.y;
   camera.near = 15;
   camera.far = 45;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize
+    .set(max.x - min.x, max.y - min.y)
+    .multiplyScalar(SHADOW_PIXELS_PER_METRE)
+    .ceil();
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.02;
   sun.shadow.radius = 3;
