@@ -1,17 +1,22 @@
 import { expect, test, type Page } from '@playwright/test';
 import { keptClear } from '../../../src/logic/hens/framing';
 import { SAVE_KEY } from '../../../src/logic/hens/save';
+import { PICK_GAP_SECONDS, ROUND_OVER_WAIT_SECONDS } from '../../../src/logic/hens/rules';
 import { STONE_SECONDS } from '../../../src/logic/hens/surprises';
 import { watchForProblems } from '../support';
 import {
   evidence,
+  frames,
   frameTakes,
+  hideTab,
+  loaded,
   nextFrames,
   open,
   ownFrameClock,
   placeNextHens,
   skipDrawing,
   state,
+  walkByKeys,
   type FarmState,
   type Placed,
   type SeenSurprise,
@@ -163,6 +168,152 @@ test('a new round clears a stone in flight and waits for its own timer', async (
   expect(problems).toEqual([]);
 });
 
+const FAST_MS = 100;
+
+const keepLevel = (page: Page, level: number) =>
+  page.addInitScript(
+    ([key, kept]) => localStorage.setItem(key!, kept!),
+    [SAVE_KEY, JSON.stringify({ level })],
+  );
+
+async function openByChance(page: Page, level: number) {
+  await keepLevel(page, level);
+  await ownFrameClock(page);
+  if (!process.env.EVIDENCE_DIR) await skipDrawing(page);
+  await page.setViewportSize(PHONE);
+  await page.goto(`/?quality=${process.env.EVIDENCE_DIR ? 'full' : 'lighter'}`);
+  await loaded(page);
+}
+
+test('level 2 brings a stone by chance, 4 to 9 seconds after the timer', async ({ page }) => {
+  const problems = watchForProblems(page);
+  await openByChance(page, 2);
+  await startTimer(page);
+  await frameTakes(page, FAST_MS);
+  await until(page, 0);
+  const { milliseconds, surprise } = await state(page);
+  const startedAt = milliseconds / 1000 - surprise!.seconds;
+  expect(startedAt).toBeGreaterThan(3.99);
+  expect(startedAt).toBeLessThan(9.01);
+  await expect.poll(async () => (await state(page)).running.length).toBeGreaterThan(0);
+  expect(problems).toEqual([]);
+});
+
+for (const [how, pause, resume] of [
+  ['P', (page: Page) => page.keyboard.press('p'), (page: Page) => page.keyboard.press('p')],
+  [
+    'a hidden tab',
+    async (page: Page) => {
+      await hideTab(page, true);
+      await hideTab(page, false);
+    },
+    (page: Page) => page.mouse.click(40, 600),
+  ],
+] as const) {
+  test(`${how} freezes a stone in the air, and it lands afterwards`, async ({ page }) => {
+    const problems = watchForProblems(page);
+    await openByChance(page, 2);
+    await startTimer(page);
+    await frameTakes(page, FAST_MS);
+    await until(page, 1);
+    await frameTakes(page, 16);
+    await until(page, STONE_SECONDS.throws + 0.1);
+    await pause(page);
+    await expect.poll(async () => (await state(page)).name).toBe('Paused');
+    const frozen = await state(page);
+    expect(frozen.surprise!.stone!.y).toBeGreaterThan(0.1);
+    await frameTakes(page, FAST_MS);
+    await frames(page, 10);
+    expect(await state(page)).toEqual(frozen);
+    await frameTakes(page, 16);
+    await resume(page);
+    await expect.poll(async () => (await state(page)).running.length).toBeGreaterThan(0);
+    expect(problems).toEqual([]);
+  });
+}
+
+async function loseDuringThrow(page: Page) {
+  await openByChance(page, 2);
+  await walkByKeys(page, 0);
+  await page.keyboard.press('Space');
+  await expect.poll(async () => (await state(page)).picked).toEqual([0]);
+  await page.waitForTimeout(PICK_GAP_SECONDS * 1000 + 50);
+  await frameTakes(page, 50);
+  await page.evaluate(
+    (throws) =>
+      new Promise<void>((done) => {
+        const key = (type: string, code: string) =>
+          window.dispatchEvent(new KeyboardEvent(type, { code }));
+        const observer = new MutationObserver(() => {
+          const { name, farmer, hens, rings, surprise, running }: FarmState = JSON.parse(
+            document.body.dataset.state!,
+          );
+          const flies = surprise?.stone !== undefined && running.length === 0;
+          Object.assign(window, { frameMs: flies ? 2 : 50 });
+          const over = name !== 'Playing';
+          const her = hens[0]!;
+          const x = her.x - farmer.x;
+          const z = her.z - farmer.z;
+          const ways = { ArrowLeft: -x, ArrowRight: x, ArrowUp: -z, ArrowDown: z };
+          for (const [code, distance] of Object.entries(ways)) {
+            key(!over && distance > 0.2 ? 'keydown' : 'keyup', code);
+          }
+          if (over) {
+            observer.disconnect();
+            done();
+          } else if (flies && surprise.seconds >= throws + 0.2 && rings.white === 0) {
+            key('keydown', 'Space');
+            key('keyup', 'Space');
+          }
+        });
+        observer.observe(document.body, { attributeFilter: ['data-state'] });
+      }),
+    STONE_SECONDS.throws,
+  );
+  const lost = await state(page);
+  expect(lost.name).toBe('Lost');
+  expect(lost.surprise!.stone!.y).toBeGreaterThan(0.1);
+  return lost;
+}
+
+const standing = ({ hens }: FarmState) => hens.map(({ id, x, z }) => ({ id, x, z }));
+
+test('a round lost during a throw moves no hen, and the stone still lands', async ({ page }) => {
+  test.slow();
+  const problems = watchForProblems(page);
+  const lost = await loseDuringThrow(page);
+  await evidence(page, 'lost-during-throw');
+  await frameTakes(page, 16);
+  await until(page, STONE_SECONDS.lands + 0.1);
+  const landed = await state(page);
+  expect(landed.surprise!.stone!.y).toBeLessThan(0.1);
+  expect(landed.running).toEqual([]);
+  await expect.poll(async () => (await state(page)).surprise).toBeNull();
+  const after = await state(page);
+  expect(standing(after)).toEqual(standing(lost));
+  expect(after).toMatchObject({ name: 'Lost', running: [], lastSound: lost.lastSound });
+  expect(problems).toEqual([]);
+});
+
+test('the round after one lost during a throw starts with no stone', async ({ page }) => {
+  test.slow();
+  const problems = watchForProblems(page);
+  await loseDuringThrow(page);
+  await page.waitForTimeout(ROUND_OVER_WAIT_SECONDS * 1000 + 50);
+  expect((await state(page)).surprise!.stone).toBeDefined();
+  await page.keyboard.press('Space');
+  await expect.poll(async () => (await state(page)).name).toBe('Playing');
+  await frameTakes(page, FAST_MS);
+  await frames(page, 50);
+  expect(await state(page)).toMatchObject({
+    level: 2,
+    surprise: null,
+    running: [],
+    milliseconds: 0,
+  });
+  expect(problems).toEqual([]);
+});
+
 test('turning the phone in the middle of a throw leaves the child in place', async ({ page }) => {
   const problems = watchForProblems(page);
   await skipDrawing(page);
@@ -215,10 +366,7 @@ test.describe('pictures', () => {
       test.slow();
       const problems = watchForProblems(page);
       await ownFrameClock(page);
-      await page.addInitScript(
-        ([key, kept]) => localStorage.setItem(key!, kept!),
-        [SAVE_KEY, JSON.stringify({ level })],
-      );
+      await keepLevel(page, level);
       await page.setViewportSize(PHONE);
       await open(page, 'full', 'stone');
       await frameTakes(page, 100);
