@@ -6,7 +6,9 @@ import {
 } from '../../../src/logic/hens/rules';
 import { watchForProblems } from '../support';
 import {
+  drawNow,
   evidence,
+  holdDrawing,
   nextFrames,
   open,
   ownFrameClock,
@@ -29,28 +31,6 @@ async function closeUp(page: Page, name: string, { screen }: Placed, width = 200
   if (!folder) return;
   const clip = { x: screen.x - width / 2, y: screen.y - height * 0.65, width, height };
   await page.screenshot({ path: `${folder}/${name}.jpg`, quality: 85, clip });
-}
-
-const holdDrawing = (page: Page) =>
-  page.addInitScript(() => {
-    Object.assign(window, { drawing: false });
-    for (const draw of [
-      'drawArrays',
-      'drawElements',
-      'drawArraysInstanced',
-      'drawElementsInstanced',
-    ] as const) {
-      const real = WebGL2RenderingContext.prototype[draw] as (...given: number[]) => void;
-      WebGL2RenderingContext.prototype[draw] = function (this: unknown, ...given: number[]) {
-        if ((window as unknown as { drawing: boolean }).drawing) real.apply(this, given);
-      };
-    }
-  });
-
-async function drawNow(page: Page, milliseconds = 50) {
-  await page.evaluate(() => Object.assign(window, { drawing: true }));
-  await page.clock.runFor(milliseconds);
-  await page.evaluate(() => Object.assign(window, { drawing: false }));
 }
 
 async function drawTwoFrames(page: Page) {

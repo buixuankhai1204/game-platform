@@ -98,6 +98,28 @@ export const skipDrawing = (page: Page) =>
     }
   });
 
+export const holdDrawing = (page: Page) =>
+  page.addInitScript(() => {
+    Object.assign(window, { drawing: false });
+    for (const draw of [
+      'drawArrays',
+      'drawElements',
+      'drawArraysInstanced',
+      'drawElementsInstanced',
+    ] as const) {
+      const real = WebGL2RenderingContext.prototype[draw] as (...given: number[]) => void;
+      WebGL2RenderingContext.prototype[draw] = function (this: unknown, ...given: number[]) {
+        if ((window as unknown as { drawing: boolean }).drawing) real.apply(this, given);
+      };
+    }
+  });
+
+export async function drawNow(page: Page, milliseconds = 50) {
+  await page.evaluate(() => Object.assign(window, { drawing: true }));
+  await page.clock.runFor(milliseconds);
+  await page.evaluate(() => Object.assign(window, { drawing: false }));
+}
+
 export const frameTakes = (page: Page, frameMs: number) =>
   page.evaluate((ms) => Object.assign(window, { frameMs: ms }), frameMs);
 

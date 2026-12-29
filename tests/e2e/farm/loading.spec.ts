@@ -26,6 +26,7 @@ test.use({ viewport: PHONE, hasTouch: true });
 
 test('a bar shows the progress, and the first round needs at most 6 MB', async ({ page }) => {
   const problems = watchForProblems(page);
+  if (!process.env.EVIDENCE_DIR) await skipDrawing(page);
   const bodies: Promise<number>[] = [];
   page.on('response', (r) => bodies.push(r.body().then((body) => body.length)));
   let held: Route | undefined;
@@ -48,6 +49,7 @@ test('a bar shows the progress, and the first round needs at most 6 MB', async (
 
 test('a missing picture is said, and a tap or space tries again', async ({ page }) => {
   const problems = watchForProblems(page);
+  if (!process.env.EVIDENCE_DIR) await skipDrawing(page);
   const asked: string[] = [];
   page.on('request', (r) => asked.push(r.url().split('/').pop()!));
   await page.route(BLOCKED, (route) => route.abort());
