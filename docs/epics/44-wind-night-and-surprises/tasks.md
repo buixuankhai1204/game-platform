@@ -6,7 +6,7 @@
 |---|---|---|---|---|---|---|---|---|
 | T1a | Make frightened hens run | gameplay | logic | — | 1 | S | — | #46 |
 | T1b | Scatter the hens when a stone lands | gameplay | scene | T1a | 2 | M | game-reviewer | #48 |
-| T1c | Turn running hens the way they run | gameplay | logic | T1a | 2 | S | game-reviewer | #65 |
+| T1c | Turn running hens the way they run | gameplay | logic | T1b | 3 | S | game-reviewer | #65 |
 | T2 | Decide wind, light and where plants stand | gameplay | logic | — | 1 | M | game-reviewer | #47 |
 | T3 | Make the sounds of stone, gust and bird | assets | asset | — | 1 | S | asset-reviewer | #49 |
 | T4 | Let stones come by chance | gameplay | logic | T1b | 3 | S | game-reviewer | #50 |
