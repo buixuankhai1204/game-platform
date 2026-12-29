@@ -23,6 +23,7 @@ const DETOURS = [1, 2, 3, 4, 5, 6].flatMap((part) => [
 const PROGRESS = 1e-6;
 const FINGER_PROGRESS = 0.4;
 const BESIDE_HER = 2 * FARMER_ROOM;
+const SEEN_AHEAD = 1.7;
 const DECIDING_STEP = FARMER_SPEED * LONGEST_STEP_SECONDS;
 
 const SCREEN_AXES = {
@@ -76,8 +77,7 @@ function wayRound(from: Spot, to: Spot, goal: Spot, hens: readonly Spot[], progr
   const least = beside ? Math.max(PROGRESS, Math.hypot(x, z) * progress) : PROGRESS;
   let left = apart(from, goal) - least;
   for (const turn of DETOURS) {
-    const [cos, sin] = [Math.cos(turn * side), Math.sin(turn * side)];
-    const at = settled({ x: from.x + x * cos - z * sin, z: from.z + x * sin + z * cos });
+    const at = settled(rotated(from, to, turn * side));
     if (at && apart(at, goal) < left) [best, left] = [at, apart(at, goal)];
   }
   if (best) return best;
@@ -86,28 +86,62 @@ function wayRound(from: Spot, to: Spot, goal: Spot, hens: readonly Spot[], progr
   return (out && settled(out)) ?? from;
 }
 
-function offTheFence(from: Spot, goal: Spot, hen: Spot, length: number): Spot | undefined {
+function fenceBehind(from: Spot, goal: Spot, hen: Spot): Spot | undefined {
   const onFence = (at: number, size: number) =>
     size / 2 - FARMER_HALF_WIDTH - Math.abs(at) < FARMER_ROOM;
   const between = (one: number, hers: number, other: number) => (one - hers) * (other - hers) < 0;
   if (onFence(hen.x, YARD.width) && between(from.z, hen.z, goal.z)) {
-    return { x: from.x - Math.sign(hen.x) * length, z: from.z };
+    return { x: Math.sign(hen.x), z: 0 };
   }
   if (onFence(hen.z, YARD.length) && between(from.x, hen.x, goal.x)) {
-    return { x: from.x, z: from.z - Math.sign(hen.z) * length };
+    return { x: 0, z: Math.sign(hen.z) };
   }
   return undefined;
 }
 
+function offTheFence(from: Spot, goal: Spot, hen: Spot, length: number): Spot | undefined {
+  const fence = fenceBehind(from, goal, hen);
+  return fence && { x: from.x - fence.x * length, z: from.z - fence.z * length };
+}
+
+function turnPast(from: Spot, goal: Spot, hens: readonly Spot[]): number {
+  const far = apart(from, goal);
+  const way = { x: (goal.x - from.x) / far, z: (goal.z - from.z) / far };
+  const nearest = hens
+    .map((hen) => ({ hen, distance: apart(from, hen) }))
+    .filter(({ distance }) => distance < SEEN_AHEAD)
+    .sort((a, b) => a.distance - b.distance);
+  for (const { hen, distance } of nearest) {
+    const [x, z] = [hen.x - from.x, hen.z - from.z];
+    const ahead = way.x * x + way.z * z;
+    if (ahead <= 0 || ahead + FARMER_ROOM >= far) continue;
+    const bearing = Math.atan2(way.x * z - way.z * x, ahead);
+    const fence = fenceBehind(from, goal, hen);
+    const shut = fence ? x * fence.z - z * fence.x : bearing;
+    const side = shut > 0 ? -1 : 1;
+    const turn = bearing + side * Math.asin(Math.min(FARMER_ROOM / distance, 1));
+    if (turn * side > 0) return turn;
+  }
+  return 0;
+}
+
+function rotated(from: Spot, to: Spot, turn: number): Spot {
+  const [x, z] = [to.x - from.x, to.z - from.z];
+  const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+  return { x: from.x + x * cos - z * sin, z: from.z + x * sin + z * cos };
+}
+
 function roundHens(
   from: Spot,
-  to: Spot,
+  straight: Spot,
   goal: Spot,
   hens: readonly Spot[],
   progress: number,
 ): Spot {
-  const length = apart(from, to);
-  if (length === 0) return to;
+  const length = apart(from, straight);
+  if (length === 0) return straight;
+  const turn = turnPast(from, goal, hens);
+  const to = turn === 0 ? straight : fenced(rotated(from, straight, turn));
   const scaled = (at: Spot, by: number) => ({
     x: from.x + (at.x - from.x) * by,
     z: from.z + (at.z - from.z) * by,

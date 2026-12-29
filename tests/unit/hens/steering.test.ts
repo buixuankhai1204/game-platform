@@ -125,6 +125,29 @@ describe('a hen in the way', () => {
     expect(backed).toEqual([]);
   });
 
+  it.each([
+    ['a walking hen just inside the fence', 0.8, 0.35, 0],
+    ['a standing hen just inside the fence', 0, 0.35, 0],
+    ['a standing hen in the open yard', 0, 2.5, 2.45],
+  ])('is passed in one curve when it is %s', (_, speed, inside, his) => {
+    let hen = { x: limit.x - inside, z: -3 };
+    let last = 0;
+    let [least, most, swings] = [0, 0, 0];
+    let at = { x: limit.x - his, z: -6 };
+    for (let frame = 0; frame < 240 && at.z < limit.z - 0.1; frame++) {
+      const next = walk(at, { x: 0, z: 1 }, 1 / 60, [hen]);
+      expect(apart(next, hen)).toBeGreaterThanOrEqual(FARMER_ROOM - 1e-9);
+      const aside = Math.atan2(next.x - at.x, next.z - at.z);
+      if (Math.abs(aside - last) > Math.PI / 7) swings++;
+      [least, most] = [Math.min(least, aside), Math.max(most, aside)];
+      [at, last] = [next, aside];
+      hen = { ...hen, z: hen.z + speed / 60 };
+    }
+    expect(at.z).toBeGreaterThan(hen.z + 1);
+    expect(swings).toBeLessThanOrEqual(1);
+    expect(Math.max(-least, most)).toBeLessThan(Math.PI / 4);
+  });
+
   it('takes him the same way among standing hens at 30 and at 120 frames per second', () => {
     const random = seeded(307);
     const hens = startingFlock(MOST_HENS, random);
