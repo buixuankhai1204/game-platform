@@ -4,6 +4,7 @@ import { watchForProblems } from '../support';
 import { evidence, open, skipDrawing, state } from './support';
 
 const PHONE = { width: 375, height: 667 };
+const TABLET = { width: 768, height: 1024 };
 const WIDE = { width: 1440, height: 900 };
 const BAR = 64;
 
@@ -25,7 +26,7 @@ async function expectWholeYard(page: Page, size: { width: number; height: number
   expect(await page.locator('canvas').boundingBox()).toEqual({ x: 0, y: 0, ...size });
 }
 
-for (const size of [PHONE, { width: 667, height: 375 }, { width: 768, height: 1024 }, WIDE]) {
+for (const size of [PHONE, { width: 667, height: 375 }, TABLET, WIDE]) {
   test(`the whole yard shows at ${size.width} by ${size.height}`, async ({ page }) => {
     const problems = watchForProblems(page);
     await page.setViewportSize(size);
@@ -35,7 +36,8 @@ for (const size of [PHONE, { width: 667, height: 375 }, { width: 768, height: 10
       expect((await state(page)).farHenLength).toBeGreaterThanOrEqual(SMALLEST_FAR_HEN_PX);
     }
     if (size === PHONE) await evidence(page, 'yard-375');
-    if (size === WIDE) await evidence(page, 'yard-wide');
+    if (size === TABLET) await evidence(page, 'wider-view-tablet');
+    if (size === WIDE) await evidence(page, 'wider-view');
     expect(problems).toEqual([]);
   });
 }
