@@ -23,6 +23,11 @@ const HAND_ROOM = 0.1;
 const STEP_SECONDS = 0.3;
 const DRAWN_WITHIN_MS = 120_000;
 
+interface Picture {
+  label: string;
+  image: string;
+}
+
 const startTimer = async (page: Page) => {
   await page.keyboard.down('ArrowUp');
   await expect.poll(async () => (await state(page)).milliseconds).toBeGreaterThan(0);
@@ -136,6 +141,55 @@ test.describe('pictures', () => {
     });
   }
 
+  const image = (data: string, wide: number) =>
+    `<img src="data:image/png;base64,${data}" width="${wide}" style="display:block">`;
+
+  const showSheet = (page: Page, pictures: Picture[], columns: number, wide: number) =>
+    page.setContent(
+      `<body style="margin:0;display:grid;grid-template-columns:repeat(${columns},${wide}px);font:16px sans-serif">${pictures
+        .map(({ label, image: data }) => `<div>${image(data, wide)}${label}</div>`)
+        .join('')}</body>`,
+    );
+
+  for (const [name, size, from] of [
+    ['child-comes-wide', WIDE, 0],
+    ['child-comes-375', PHONE, 0],
+    ['child-goes-wide', WIDE, 3.5],
+  ] as const) {
+    test(`pictures ${name}`, async ({ page }) => {
+      test.setTimeout(400_000);
+      const problems = watchForProblems(page);
+      await ownFrameClock(page);
+      await drawWhenAsked(page);
+      await page.setViewportSize(size);
+      await openDrawn(page);
+      const pictures: Picture[] = [];
+      for (const stand of [0.25, 0.75]) {
+        await page.evaluate((chance) => void (Math.random = () => chance), stand);
+        if (pictures.length === 0) await startTimer(page);
+        for (let step = 0; step < 8; step++) {
+          await drawnAt(page, from + step * 0.1);
+          const { seconds, child } = (await state(page)).surprise!;
+          const { x, y } = child!.screen;
+          const left = Math.min(Math.max(x - 75, 0), size.width - 150);
+          const clip = { x: left, y: Math.max(y - 100, 0), width: 150, height: 150 };
+          const label = `${pictures.length + 1}: ${seconds.toFixed(2)} s`;
+          const shot = (await page.screenshot({ clip })).toString('base64');
+          pictures.push({ label, image: shot });
+        }
+        await drawing(page, false);
+        await frameTakes(page, 25);
+        await expect
+          .poll(async () => (await state(page)).surprise, { timeout: DRAWN_WITHIN_MS })
+          .toBeNull();
+      }
+      expect(problems).toEqual([]);
+      await page.setViewportSize({ width: 1600, height: 445 });
+      await showSheet(page, pictures, 8, 200);
+      await evidence(page, name);
+    });
+  }
+
   test('pictures of the child close by and step by step', async ({ page }) => {
     test.setTimeout(240_000);
     const problems = watchForProblems(page);
@@ -149,7 +203,7 @@ test.describe('pictures', () => {
       const clip = { x: x - wide / 2, y: Math.max(y - tall * 0.85, 0), width: wide, height: tall };
       return (await page.screenshot({ clip })).toString('base64');
     };
-    const pictures: { label: string; image: string }[] = [];
+    const pictures: Picture[] = [];
     let close = '';
     for (let step = 0; step * STEP_SECONDS < STONE_SECONDS.gone; step++) {
       const seconds = step * STEP_SECONDS;
@@ -158,17 +212,11 @@ test.describe('pictures', () => {
       if (step === 6) close = await shot(195, 165);
     }
     expect(problems).toEqual([]);
-    const image = (data: string, wide: number) =>
-      `<img src="data:image/png;base64,${data}" width="${wide}" style="display:block">`;
     await page.setViewportSize({ width: 780, height: 660 });
     await page.setContent(`<body style="margin:0">${image(close, 780)}</body>`);
     await evidence(page, 'child-close');
     await page.setViewportSize({ width: 1250, height: 830 });
-    await page.setContent(
-      `<body style="margin:0;display:grid;grid-template-columns:repeat(5,250px);font:16px sans-serif">${pictures
-        .map(({ label, image: data }) => `<div>${image(data, 250)}${label}</div>`)
-        .join('')}</body>`,
-    );
+    await showSheet(page, pictures, 5, 250);
     await evidence(page, 'child-steps');
   });
 });
