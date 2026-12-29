@@ -178,7 +178,7 @@ test('the hint and the end panel are readable and off the yard in every shape', 
 }) => {
   test.slow();
   await open(page);
-  await page.addStyleTag({ content: '#hud { font-family: Verdana, sans-serif; }' });
+  await page.addStyleTag({ content: '#panel { letter-spacing: 0.1em; }' });
   for (const size of SIZES) {
     await page.setViewportSize(size);
     await expect(page.getByText('WASD or arrows + space,')).toBeVisible();

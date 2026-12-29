@@ -5,6 +5,7 @@ import { watchForProblems } from '../support';
 import {
   evidence,
   frames,
+  frameTakes,
   hideTab,
   nextFrames,
   open,
@@ -123,19 +124,40 @@ const startAgain = async (page: Page) => {
 };
 
 const SHORT_WALK_METRES = 0.2;
+const FRAME_MS = 1000 / 60;
+const MOST_FRAMES_WALKED = 60;
 
-async function walkedSince(page: Page, start: FarmState['farmer']) {
-  await expect
-    .poll(async () => {
-      const { x, z } = await farmer(page);
-      return Math.hypot(x - start.x, z - start.z);
-    })
-    .toBeGreaterThan(SHORT_WALK_METRES);
-  const { farmer: now, milliseconds } = await state(page);
+const walkShortWay = (page: Page) =>
+  page.evaluate(
+    async ({ frameMs, metres, most }) => {
+      const read = (): FarmState => JSON.parse(document.body.dataset.state!);
+      const clock = window as unknown as { frameMs: number };
+      const nextFrame = () => new Promise((done) => requestAnimationFrame(done));
+      const still = read();
+      clock.frameMs = frameMs;
+      let from = still;
+      let to = still;
+      for (let frame = 0; frame < most; frame++) {
+        await nextFrame();
+        to = read();
+        if (from.milliseconds === still.milliseconds) from = to;
+        const gone = Math.hypot(to.farmer.x - from.farmer.x, to.farmer.z - from.farmer.z);
+        if (gone > metres) break;
+      }
+      clock.frameMs = 0;
+      return { from, to };
+    },
+    { frameMs: FRAME_MS, metres: SHORT_WALK_METRES, most: MOST_FRAMES_WALKED },
+  );
+
+async function walked(page: Page) {
+  const start = await farmer(page);
+  const { from, to } = await walkShortWay(page);
+  const metres = Math.hypot(to.farmer.x - from.farmer.x, to.farmer.z - from.farmer.z);
   return {
-    across: Math.round(now.screen.x - start.screen.x),
-    down: Math.round(now.screen.y - start.screen.y),
-    speed: Math.hypot(now.x - start.x, now.z - start.z) / (milliseconds / 1000),
+    across: Math.round(to.farmer.screen.x - start.screen.x),
+    down: Math.round(to.farmer.screen.y - start.screen.y),
+    speed: metres / ((to.milliseconds - from.milliseconds) / 1000),
   };
 }
 
@@ -153,33 +175,32 @@ test('W, A, S and D walk him on the screen as the arrows do, upright and sideway
 }) => {
   const problems = watchForProblems(page);
   await openWithoutDrawing(page);
+  await frameTakes(page, 0);
   for (const size of [PHONE, { width: 667, height: 375 }]) {
     await page.setViewportSize(size);
     await expect.poll(async () => (await state(page)).width).toBe(size.width);
     for (const { codes, across, down } of LETTER_WALKS) {
       await startAgain(page);
-      const start = await farmer(page);
       for (const code of codes) await page.keyboard.down(code);
-      const walked = await walkedSince(page, start);
+      const gone = await walked(page);
       for (const code of codes) await page.keyboard.up(code);
-      const way = { across: Math.sign(walked.across), down: Math.sign(walked.down) };
+      const way = { across: Math.sign(gone.across), down: Math.sign(gone.down) };
       expect(way, codes.join('+')).toEqual({ across, down });
-      expect(walked.speed).toBeCloseTo(FARMER_SPEED);
+      expect(gone.speed).toBeCloseTo(FARMER_SPEED);
     }
   }
   await startAgain(page);
-  const start = await farmer(page);
   await page.evaluate(() => {
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW', key: 'z' }));
   });
-  expect((await walkedSince(page, start)).down).toBeLessThan(0);
+  expect((await walked(page)).down).toBeLessThan(0);
   expect(problems).toEqual([]);
 });
 
-async function expectWalkingLeft(page: Page) {
-  await nextFrames(page);
-  const before = await farmer(page);
-  await expect.poll(async () => (await farmer(page)).screen.x).toBeLessThan(before.screen.x);
+async function expectStandingAsTimePasses(page: Page) {
+  await frameTakes(page, FRAME_MS);
+  await expectStill(page);
+  await frameTakes(page, 0);
 }
 
 test('held keys count one by one, not with modifiers, and are forgotten', async ({ page }) => {
@@ -195,15 +216,16 @@ test('held keys count one by one, not with modifiers, and are forgotten', async 
   await expectStill(page);
   expect(await farmer(page)).toEqual(start);
 
+  await frameTakes(page, 0);
   await page.keyboard.down('ArrowLeft');
   await page.keyboard.down('KeyA');
   await page.keyboard.up('ArrowLeft');
-  await expectWalkingLeft(page);
+  expect((await walked(page)).across).toBeLessThan(0);
   await page.keyboard.down('ArrowLeft');
   await page.keyboard.up('KeyA');
-  await expectWalkingLeft(page);
+  expect((await walked(page)).across).toBeLessThan(0);
   await page.keyboard.up('ArrowLeft');
-  await expectStill(page);
+  await expectStandingAsTimePasses(page);
 
   const forgetters = [
     async () => {
@@ -220,9 +242,9 @@ test('held keys count one by one, not with modifiers, and are forgotten', async 
   for (const forgetHeldKeys of forgetters) {
     await startAgain(page);
     await page.keyboard.down('KeyA');
-    await expectWalkingLeft(page);
+    expect((await walked(page)).across).toBeLessThan(0);
     await forgetHeldKeys();
-    await expectStill(page);
+    await expectStandingAsTimePasses(page);
     await page.keyboard.up('KeyA');
   }
   expect(problems).toEqual([]);
