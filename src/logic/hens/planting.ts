@@ -17,7 +17,7 @@ export interface Garden {
 
 const HALF = { x: YARD.width / 2, z: YARD.length / 2 };
 
-const SWAY_SHARE = { tree: 0.1, bush: 0.12, tuft: 0.5 };
+const SWAY_SHARE = { tree: 0.1, bush: 0.12, tuft: 0.35 };
 
 const TREES = [
   [-4.9, -8.5, 3, 1.1],
@@ -42,16 +42,23 @@ const BUSHES = [
 ] as const;
 
 const OUTSIDE = {
-  count: 2300,
-  nearest: 0.15,
-  farthest: 5,
-  crowding: 2.4,
-  lowest: 0.14,
+  count: 1500,
+  nearest: 0.2,
+  farthest: 3.5,
+  crowding: 2.2,
+  lowest: 0.2,
   highest: 0.45,
+  radiusShare: 0.4,
 };
-const INSIDE = { count: 450, nearest: 0.15, farthest: 0.9, lowest: 0.05, highest: 0.115 };
-const TUFT_RADIUS_SHARE = 0.25;
-const CLEAR_OF_YARD = 1.15;
+const INSIDE = {
+  count: 120,
+  nearest: 0.22,
+  farthest: 0.9,
+  lowest: 0.085,
+  highest: 0.118,
+  radiusShare: 1.4,
+};
+const CLEAR_OF_YARD = { nearSides: 1.15, farSides: 0.78 };
 const BARE_EARTH = { x: HALF.x * 0.66 * 1.35, z: HALF.z * 0.6 * 1.35 };
 const SEED = 44;
 
@@ -87,35 +94,45 @@ function alongFence(chance: number, outwards: number) {
 
 const between = (low: number, high: number, share: number) => low + (high - low) * share;
 
-function tuft(place: { x: number; z: number }, height: number): Plant {
+function tuft(place: { x: number; z: number }, height: number, radiusShare: number): Plant {
   return {
     ...place,
     height,
-    radius: height * TUFT_RADIUS_SHARE,
+    radius: height * radiusShare,
     sway: height * SWAY_SHARE.tuft,
   };
 }
 
+const inBush = (place: { x: number; z: number }) =>
+  BUSHES.some(([x, z, , radius]) => Math.hypot(place.x - x, place.z - z) < radius);
+
+const onNearSides = ({ x, z }: { x: number; z: number }) => x > HALF.x || z > HALF.z;
+
 function tuftsOutside(random: () => number): Plant[] {
-  const { count, nearest, farthest, crowding, lowest, highest } = OUTSIDE;
-  return Array.from({ length: count }, () => {
+  const { count, nearest, farthest, crowding, lowest, highest, radiusShare } = OUTSIDE;
+  const tufts: { outwards: number; plant: Plant }[] = [];
+  while (tufts.length < count) {
     const outwards = between(nearest, farthest, random() ** crowding);
     const place = alongFence(random(), outwards);
     const height = between(lowest, highest, random());
-    return tuft(place, Math.min(height, outwards / CLEAR_OF_YARD));
-  });
+    if (inBush(place)) continue;
+    const clear = onNearSides(place) ? CLEAR_OF_YARD.nearSides : CLEAR_OF_YARD.farSides;
+    const plant = tuft(place, Math.min(height, outwards / clear), radiusShare);
+    tufts.push({ outwards, plant });
+  }
+  return tufts.sort((one, other) => one.outwards - other.outwards).map(({ plant }) => plant);
 }
 
 const onBareEarth = ({ x, z }: { x: number; z: number }) =>
   Math.hypot(x / BARE_EARTH.x, z / BARE_EARTH.z) < 1;
 
 function tuftsInside(random: () => number): Plant[] {
-  const { count, nearest, farthest, lowest, highest } = INSIDE;
+  const { count, nearest, farthest, lowest, highest, radiusShare } = INSIDE;
   const tufts: Plant[] = [];
   while (tufts.length < count) {
     const place = alongFence(random(), -between(nearest, farthest, random()));
     const height = between(lowest, highest, random());
-    if (!onBareEarth(place)) tufts.push(tuft(place, height));
+    if (!onBareEarth(place)) tufts.push(tuft(place, height, radiusShare));
   }
   return tufts;
 }

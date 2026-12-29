@@ -106,6 +106,25 @@ describe('the garden', () => {
     }
   });
 
+  it('grows no tuft inside a bush', () => {
+    const inBush = [...garden.tuftsOutside, ...garden.tuftsInside].filter(({ x, z }) =>
+      garden.bushes.some((bush) => Math.hypot(x - bush.x, z - bush.z) < bush.radius),
+    );
+    expect(inBush).toEqual([]);
+  });
+
+  it('grows grass thick along the foot of the fence and thinner further out', () => {
+    const out = garden.tuftsOutside.map(({ x, z }) =>
+      Math.max(Math.abs(x) - halfX, Math.abs(z) - halfZ),
+    );
+    expect(out).toEqual([...out].sort((one, other) => one - other));
+    const between = (from: number, to: number) =>
+      out.filter((metres) => metres >= from && metres < to).length;
+    expect(between(0, 1)).toBeGreaterThan(out.length / 2);
+    expect(between(0, 1)).toBeGreaterThan(2 * between(1, 2));
+    expect(between(1, 2)).toBeGreaterThan(between(2, 3));
+  });
+
   it('leaves room for the child behind the middle of both far fences', () => {
     const CHILD_HALF_GAP = 0.6;
     for (const { x, z, radius, sway } of garden.trees) {

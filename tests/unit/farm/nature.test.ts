@@ -25,8 +25,10 @@ function drawn(nature: ReturnType<typeof createNature>): Mesh[] {
 
 const swaying = (meshes: Mesh[]) => meshes.filter(({ geometry }) => geometry.hasAttribute('bend'));
 
-const compiled = (material: Material, source: { uniforms: object; vertexShader: string }) => {
-  const shader = { uniforms: { ...source.uniforms }, vertexShader: source.vertexShader };
+type Source = { uniforms: object; vertexShader: string; fragmentShader: string };
+
+const compiled = (material: Material, { uniforms, vertexShader, fragmentShader }: Source) => {
+  const shader = { uniforms: { ...uniforms }, vertexShader, fragmentShader };
   material.onBeforeCompile(
     shader as WebGLProgramParametersWithUniforms,
     null as unknown as WebGLRenderer,

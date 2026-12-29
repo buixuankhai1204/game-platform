@@ -8,8 +8,10 @@ import { SAVE_KEY } from '../../../src/logic/hens/save';
 import { GUST_SECONDS } from '../../../src/logic/hens/wind';
 import { watchForProblems } from '../support';
 import {
+  drawNow,
   evidence,
   frameTakes,
+  holdDrawing,
   nextFrames,
   open,
   ownFrameClock,
@@ -27,11 +29,11 @@ const RING_HEIGHT = 0.02;
 const CORNERS_PER_BLADE = 5;
 const DRAWN = { timeout: 60_000 };
 const HEN_IN_THE_GRASS = [
-  [-3.9, -5],
-  [3, 0],
+  [3.8, -4.7],
+  [-3, 0],
   [3, 5],
   [0, 5],
-  [3, -5],
+  [-3, -5],
 ];
 const { tuftsOutside, tuftsInside } = plantGarden();
 
@@ -54,6 +56,7 @@ interface Tip {
   reach: number;
   stands: Vector3;
   drawn: Vector3;
+  shaded: Vector3;
 }
 
 async function bladeTips(
@@ -93,11 +96,15 @@ async function bladeTips(
       uniform vec3 cameraPosition;
       out vec3 standing;
       out vec4 drawn;
+      out vec3 shaded;
+      #define USE_SHADOWMAP
       void main() {
         #include <begin_vertex>
         #include <project_vertex>
+        #include <worldpos_vertex>
         standing = (instanceMatrix * vec4(transformed, 1.0)).xyz;
         drawn = gl_Position;
+        shaded = worldPosition.xyz;
       }`,
     attributes: { position: 3, bend: 2, rooted: 3, instanceMatrix: 16 },
     uniforms: {
@@ -106,15 +113,16 @@ async function bladeTips(
       projectionMatrix: camera.projectionMatrix.elements,
       cameraPosition: camera.position.toArray(),
     },
-    outputs: { standing: 3, drawn: 4 },
+    outputs: { standing: 3, drawn: 4, shaded: 3 },
     vertices,
     winds,
   });
   return shown.map((values) =>
     tufts.map((tuft, i) => ({
       ...tuft,
-      stands: new Vector3().fromArray(values, i * 7),
-      drawn: new Vector3().fromArray(values, i * 7 + 3).divideScalar(values[i * 7 + 6]!),
+      stands: new Vector3().fromArray(values, i * 10),
+      drawn: new Vector3().fromArray(values, i * 10 + 3).divideScalar(values[i * 10 + 6]!),
+      shaded: new Vector3().fromArray(values, i * 10 + 7),
     })),
   );
 }
@@ -176,14 +184,101 @@ test('a gust travels over the grass and bends no tuft out of its place', async (
   expect(outOfPlace.length).toBe(0);
 });
 
+test('blades lie in the shade that falls on the ground under them', async ({ page }) => {
+  for (const where of ['outside', 'inside'] as const) {
+    const [tips] = await bladeTips(page, where, cameraOf(PHONE), [{ seconds: 5, gust: null }]);
+    const apart = tips!.map(({ stands, shaded }) =>
+      shaded.distanceTo(new Vector3(stands.x, 0, stands.z)),
+    );
+    expect(Math.max(...apart)).toBeLessThan(1e-5);
+  }
+});
+
+type Patch = 'outside' | 'inside';
+
+const grassCanBeHidden = (page: Page) =>
+  page.addInitScript(
+    ([outside, inside]) => {
+      const gl = WebGL2RenderingContext.prototype;
+      const draw = gl.drawElementsInstanced;
+      gl.drawElementsInstanced = function (mode, corners, type, from, count) {
+        const { hidden } = window as unknown as { hidden?: string };
+        const patch = { [outside]: 'outside', [inside]: 'inside' }[count];
+        if (!patch || patch !== hidden) draw.call(this, mode, corners, type, from, count);
+      };
+    },
+    [tuftsOutside.length, tuftsInside.length] as const,
+  );
+
+async function pictureWithout(page: Page, hidden: Patch | 'nothing') {
+  await page.evaluate((patch) => Object.assign(window, { hidden: patch }), hidden);
+  await drawNow(page, 20);
+  return (await page.screenshot()).toString('base64');
+}
+
+const againstTheGround = (page: Page, pictures: [string, string]) =>
+  page.evaluate(async (pictures) => {
+    const [grass, ground] = await Promise.all(
+      pictures.map(async (picture) => {
+        const bytes = await (await fetch(`data:image/png;base64,${picture}`)).blob();
+        const image = await createImageBitmap(bytes);
+        const context = new OffscreenCanvas(image.width, image.height).getContext('2d')!;
+        context.drawImage(image, 0, 0);
+        return context.getImageData(0, 0, image.width, image.height).data;
+      }),
+    );
+    const linear = (value: number) => (value / 255) ** 2.2;
+    const light = (data: Uint8ClampedArray, i: number) =>
+      0.2126 * linear(data[i]!) + 0.7152 * linear(data[i + 1]!) + 0.0722 * linear(data[i + 2]!);
+    const covered = Array.from({ length: grass!.length / 4 }, (_, i) => i * 4).filter((i) =>
+      [0, 1, 2].some((channel) => Math.abs(grass![i + channel]! - ground![i + channel]!) > 4),
+    );
+    const sum = (data: Uint8ClampedArray) => covered.reduce((all, i) => all + light(data, i), 0);
+    return { pixels: covered.length, brightness: sum(grass!) / sum(ground!) };
+  }, pictures);
+
+for (const [light, level] of [
+  ['by day', 1],
+  ['at night', 3],
+] as const) {
+  test(`grass can be seen and is about as bright as its ground ${light}`, async ({ page }) => {
+    const problems = watchForProblems(page);
+    await page.addInitScript(
+      ([key, kept]) => localStorage.setItem(key!, kept!),
+      [SAVE_KEY, JSON.stringify({ level })],
+    );
+    await page.setViewportSize(PHONE);
+    await page.clock.install();
+    await grassCanBeHidden(page);
+    await holdDrawing(page);
+    await open(page, 'full');
+    await page.clock.pauseAt(Date.now() + 60_000);
+    await page.keyboard.press('p');
+    await page.clock.runFor(50);
+    const all = await pictureWithout(page, 'nothing');
+    for (const [patch, fewestPixels, darkest, brightest] of [
+      ['outside', 9000, 0.9, 1.6],
+      ['inside', 1200, 0.75, 1.3],
+    ] as const) {
+      const seen = await againstTheGround(page, [all, await pictureWithout(page, patch)]);
+      expect(seen.pixels).toBeGreaterThan(fewestPixels);
+      expect(seen.brightness).toBeGreaterThan(darkest);
+      expect(seen.brightness).toBeLessThan(brightest);
+    }
+    expect(problems).toEqual([]);
+  });
+}
+
 test.describe('pictures', () => {
   test.skip(!process.env.EVIDENCE_DIR, 'only drawn as evidence');
 
-  for (const [name, size, level] of [
-    ['grass-375', PHONE, 1],
-    ['grass-wide', WIDE, 1],
-    ['grass-evening', WIDE, 2],
-    ['grass-night', WIDE, 3],
+  for (const [name, size, level, quality] of [
+    ['grass-375', PHONE, 1, 'full'],
+    ['grass-wide', WIDE, 1, 'full'],
+    ['grass-evening', WIDE, 2, 'full'],
+    ['grass-night', WIDE, 3, 'full'],
+    ['grass-lighter-375', PHONE, 1, 'lighter'],
+    ['grass-lighter-wide', WIDE, 1, 'lighter'],
   ] as const) {
     test(`pictures ${name}`, async ({ page }) => {
       test.slow();
@@ -193,7 +288,7 @@ test.describe('pictures', () => {
         [SAVE_KEY, JSON.stringify({ level })],
       );
       await page.setViewportSize(size);
-      await open(page, 'full');
+      await open(page, quality);
       await nextFrames(page);
       await evidence(page, name);
       expect(problems).toEqual([]);
@@ -219,7 +314,7 @@ test.describe('pictures', () => {
     expect(rings.white).toBe(0);
     const { x, y } = hens[0]!.screen;
     await closeUp(page, 'grass-ring', { x: x - 250, y: y - 150, width: 500, height: 300 });
-    await closeUp(page, 'grass-close', { x: 1500, y: 1350, width: 1100, height: 450 });
+    await closeUp(page, 'grass-close', { x: x - 450, y: y - 250, width: 1100, height: 500 });
     expect(problems).toEqual([]);
   });
 });
