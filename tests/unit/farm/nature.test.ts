@@ -65,7 +65,7 @@ it('roots every plant in its place, and bends every shadow like its plant', () =
     const rooted = geometry.getAttribute('rooted');
     return Array.from({ length: rooted.count }, (_, i) => [rooted.getX(i), rooted.getY(i)]);
   });
-  const key = ([x, z]: number[]) => `${x!.toFixed(3)} ${z!.toFixed(3)}`;
+  const key = ([x, z]: number[]) => `${Math.fround(x!)} ${Math.fround(z!)}`;
   const planted = Object.values(plantGarden())
     .flat()
     .map(({ x, z }) => [x, z]);

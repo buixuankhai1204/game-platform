@@ -42,14 +42,14 @@ const BUSHES = [
 ] as const;
 
 const OUTSIDE = {
-  count: 900,
+  count: 2300,
   nearest: 0.15,
   farthest: 5,
   crowding: 2.4,
   lowest: 0.14,
   highest: 0.45,
 };
-const INSIDE = { count: 160, nearest: 0.15, farthest: 0.9, lowest: 0.05, highest: 0.115 };
+const INSIDE = { count: 450, nearest: 0.15, farthest: 0.9, lowest: 0.05, highest: 0.115 };
 const TUFT_RADIUS_SHARE = 0.25;
 const CLEAR_OF_YARD = 1.15;
 const BARE_EARTH = { x: HALF.x * 0.66 * 1.35, z: HALF.z * 0.6 * 1.35 };
