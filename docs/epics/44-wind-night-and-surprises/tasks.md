@@ -4,54 +4,73 @@
 
 | ID | Title | Area | Kind | Depends on | Wave | Size | Reviewers | Issue |
 |---|---|---|---|---|---|---|---|---|
-| T1 | Scatter the hens when a stone lands | gameplay | scene | — | 1 | M | game-reviewer | |
-| T2 | Decide wind, light and where plants stand | gameplay | logic | — | 1 | M | game-reviewer | |
-| T3 | Make the sounds of stone, gust and bird | assets | asset | — | 1 | S | asset-reviewer | |
-| T4 | Let stones come by chance | gameplay | logic | T1 | 2 | S | game-reviewer | |
-| T5 | Bring evening and night by level | gameplay | scene | T1, T2 | 2 | M | game-reviewer | |
-| T6 | Let a child throw the stone | gameplay | scene | T1 | 2 | M | game-reviewer | |
-| T7 | Plant a plain garden that sways | gameplay | scene | T3, T5 | 3 | M | game-reviewer | |
-| T8 | Send a gust and a bird over the yard | gameplay | scene | T4 | 3 | M | game-reviewer | |
-| T9 | Grow real trees and bushes | gameplay | scene | T7, T8 | 4 | M | game-reviewer | |
-| T10 | Grow real grass | gameplay | scene | T7, T8 | 4 | S | game-reviewer | |
-| T11 | Give the gust its leaves and the bird its wings | gameplay | scene | T7, T8 | 4 | M | game-reviewer | |
-| T12 | Light the night with a moon and a lantern | gameplay | scene | T9, T10 | 5 | M | game-reviewer | |
+| T1a | Make frightened hens run | gameplay | logic | — | 1 | S | — | #46 |
+| T1b | Scatter the hens when a stone lands | gameplay | scene | T1a | 2 | M | game-reviewer | #48 |
+| T2 | Decide wind, light and where plants stand | gameplay | logic | — | 1 | M | game-reviewer | #47 |
+| T3 | Make the sounds of stone, gust and bird | assets | asset | — | 1 | S | asset-reviewer | #49 |
+| T4 | Let stones come by chance | gameplay | logic | T1b | 3 | S | game-reviewer | #50 |
+| T5 | Bring evening and night by level | gameplay | scene | T1b, T2 | 3 | M | game-reviewer | #51 |
+| T6 | Let a child throw the stone | gameplay | scene | T1b | 3 | M | game-reviewer | #52 |
+| T7 | Plant a plain garden that sways | gameplay | scene | T3, T5 | 4 | M | game-reviewer | #53 |
+| T8 | Send a gust and a bird over the yard | gameplay | scene | T4 | 4 | M | game-reviewer | #55 |
+| T9 | Grow real trees and bushes | gameplay | scene | T7, T8 | 5 | M | game-reviewer | #54 |
+| T10 | Grow real grass | gameplay | scene | T7, T8 | 5 | S | game-reviewer | #56 |
+| T11 | Give the gust its leaves and the bird its wings | gameplay | scene | T7, T8 | 5 | M | game-reviewer | #57 |
+| T12 | Light the night with a moon and a lantern | gameplay | scene | T9, T10 | 6 | M | game-reviewer | #58 |
 
 Kinds: `logic`, `scene`, `level`, `asset`, `tooling`, `docs`. `verifier` and `code-reviewer` always run.
 
-T1 can be played on its own: with `?surprise=stone` hens scatter from a plain stone. After it, `src/farm/main.ts`
+T1b is the first that can be played: with `?surprise=stone` hens scatter from a plain stone. After it, `src/farm/main.ts`
 and `src/farm/view.ts` change only in T5 and T7, one after the other. T7 puts plain shapes in place of the real
-ones, so that each task of wave 4 has files of its own. T12 comes last because it measures hens against the
+ones, so that each of T9, T10 and T11 has files of its own. T12 comes last because it measures hens against the
 real trees and grass; its lantern can be started earlier.
 
 For "three" under Skill, read `.claude/skills/three/SKILL.md`. Browser tests of the game live in
 `tests/e2e/farm/`, sharing `tests/e2e/farm/support.ts`; those that judge no pixels skip drawing. A simulation in
 a unit test takes at most a second: split it by seed, count of hens and kind of surprise.
 
-## T1 - Scatter the hens when a stone lands
+## T1a - Make frightened hens run
+
+- **Goal:** `flock.ts` takes a scare and moves the hens it reaches, proven by unit tests.
+- **Requirements:** R10 (reach), R13, R14 (scares of the stone's reach), R15 (run)
+- **Flows:** D4
+- **Skill:** none
+- **Files:** `src/logic/hens/rules.ts`, `src/logic/hens/flock.ts`, `tests/unit/hens/flock.test.ts`,
+  `tests/unit/hens/fright.test.ts` (new)
+- **Done when:**
+  - [ ] a scare is `{ from, within, way? }` as in design.md, exported as `Scare`, and `frighten(flock, scare,
+        random)` gives back the flock; hens that run can be told by `isFrightened(hen)`
+  - [ ] a hen at 2.9 metres of a stone runs away from it and one at 3.1 does not; one that runs already is not
+        frightened again
+  - [ ] a hen runs at 2.6 metres per second for 1 to 2 seconds, turns at random, stays inside the fence, stands
+        while no way is free, and wanders on afterwards
+  - [ ] with 6, 15 and 30 hens no two come within 0.4 metres or stay under 0.7 for a second
+  - [ ] a run cut 4, 30 and 120 times per second ends in the same place within 0.05 metres
+  - [ ] a flock that is never frightened moves exactly as before
+- **Verify:** `npm run check`
+- **Evidence:** none (nothing a player can see before T1b)
+- **Out of scope:** when and why hens are frightened
+
+## T1b - Scatter the hens when a stone lands
 
 - **Goal:** with `?surprise=stone` a stone drops into the yard now and then, and the hens near it run.
-- **Requirements:** R9 (stone), R10, R13, R14 (stone), R15, R16, R19 (when), R21 (`warm`)
+- **Requirements:** R9 (stone), R10, R15 (throw), R16, R19 (when), R21 (`warm`)
 - **Flows:** D3, D4, D5 (start of a round)
 - **Skill:** three
-- **Files:** `src/logic/hens/rules.ts`, `src/logic/hens/flock.ts`, `src/logic/hens/surprises.ts` (new),
-  `src/farm/surprises.ts` (new), `src/farm/stone.ts` (new), `src/farm/main.ts`, `src/farm/view.ts`,
-  `tests/unit/hens/flock.test.ts`, `tests/unit/hens/surprises.test.ts` (new),
+- **Files:** `src/logic/hens/surprises.ts` (new), `src/farm/surprises.ts` (new), `src/farm/stone.ts` (new),
+  `src/farm/main.ts`, `src/farm/view.ts`, `tests/unit/hens/surprises.test.ts` (new),
   `tests/e2e/farm/surprises.spec.ts` (new), `tests/e2e/farm/support.ts`
 - **Done when:**
   - [ ] the agreements about surprises under "Logic and state" in design.md hold, and `Surprise` names all three kinds
   - [ ] `?surprise=stone` works as in design.md; without it no surprise comes yet; `open` asks for `none`
   - [ ] the stone's times, place and reach are those of the table in D3; a plain post stands in for the child
-  - [ ] a hen runs at 2.6 metres per second, turns at random, stays inside the fence and wanders on afterwards
-  - [ ] with 6, 15 and 30 hens no two come within 0.4 metres or stay under 0.7 for a second
-  - [ ] a run and a throw cut 4, 30 and 120 times per second end in the same place within 0.05 metres
+  - [ ] at least one hen runs after each of 200 throws
+  - [ ] a throw cut 4, 30 and 120 times per second ends in the same place within 0.05 metres
   - [ ] a hen can be picked while she runs
   - [ ] a new round clears a stone in flight, and level and timer reach `surprises.ts` although only T4 uses them
   - [ ] the state holds `surprise` and `running`
 - **Verify:** `npm run check`, `npm run test:e2e`
 - **Evidence:** `stone-before-375`, `stone-after-375`, `stone-30-hens`
-- **Size:** likely over 400 lines. If so, it becomes two rows of the table: T1a, frightened hens in `rules.ts` and
-  `flock.ts` with their unit tests, then T1b, the rest, on which T4, T5 and T6 depend.
 - **Out of scope:** surprises by chance, the end of a round, the child's looks, playing sounds, gust, bird
 
 ## T2 - Decide wind, light and where plants stand
@@ -174,7 +193,7 @@ a unit test takes at most a second: split it by seed, count of hens and kind of 
         side by side
   - [ ] pausing stops the wind's time, resuming goes on from it
   - [ ] a surprise that reports a sound plays the one of its name; with sounds blocked it still happens
-  - [ ] `nature.ts` hands wind and picture to trees and grass, and wave 4 need not change it
+  - [ ] `nature.ts` hands wind and picture to trees and grass, and T9 to T11 need not change it
   - [ ] no shader program is linked after "Playing" in a round at night with a stone
   - [ ] `quality.spec.ts` counts the soft spots of hens and farmer only, whatever plants add
   - [ ] the state holds `wind`
@@ -279,3 +298,5 @@ a unit test takes at most a second: split it by seed, count of hens and kind of 
 - **Out of scope:** which level has which light
 
 ## Change log
+
+- 2026-12-29: T1 was split into T1a and T1b before the build, as its section foresaw. Waves after it moved by one.
