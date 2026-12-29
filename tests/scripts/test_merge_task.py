@@ -25,6 +25,15 @@ class MergeTaskTest(unittest.TestCase):
         self.assertTrue(any("open major" in p for p in merge_task.problems(major, HEAD)))
         self.assertTrue(any("code-reviewer" in p for p in merge_task.problems({"verifier": GOOD["verifier"]}, HEAD)))
 
+    def test_a_red_base_blocks_the_merge_until_a_newer_run_passes(self):
+        def runs(*conclusions):
+            return [{"conclusion": c, "headSha": "abcdef1234"} for c in conclusions]
+
+        self.assertEqual(len(merge_task.base_problems(runs("failure", "success"), "epic/1-x")), 1)
+        self.assertEqual(len(merge_task.base_problems(runs("", "cancelled", "timed_out", "success"), "epic/1-x")), 1)
+        self.assertEqual(merge_task.base_problems(runs("cancelled", "success", "failure"), "epic/1-x"), [])
+        self.assertEqual(merge_task.base_problems([], "epic/1-x"), [])
+
     def test_a_fenced_report_is_read_and_its_text_cannot_break_the_table(self):
         with tempfile.TemporaryDirectory() as folder:
             Path(folder, "code-reviewer.json").write_text('```json\n{"verdict": "APPROVE", "findings": [{"severity": "MINOR", "problem": "`<id>` | TODO"}]}\n```')

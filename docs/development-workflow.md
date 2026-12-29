@@ -40,6 +40,7 @@ GitHub is the state, so any command can be run again to resume. `/epic-status` s
 | the scene diagram matches the code | `npm run check:scenes` |
 | a PR description is complete | `scripts/check-pr-body.py`, in CI for `issue/`, `task/`, `epic/` |
 | no merge with an open finding, stale check or missing screenshot | `scripts/merge-task.py` |
+| no merge onto a red epic branch, except its fix with `--fixes-base` | `scripts/merge-task.py` |
 | who may merge | `scripts/pr-risk.py`, read from `origin/main` so a PR cannot lower its own risk |
 
 An epic runs as much side by side as it safely can. A task that waits for another still starts on the files

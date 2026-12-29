@@ -68,7 +68,8 @@ python3 scripts/merge-task.py <pr> --issue <t> --reports <scratch>/reports/<pr> 
 ```
 
 Run it from the main checkout: it checks the reports, the evidence, the description and CI, merges exactly
-the commit that was checked, and closes the issue. Then
+the commit that was checked, and closes the issue. It refuses while the epic branch is red: build the fix
+first and merge that PR with `--fixes-base`. Then
 `git -C .claude/worktrees/epic-<id> pull --ff-only`, so the next state you read is current.
 
 ## 5. Integrate and finish
