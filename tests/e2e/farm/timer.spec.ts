@@ -1,10 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
-  HEN_LENGTH,
   HUD_BAR_PX,
   PICK_GAP_SECONDS,
   ROUND_OVER_WAIT_SECONDS,
-  YARD,
 } from '../../../src/logic/hens/rules';
 import { SAVE_KEY } from '../../../src/logic/hens/save';
 import { timeText } from '../../../src/logic/hens/timing';
@@ -19,6 +17,8 @@ import {
   open,
   ownFrameClock,
   pickByPointer,
+  placeByChance,
+  placeNextHens,
   skipDrawing,
   state,
   walkUpAndTap,
@@ -39,15 +39,13 @@ test.beforeEach(async ({ page }) => {
 });
 
 const FRAME_MS = 1000 / 60;
-const at = (metres: number, length: number) => 0.5 + metres / (length - HEN_LENGTH);
 const ONE_HEN_HEADING_FOR_HER = [
   [-1.6, 0],
   [1, -5],
   [1, -3],
   [1, 3],
   [1, 5],
-].flatMap(([x, z]) => [at(x!, YARD.width), at(z!, YARD.length)]);
-const WALKING_ALONG_X = 0.25;
+];
 
 const BAR_MARGIN_PX = 4;
 
@@ -123,18 +121,9 @@ test('the timer starts with the first move and stands still while paused', async
 
 async function dealOneHenHeadingForHer(page: Page) {
   await page.keyboard.press('p');
-  await page.evaluate(
-    ({ places, then }) => {
-      const real = Math.random;
-      Object.assign(window, { realRandom: real });
-      Math.random = () => places.shift() ?? then;
-    },
-    { places: ONE_HEN_HEADING_FOR_HER, then: WALKING_ALONG_X },
-  );
+  await placeNextHens(page, ONE_HEN_HEADING_FOR_HER);
   await page.getByRole('button', { name: 'Start from level 1' }).tap();
-  await page.evaluate(() => {
-    Math.random = (window as unknown as { realRandom: () => number }).realRandom;
-  });
+  await placeByChance(page);
 }
 
 const freezeWithAHenInReach = (page: Page) =>
