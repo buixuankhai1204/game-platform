@@ -6,6 +6,8 @@
 |---|---|---|---|---|---|---|---|---|
 | T1a | Make frightened hens run | gameplay | logic | — | 1 | S | — | #46 |
 | T1b | Scatter the hens when a stone lands | gameplay | scene | T1a | 2 | M | game-reviewer | #48 |
+| T1c | Turn running hens the way they run | gameplay | logic | T1b | 3 | S | game-reviewer | #65 |
+| T1d | Free the walking tests from drawing speed | gameplay | logic | — | 1 | S | — | #66 |
 | T2 | Decide wind, light and where plants stand | gameplay | logic | — | 1 | M | game-reviewer | #47 |
 | T3 | Make the sounds of stone, gust and bird | assets | asset | — | 1 | S | asset-reviewer | #49 |
 | T4 | Let stones come by chance | gameplay | logic | T1b | 3 | S | game-reviewer | #50 |
@@ -73,6 +75,37 @@ a unit test takes at most a second: split it by seed, count of hens and kind of 
 - **Verify:** `npm run check`, `npm run test:e2e`
 - **Evidence:** `stone-before-375`, `stone-after-375`, `stone-30-hens`
 - **Out of scope:** surprises by chance, the end of a round, the child's looks, playing sounds, gust, bird
+
+## T1c - Turn running hens the way they run
+
+- **Goal:** a frightened hen is drawn facing the way she runs, not sliding sideways.
+- **Requirements:** R13
+- **Flows:** D4
+- **Skill:** none
+- **Files:** `src/logic/hens/gait.ts`, `tests/unit/hens/gait.test.ts`, `tests/e2e/farm/scatter.spec.ts` (new)
+- **Done when:**
+  - [ ] in simulated scatters with 6 and with 30 hens, near a fence and in the middle, a running hen is drawn more
+        than 45 degrees off her way at most 5% of the time, leaving out her first 0.2 seconds (before: 19 to 33%)
+  - [ ] a hen that is not frightened is drawn as before
+  - [ ] numbered pictures 0.1 seconds apart of a scatter near a fence show it
+- **Verify:** `npm run check`, `npm run test:e2e`
+- **Evidence:** `running-near-fence`
+- **Out of scope:** how hens move; only how they are drawn
+
+## T1d - Free the walking tests from drawing speed
+
+- **Goal:** a walking test passes or fails for what the farmer does, never for how fast the machine draws.
+- **Requirements:** R23
+- **Flows:** none
+- **Skill:** testing
+- **Files:** `tests/e2e/farm/walk.spec.ts`
+- **Done when:**
+  - [ ] walking tests that wait for game time to pass skip drawing, except when evidence is taken
+  - [ ] `the up arrow walks up the screen to the fence` passes on a slowed processor that failed it before
+  - [ ] they still fail when the farmer stops short of the fence
+- **Verify:** `npm run check`, `npm run test:e2e`
+- **Evidence:** none (only a test changes)
+- **Out of scope:** the game; other test files, which are reported if they share the weakness
 
 ## T2 - Decide wind, light and where plants stand
 
@@ -200,16 +233,24 @@ a unit test takes at most a second: split it by seed, count of hens and kind of 
 - **Skill:** three
 - **Files:** `src/farm/main.ts`, `src/farm/view.ts`, `src/farm/scenery.ts` (reach of the shadow camera),
   `tests/e2e/farm/nature.spec.ts` (new), `tests/e2e/farm/quality.spec.ts`, `tests/e2e/farm/support.ts`,
-  `tests/e2e/farm/yard.spec.ts` (if its colour check needs the new shade)
+  `tests/e2e/farm/yard.spec.ts` (if its colour check needs the new shade), `tests/unit/farm/nature.test.ts`,
+  `tests/unit/farm/trees.test.ts` (new), `tests/unit/farm/grass.test.ts` (new), `tests/e2e/farm/models.spec.ts`
+  (if the garden slows it)
 - **Done when:**
   - [ ] the garden of T7a stands in the scene and moves with the wind's time, in a gust too
   - [ ] the shadow camera reaches every tree whose shadow can be seen, and hens' shadows look as sharp as before
         side by side
+  - [ ] a browser test runs the sway shader: a gust reaches a downwind plant later than an upwind one, and no
+        plant moves further than its `sway`
   - [ ] pausing stops the wind's time, resuming goes on from it
   - [ ] a surprise that reports a sound plays the one of its name; with sounds blocked it still happens
   - [ ] no shader program is linked after "Playing" in a round at night with a stone
   - [ ] `quality.spec.ts` counts the soft spots of hens and farmer only, whatever plants add
   - [ ] the state holds `wind`
+  - [ ] tests that must draw while game time passes (`models.spec.ts`: a pick and then a repeat) still pass with the
+        garden drawn on a machine as slow as CI at its slowest, about one frame a second in a wide window
+  - [ ] unit tests about trees alone stand in `trees.test.ts` and about grass alone (the lighter picture's share) in
+        `grass.test.ts`; `nature.test.ts` keeps only what holds for every plant, so T9 and T10 need not change it
 - **Verify:** `npm run check`, `npm run test:e2e`
 - **Evidence:** `garden-375`, `garden-wide`, `hen-shadow-before-after`
 - **Out of scope:** real leaves and blades; gust and bird, which T8 builds at the same time
@@ -240,7 +281,7 @@ a unit test takes at most a second: split it by seed, count of hens and kind of 
 - **Requirements:** R1, R2, R4, R20 (trees)
 - **Flows:** D1, D6
 - **Skill:** three
-- **Files:** `src/farm/trees.ts`, `tests/unit/farm/trees.test.ts` (new),
+- **Files:** `src/farm/trees.ts`, `tests/unit/farm/trees.test.ts`,
   `tests/e2e/farm/trees.spec.ts` (new), `tests/e2e/farm/yard.spec.ts` (if its colour check needs the new shade)
 - **Done when:**
   - [ ] trunk, crown and greens are as in the Look table, and no two trees look the same
@@ -260,7 +301,7 @@ a unit test takes at most a second: split it by seed, count of hens and kind of 
 - **Requirements:** R2 (grass inside), R4, R20 (grass)
 - **Flows:** D1, D6
 - **Skill:** three
-- **Files:** `src/farm/grass.ts`, `tests/unit/farm/grass.test.ts` (new), `tests/e2e/farm/grass.spec.ts` (new)
+- **Files:** `src/farm/grass.ts`, `tests/unit/farm/grass.test.ts`, `tests/e2e/farm/grass.spec.ts` (new)
 - **Done when:**
   - [ ] tufts have several blades of different green that match the ground they stand on, by day and at night
   - [ ] blades stay inside the size `planting.ts` gives them, and those inside the fence hide no ring
@@ -314,3 +355,5 @@ a unit test takes at most a second: split it by seed, count of hens and kind of 
 
 - 2026-12-29: T1 was split into T1a and T1b before the build, as its section foresaw. Waves after it moved by one.
 - 2026-12-29: T7 was split into T7a (new files) and T7b (in the scene) at its builder's advice, as it passed 400 lines.
+- 2026-12-29: T1c was added. T1b's pictures showed running hens facing sideways, since the drawn hen follows quick turns late.
+- 2026-12-29: T1d was added. The epic branch failed CI once: at one frame a second a walk did not end within 5 seconds.

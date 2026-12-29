@@ -9,10 +9,11 @@ import {
   nextFrames,
   open,
   ownFrameClock,
-  pickByKeys,
+  placeNextHens,
   skipDrawing,
   state,
   type FarmState,
+  type Placed,
   type SeenSurprise,
 } from './support';
 
@@ -80,19 +81,62 @@ for (const size of [...WINDOWS, WIDE]) {
   });
 }
 
+const HENS_AROUND_HIM = [
+  [0, 1.3],
+  [1.3, 0],
+  [-1.3, 0],
+  [0, -1.3],
+  [1.2, 1.2],
+];
+
+const pickARunningHen = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<{ pressedFor: number; picked: number[] }>((done) => {
+        let pressedFor: number | null = null;
+        const key = (type: string, code: string) =>
+          window.dispatchEvent(new KeyboardEvent(type, { code }));
+        const observer = new MutationObserver(() => {
+          const { farmer, hens, running, picked, rings }: FarmState = JSON.parse(
+            document.body.dataset.state!,
+          );
+          if (pressedFor !== null) {
+            observer.disconnect();
+            done({ pressedFor, picked });
+            return;
+          }
+          if (rings.white !== null && running.includes(rings.white)) {
+            pressedFor = rings.white;
+            key('keydown', 'Space');
+            return;
+          }
+          const away = (hen: Placed) => Math.hypot(hen.x - farmer.x, hen.z - farmer.z);
+          const wanted = running.length > 0 ? hens.filter(({ id }) => running.includes(id)) : hens;
+          const near = [...wanted].sort((one, other) => away(one) - away(other))[0]!;
+          const x = near.x - farmer.x;
+          const z = near.z - farmer.z;
+          const ways = { ArrowLeft: -x, ArrowRight: x, ArrowUp: -z, ArrowDown: z };
+          for (const [code, distance] of Object.entries(ways)) {
+            key(distance > 0.2 ? 'keydown' : 'keyup', code);
+          }
+        });
+        observer.observe(document.body, { attributeFilter: ['data-state'] });
+      }),
+  );
+
 test('a hen is picked while she runs', async ({ page }) => {
+  test.slow();
   const problems = watchForProblems(page);
+  await ownFrameClock(page);
   await skipDrawing(page);
   await page.setViewportSize(PHONE);
   await open(page, 'lighter', 'stone');
-  await startTimer(page);
-  await expect(async () => {
-    const { running, name, picked } = await state(page);
-    expect(name).toBe('Playing');
-    const id = running.find((each) => !picked.includes(each));
-    expect(id).toBeDefined();
-    await pickByKeys(page, id!);
-  }).toPass();
+  await page.keyboard.press('p');
+  await placeNextHens(page, HENS_AROUND_HIM);
+  await page.getByRole('button', { name: 'Start from level 1' }).click();
+  await frameTakes(page, 50);
+  const { pressedFor, picked } = await pickARunningHen(page);
+  expect(picked).toEqual([pressedFor]);
   expect(problems).toEqual([]);
 });
 

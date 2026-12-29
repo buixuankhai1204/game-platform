@@ -141,6 +141,18 @@ it.each(['short', 'long'] as const)(
   },
 );
 
+it('stands from 1.2 seconds and throws at 2', () => {
+  const begun = run({ ...start('stone'), wait: 0 }, 0.05, {}, 0.05);
+  const at = (seconds: number) =>
+    whereabouts(run(begun.surprises, seconds - 0.05, {}, 0.05).surprises.going!);
+  const { x, z } = begun.surprises.going!.from;
+  const fromPlace = ({ child }: ReturnType<typeof at>) => Math.hypot(child!.x - x, child!.z - z);
+  expect(fromPlace(at(1.1))).toBeGreaterThan(0.1);
+  expect(fromPlace(at(1.2))).toBeCloseTo(0, 5);
+  expect(at(1.95).stone).toBeUndefined();
+  expect(at(2.05).stone).toBeDefined();
+});
+
 it('moves the stone without a jump from the hand to the ground', () => {
   const random = seeded(3);
   let surprises = run(start('stone'), 3, {}, 1 / 120, random).surprises;
@@ -219,36 +231,41 @@ it.each(WINDOWS)('keeps child and stone below the top bar at %i by %i', (width, 
   }
 });
 
-it.each([6, 15, 30])('makes a hen run in every one of 200 throws, %i hens', (count) => {
-  for (let seed = 1; seed <= 200; seed++) {
-    const random = seeded(seed * 7919);
-    const side = seed % 2 ? 'short' : 'long';
-    let hens = startingFlock(count, random);
-    let surprises = { ...start('stone'), wait: 0 };
-    let thrownAmong: typeof hens | undefined;
-    let ran = false;
-    for (let i = 0; !ran && i < 100; i++) {
-      const stepped = stepSurprises(surprises, { ...NOW, hens, side }, STEP, random);
-      if (!surprises.going?.to && stepped.surprises.going?.to) {
-        thrownAmong = hens;
-        const { seconds, from, to } = stepped.surprises.going;
-        expect(seconds).toBeGreaterThanOrEqual(STONE_SECONDS.throws);
-        expect(Math.abs(from.x) > YARD.width / 2 || from.z < -YARD.length / 2).toBe(true);
-        expect(Math.abs(to!.x)).toBeLessThan(YARD.width / 2);
-        expect(Math.abs(to!.z)).toBeLessThan(YARD.length / 2);
-        const gaps = thrownAmong.map((hen) => Math.hypot(hen.x - to!.x, hen.z - to!.z));
-        expect(Math.min(...gaps)).toBeLessThanOrEqual(1);
+const THROWS = [6, 15, 30].flatMap((count) => [1, 51, 101, 151].map((from) => [count, from]));
+
+it.each(THROWS)(
+  'makes one of %i hens run in every one of 50 throws from seed %i',
+  (count, from) => {
+    for (let seed = from!; seed < from! + 50; seed++) {
+      const random = seeded(seed * 7919);
+      const side = seed % 2 ? 'short' : 'long';
+      let hens = startingFlock(count!, random);
+      let surprises = { ...start('stone'), wait: 0 };
+      let thrownAmong: typeof hens | undefined;
+      let ran = false;
+      for (let i = 0; !ran && i < 100; i++) {
+        const stepped = stepSurprises(surprises, { ...NOW, hens, side }, STEP, random);
+        if (!surprises.going?.to && stepped.surprises.going?.to) {
+          thrownAmong = hens;
+          const { seconds, from, to } = stepped.surprises.going;
+          expect(seconds).toBeGreaterThanOrEqual(STONE_SECONDS.throws);
+          expect(Math.abs(from.x) > YARD.width / 2 || from.z < -YARD.length / 2).toBe(true);
+          expect(Math.abs(to!.x)).toBeLessThan(YARD.width / 2);
+          expect(Math.abs(to!.z)).toBeLessThan(YARD.length / 2);
+          const gaps = thrownAmong.map((hen) => Math.hypot(hen.x - to!.x, hen.z - to!.z));
+          expect(Math.min(...gaps)).toBeLessThanOrEqual(1);
+        }
+        surprises = stepped.surprises;
+        for (const scare of stepped.scares) {
+          hens = frighten(hens, scare, random);
+          expect(scare.within).toBe(3);
+          ran = hens.some(isFrightened);
+          expect(ran).toBe(true);
+        }
+        hens = stepFlock(hens, FARMER_START, STEP, random);
       }
-      surprises = stepped.surprises;
-      for (const scare of stepped.scares) {
-        hens = frighten(hens, scare, random);
-        expect(scare.within).toBe(3);
-        ran = hens.some(isFrightened);
-        expect(ran).toBe(true);
-      }
-      hens = stepFlock(hens, FARMER_START, STEP, random);
+      expect(thrownAmong).toBeDefined();
+      expect(ran).toBe(true);
     }
-    expect(thrownAmong).toBeDefined();
-    expect(ran).toBe(true);
-  }
-});
+  },
+);
