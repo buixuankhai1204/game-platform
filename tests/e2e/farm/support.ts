@@ -32,7 +32,7 @@ export interface FarmState {
   shadows: boolean;
   feathers: number;
   soundOn: boolean;
-  lastSound: 'pick' | 'win' | 'lose' | null;
+  lastSound: 'pick' | 'win' | 'lose' | SurpriseKind | null;
   width: number;
   height: number;
   corners: { x: number; y: number }[];
@@ -48,6 +48,7 @@ export interface FarmState {
   lantern: boolean;
   surprise: SeenSurprise | null;
   running: number[];
+  wind: { seconds: number; strength: number };
 }
 
 export async function state(page: Page): Promise<FarmState> {
@@ -96,6 +97,41 @@ export const skipDrawing = (page: Page) =>
       WebGL2RenderingContext.prototype[draw] = () => {};
     }
   });
+
+export const holdDrawing = (page: Page) =>
+  page.addInitScript(() => {
+    Object.assign(window, { drawing: false });
+    const gl = WebGL2RenderingContext.prototype;
+    const { bindFramebuffer, readPixels } = gl;
+    let offScreen = false;
+    let loading = true;
+    gl.bindFramebuffer = function (where, target) {
+      if (where !== this.READ_FRAMEBUFFER) offScreen = loading && target !== null;
+      bindFramebuffer.call(this, where, target);
+    };
+    gl.readPixels = function (...given: unknown[]) {
+      loading = offScreen = false;
+      readPixels.apply(this, given as Parameters<typeof readPixels>);
+    };
+    for (const draw of [
+      'drawArrays',
+      'drawElements',
+      'drawArraysInstanced',
+      'drawElementsInstanced',
+    ] as const) {
+      const real = gl[draw] as (...given: number[]) => void;
+      gl[draw] = function (this: unknown, ...given: number[]) {
+        const { drawing } = window as unknown as { drawing: boolean };
+        if (drawing || offScreen) real.apply(this, given);
+      };
+    }
+  });
+
+export async function drawNow(page: Page, milliseconds = 50) {
+  await page.evaluate(() => Object.assign(window, { drawing: true }));
+  await page.clock.runFor(milliseconds);
+  await page.evaluate(() => Object.assign(window, { drawing: false }));
+}
 
 export const frameTakes = (page: Page, frameMs: number) =>
   page.evaluate((ms) => Object.assign(window, { frameMs: ms }), frameMs);
