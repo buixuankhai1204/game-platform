@@ -10,6 +10,8 @@ import {
   nextFrames,
   open,
   ownFrameClock,
+  placeByChance,
+  placeNextHens,
   skipDrawing,
   state,
   type FarmState,
@@ -32,7 +34,23 @@ async function expectStill(page: Page) {
   expect(await farmer(page)).toEqual(before);
 }
 
-const BEFORE_ANY_HEN_PX = 10;
+const HENS_OUT_OF_HIS_WAY = [
+  [-3, -5],
+  [3, -5],
+  [-3, 5],
+  [3, 5],
+  [3, 3.5],
+];
+
+const startAgain = async (page: Page) => {
+  await page.keyboard.press('p');
+  await placeNextHens(page, HENS_OUT_OF_HIS_WAY);
+  await page.getByRole('button', { name: 'Start from level 1' }).click();
+  await placeByChance(page);
+  await nextFrames(page);
+};
+
+const FIRST_STRETCH_PX = 10;
 
 const watchFirstStretch = (page: Page, fromY: number) =>
   page.evaluate((below) => {
@@ -42,7 +60,7 @@ const watchFirstStretch = (page: Page, fromY: number) =>
       Object.assign(window, { early: farmer.screen });
       observer.disconnect();
     }).observe(document.body, { attributeFilter: ['data-state'] });
-  }, fromY - BEFORE_ANY_HEN_PX);
+  }, fromY - FIRST_STRETCH_PX);
 
 const firstStretch = async (page: Page) => {
   const seen = await page.waitForFunction(() => (window as unknown as { early?: object }).early);
@@ -57,6 +75,7 @@ for (const [size, name, axis, length] of [
     const problems = watchForProblems(page);
     await page.setViewportSize(size);
     await open(page);
+    await startAgain(page);
     const { farmer: start, hens } = await state(page);
     expect(hens).toHaveLength(5);
     await watchFirstStretch(page, start.screen.y);
@@ -115,12 +134,6 @@ const openWithoutDrawing = async (page: Page) => {
   await skipDrawing(page);
   await page.setViewportSize(PHONE);
   await open(page);
-};
-
-const startAgain = async (page: Page) => {
-  await page.keyboard.press('p');
-  await page.getByRole('button', { name: 'Start from level 1' }).click();
-  await nextFrames(page);
 };
 
 const SHORT_WALK_METRES = 0.2;

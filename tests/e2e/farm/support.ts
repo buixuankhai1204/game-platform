@@ -1,10 +1,12 @@
 import { expect, type Page } from '@playwright/test';
 import {
   BUTTON_PX,
+  HEN_LENGTH,
   HUD_BAR_PX,
   HUD_STRIP_PX,
   REACH,
   SMALLEST_TEXT_PX,
+  YARD,
 } from '../../../src/logic/hens/rules';
 
 export interface Placed {
@@ -98,6 +100,27 @@ export const nextFrames = (page: Page) =>
   page.evaluate(
     () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
   );
+
+const WALKING_ALONG_X = 0.25;
+
+export async function placeNextHens(page: Page, places: number[][]) {
+  const at = (metres: number, length: number) => 0.5 + metres / (length - HEN_LENGTH);
+  await page.evaluate(
+    ({ places, then }) => {
+      Object.assign(window, { realRandom: Math.random });
+      Math.random = () => places.shift() ?? then;
+    },
+    {
+      places: places.flatMap(([x, z]) => [at(x!, YARD.width), at(z!, YARD.length)]),
+      then: WALKING_ALONG_X,
+    },
+  );
+}
+
+export const placeByChance = (page: Page) =>
+  page.evaluate(() => {
+    Math.random = (window as unknown as { realRandom: () => number }).realRandom;
+  });
 
 const NEXT_TO_HER = 0.9;
 const CLEAR_OF_OTHERS = 0.6;
