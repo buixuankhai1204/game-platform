@@ -2,7 +2,7 @@
 name: asset-reviewer
 description: Read-only review of added or changed files under public/assets - provenance, license, originality, size and compatibility with the engine that loads it. Used on any PR that touches assets.
 tools: Read, Grep, Glob, Bash
-model: sonnet
+model: opus
 effort: low
 ---
 

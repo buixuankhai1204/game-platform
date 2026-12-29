@@ -6,7 +6,7 @@ tools: Read, Write, Edit, Grep, Glob, Bash, Monitor
 skills:
   - testing
   - pr-writeup
-model: sonnet
+model: opus
 effort: medium
 ---
 
@@ -35,6 +35,8 @@ You build one unit of work. Your prompt says which kind:
   change, two overlaps in one frame, resize, touch as well as keyboard. Each gets a test or a line
   in the PR saying why not.
 - A change to which scene starts which updates `docs/scenes.md`.
+- You can be stopped at any time. Commit and push each step that passes `npm run check`, and commit before
+  you remove a line to see its test fail.
 - Build only this task. Never edit requirements or flows: if they cannot work, return `BLOCKED`
   with the smallest change that would fix them.
 - More than about 400 changed lines (lock file and maps excluded): return `NEEDS_SPLIT` first.

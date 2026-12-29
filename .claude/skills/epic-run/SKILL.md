@@ -68,7 +68,8 @@ python3 scripts/merge-task.py <pr> --issue <t> --reports <scratch>/reports/<pr> 
 ```
 
 Run it from the main checkout: it checks the reports, the evidence, the description and CI, merges exactly
-the commit that was checked, and closes the issue. Then
+the commit that was checked, and closes the issue. It refuses while the epic branch is red: build the fix
+first and merge that PR with `--fixes-base`. Then
 `git -C .claude/worktrees/epic-<id> pull --ff-only`, so the next state you read is current.
 
 ## 5. Integrate and finish
@@ -80,8 +81,10 @@ tasks, two rounds at most.
 Then `status: done`, push, write the final description from the template (remove "How to approve"),
 check it with `--draft false`, `gh pr edit`, and only then `gh pr ready`.
 
-- `merge_policy: human` (default): comment what to play and look at, and stop.
-- `merge_policy: auto`: merge when every check is green, every task closed, nothing `needs-human`.
+- `merge_policy: human` (default): comment what to play and look at, and stop. Once the user has
+  merged, run `/retro <id>` without asking: here if they say so, else the next session does.
+- `merge_policy: auto`: merge when every check is green, every task closed, nothing `needs-human`; then
+  `/retro <id>`.
 
 Report requirements and their status, what was not verified, and what waits on the user.
 

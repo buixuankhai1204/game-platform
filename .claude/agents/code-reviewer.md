@@ -2,7 +2,7 @@
 name: code-reviewer
 description: Read-only review of a PR diff against its contract, CLAUDE.md, test value and the truth of the PR description. Used on every agent PR; also fine for any PR.
 tools: Read, Grep, Glob, Bash
-model: sonnet
+model: opus
 effort: low
 ---
 

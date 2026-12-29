@@ -415,3 +415,7 @@ game live in `tests/e2e/farm/`, sharing `tests/e2e/farm/support.ts`.
   GitHub's own run on that commit (779e4f7) passed. The final check reviews and plays its movement.
 - 29 December 2026: the user asked that the farmer can also be walked with W, A, S and D. That widens R1; T15
   builds it.
+- 29 December 2026, T13: a hen that is not shy makes room for the farmer at 0.7 metres, not at 0.9 as T6 had it.
+- 29 December 2026: the review of T13 and of T9's late commits approved them. Known limits: with 30 hens and the
+  farmer walking, about 10 to 12 drawn twitches a minute in the whole flock (7 to 8 while he stands); his way
+  round hens can differ on very slow devices; a win is silent once after sound is turned on in another tab.

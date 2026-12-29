@@ -37,6 +37,9 @@ HTML games in TypeScript 6 and Vite. Two games, one engine each:
 
 - Bigger than one PR: `/epic`, the user's review of the draft PR, then `/epic-run`, the only approval.
 - One PR: `/issue <n>`; the backlog: `/issues`. Branches are `issue/`, `task/` and `epic/`.
+- After every merge: `/retro` runs without asking and opens a PR when the workflow should change; only the
+  user merges it.
+- Every session and agent runs on Opus: working right comes first. Only the user lowers a model for cost.
 - By hand: `/new-level`, `/add-asset`, `/playtest`, `/trailer`, `/pr-writeup`.
 - Never push to `main`. A new convention updates this file and the skill or agent it affects.
 

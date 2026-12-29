@@ -4,6 +4,7 @@
 |---|---|---|
 | A new game, or more than one PR | `/epic`, then `/epic-run` | review one spec, approve with one command, play the result |
 | One PR | `/issue <n>`, or `/issues` for the backlog | open the issue, review PRs that are not low risk |
+| Looking back | `/retro`, by itself after each merge or epic | say what annoyed you, merge or refuse its PR |
 
 ```mermaid
 sequenceDiagram
@@ -46,6 +47,7 @@ reads `src/scenes/` only.
 | the scene diagram matches the code | `npm run check:scenes` |
 | a PR description is complete | `scripts/check-pr-body.py`, in CI for `issue/`, `task/`, `epic/` |
 | no merge with an open finding, stale check or missing screenshot | `scripts/merge-task.py` |
+| no merge onto a red epic branch, except its fix with `--fixes-base` | `scripts/merge-task.py` |
 | who may merge | `scripts/pr-risk.py`, read from `origin/main` so a PR cannot lower its own risk |
 
 An epic runs as much side by side as it safely can. A task that waits for another still starts on the files
@@ -54,6 +56,28 @@ before it are in. At most four implementers run at once.
 
 Parallel agents do not collide: each has its own worktree, a cloned `node_modules`, and a browser-test port
 derived from its folder.
+
+## Models
+
+Every agent in `.claude/agents/` has `model: opus`, and `.claude/settings.json` makes Opus the default for the
+session that leads them. To save cost later, lower one agent's `model:` line at a time and compare serious
+findings per round in `/retro` before and after.
+
+## Getting better
+
+Each merge leaves facts behind, and `/retro` reads them:
+
+1. **Keep.** Every review round is recorded on its PR by `merge-task.py`, or by `retro.py record` when you
+   merge.
+2. **Measure.** `python3 scripts/retro.py facts --epic <id>` shows time to merge, commits after opening, red CI,
+   serious findings per round, agent minutes and tokens, and names the PRs that stand out.
+3. **Change.** A cause seen twice, or once and costly, becomes at most three changes in a `retro/`
+   PR, opened without asking. Nothing to change means no PR, only a comment with the numbers.
+4. **Judge.** `docs/retro/log.md` says which number each change should move. The next `/retro` compares, and
+   removes what did not help.
+
+When you merge a PR yourself, the next session you start runs its retrospective after your own request.
+Agent minutes and tokens exist only on the machine that ran the agents.
 
 ## Starting
 

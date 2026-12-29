@@ -23,5 +23,8 @@ user-invocable: false
 - Three.js: assert on the state and where things project on the screen, not on pixel colours. Tests draw
   without a graphics card and slowly: wait on the state, never on a number of frames.
 - Browser tests run in parallel: keep each independent and under about 15 seconds.
+- GitHub draws without a graphics chip, several times slower than here. A browser test that judges no pixels
+  skips drawing, also while the page loads. A simulation in a unit test takes at most a second here; split a
+  longer one by seed.
 - Do not boot Phaser or create a Three.js renderer in unit tests. If a rule needs an engine to be tested,
   it is in the wrong folder.

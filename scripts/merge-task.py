@@ -7,6 +7,9 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).parent))
+from retro import load_rounds
+
 BLOCKING = {"BLOCKING", "MAJOR"}
 ORDER = ["verifier", "code-reviewer", "game-reviewer", "asset-reviewer"]
 
@@ -20,12 +23,8 @@ def run(*cmd, check=True):
 
 def load_reports(directory):
     reports = {}
-    for path in sorted(Path(directory).glob("*.json")):
-        text = path.read_text()
-        try:
-            reports[path.stem] = json.loads(text[text.index("{") : text.rindex("}") + 1])
-        except ValueError:
-            sys.exit(f"{path} is not a JSON report")
+    for latest in load_rounds(directory):
+        reports.update(latest)
     ordered = {name: reports.pop(name) for name in ORDER if name in reports}
     ordered.update(reports)
     return ordered
@@ -89,6 +88,18 @@ def replace_review(body, section):
     return body.rstrip() + "\n\n" + section
 
 
+def base_problems(runs, base):
+    decided = [r for r in runs if r.get("conclusion") in ("success", "failure", "timed_out", "startup_failure")]
+    if not decided or decided[0]["conclusion"] == "success":
+        return []
+    return [f"{base} is red at {decided[0]['headSha'][:8]}: merge its fix first, with --fixes-base"]
+
+
+def base_runs(base):
+    listed = run("gh", "run", "list", "--branch", base, "--limit", "20", "--json", "conclusion,headSha,createdAt").stdout
+    return sorted(json.loads(listed), key=lambda r: r["createdAt"], reverse=True)
+
+
 def evidence_problems(head_ref, worktree):
     parts = head_ref.split("/")
     if len(parts) != 3 or parts[0] != "task":
@@ -102,11 +113,12 @@ def evidence_problems(head_ref, worktree):
 def main():
     parser = argparse.ArgumentParser(description="Record reviews on a task PR, wait for CI, merge it and clean up.")
     parser.add_argument("pr", type=int)
-    parser.add_argument("--reports", required=True, help="directory with one <agent>.json per agent")
+    parser.add_argument("--reports", required=True, help="directory with r<round>/<agent>.json; the latest report of each agent counts")
     parser.add_argument("--issue", type=int, required=True)
     parser.add_argument("--merge-commit", action="store_true", help="merge with a merge commit instead of squashing")
     parser.add_argument("--note", action="append", default=[], metavar="AGENT=TEXT", help="earlier rounds to mention")
     parser.add_argument("--review-worktree")
+    parser.add_argument("--fixes-base", action="store_true", help="this PR repairs its red base branch")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
     notes = dict(n.split("=", 1) for n in args.note)
@@ -114,6 +126,8 @@ def main():
     info = json.loads(run("gh", "pr", "view", str(args.pr), "--json", "headRefName,headRefOid,body,baseRefName").stdout)
     reports = load_reports(args.reports)
     found = problems(reports, info["headRefOid"]) + evidence_problems(info["headRefName"], args.review_worktree)
+    if not args.fixes_base:
+        found += base_problems(base_runs(info["baseRefName"]), info["baseRefName"])
     if found:
         sys.exit("not ready to merge:\n  " + "\n  ".join(found))
 
@@ -142,6 +156,9 @@ def main():
         run("git", "push", "-q", "origin", "--delete", info["headRefName"], check=False)
     if args.review_worktree:
         run("git", "worktree", "remove", "--force", args.review_worktree, check=False)
+    recorded = run("python3", "scripts/retro.py", "record", str(args.pr), "--reports", args.reports, check=False)
+    if recorded.returncode:
+        print(f"review rounds not recorded, run retro.py record again: {recorded.stderr.strip()}")
     print(f"merged #{args.pr} ({state['mergeCommit']['oid'][:8]}), closed #{args.issue}")
 
 

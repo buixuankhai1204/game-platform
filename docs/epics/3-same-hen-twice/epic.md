@@ -2,7 +2,7 @@
 id: 3-same-hen-twice
 title: Same Hen Twice
 issue: 3
-status: running
+status: integrating
 merge_policy: human
 approved_by: buixuankhai1204
 approved_at: 2026-12-28T08:46:21Z
