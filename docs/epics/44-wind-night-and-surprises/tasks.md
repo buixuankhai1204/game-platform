@@ -7,6 +7,7 @@
 | T1a | Make frightened hens run | gameplay | logic | — | 1 | S | — | #46 |
 | T1b | Scatter the hens when a stone lands | gameplay | scene | T1a | 2 | M | game-reviewer | #48 |
 | T1c | Turn running hens the way they run | gameplay | logic | T1b | 3 | S | game-reviewer | #65 |
+| T1d | Free the walking tests from drawing speed | gameplay | logic | — | 1 | S | — | #66 |
 | T2 | Decide wind, light and where plants stand | gameplay | logic | — | 1 | M | game-reviewer | #47 |
 | T3 | Make the sounds of stone, gust and bird | assets | asset | — | 1 | S | asset-reviewer | #49 |
 | T4 | Let stones come by chance | gameplay | logic | T1b | 3 | S | game-reviewer | #50 |
@@ -90,6 +91,21 @@ a unit test takes at most a second: split it by seed, count of hens and kind of 
 - **Verify:** `npm run check`, `npm run test:e2e`
 - **Evidence:** `running-near-fence`
 - **Out of scope:** how hens move; only how they are drawn
+
+## T1d - Free the walking tests from drawing speed
+
+- **Goal:** a walking test passes or fails for what the farmer does, never for how fast the machine draws.
+- **Requirements:** R23
+- **Flows:** none
+- **Skill:** testing
+- **Files:** `tests/e2e/farm/walk.spec.ts`
+- **Done when:**
+  - [ ] walking tests that wait for game time to pass skip drawing, except when evidence is taken
+  - [ ] `the up arrow walks up the screen to the fence` passes on a slowed processor that failed it before
+  - [ ] they still fail when the farmer stops short of the fence
+- **Verify:** `npm run check`, `npm run test:e2e`
+- **Evidence:** none (only a test changes)
+- **Out of scope:** the game; other test files, which are reported if they share the weakness
 
 ## T2 - Decide wind, light and where plants stand
 
@@ -337,3 +353,4 @@ a unit test takes at most a second: split it by seed, count of hens and kind of 
 - 2026-12-29: T1 was split into T1a and T1b before the build, as its section foresaw. Waves after it moved by one.
 - 2026-12-29: T7 was split into T7a (new files) and T7b (in the scene) at its builder's advice, as it passed 400 lines.
 - 2026-12-29: T1c was added. T1b's pictures showed running hens facing sideways, since the drawn hen follows quick turns late.
+- 2026-12-29: T1d was added. The epic branch failed CI once: at one frame a second a walk did not end within 5 seconds.
