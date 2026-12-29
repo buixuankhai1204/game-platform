@@ -1,4 +1,5 @@
 import {
+  AmbientLight,
   BoxGeometry,
   BufferAttribute,
   BufferGeometry,
@@ -25,6 +26,7 @@ import {
 } from 'three';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import type { Light } from '../logic/hens/daylight';
 import {
   FENCE_HEIGHT,
   FENCE_POST_WIDTH,
@@ -38,6 +40,7 @@ export type Picture = 'full' | 'lighter';
 export interface Scenery {
   load(progress: (share: number) => void): Promise<void>;
   picture(picture: Picture): void;
+  light(light: Light): void;
   shadows(): boolean;
   shadowed(...objects: Object3D[]): void;
 }
@@ -261,7 +264,7 @@ async function surfaceTexture(file: ArrayBuffer): Promise<Texture> {
 }
 
 function sunLight(): DirectionalLight {
-  const sun = new DirectionalLight(0xffe4bd, 4.6);
+  const sun = new DirectionalLight();
   const { elevation } = SUN_IN_PHOTO;
   sun.position
     .set(
@@ -282,13 +285,21 @@ function sunLight(): DirectionalLight {
   return sun;
 }
 
+export function shadowed(...objects: Object3D[]) {
+  for (const object of objects) {
+    object.traverse((part) => {
+      if (part instanceof Mesh) part.castShadow = part.receiveShadow = true;
+    });
+  }
+}
+
 export function createScenery(renderer: WebGLRenderer, scene: Scene): Scenery {
   renderer.toneMapping = NeutralToneMapping;
-  renderer.toneMappingExposure = 1.15;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
   const sun = sunLight();
-  scene.add(sun);
+  const haze = new AmbientLight();
+  scene.add(sun, haze);
 
   const loaded = new Map<string, Texture>();
   const dressed: { mesh: Dressed; looks: Looks }[] = [];
@@ -316,7 +327,6 @@ export function createScenery(renderer: WebGLRenderer, scene: Scene): Scenery {
     grass.colorSpace = wood.colorSpace = SRGBColorSpace;
     for (const map of [grass, grassBumps]) map.repeat.setScalar(GROUND_SIZE / GRASS_METRES);
     scene.environment = texture(SKY);
-    scene.environmentIntensity = 1.15;
     scene.environmentRotation.y = SUN_IN_PHOTO.azimuth - SUN_IN_YARD_AZIMUTH;
     const add = (geometry: BufferGeometry, looks: Looks, casts: boolean) => {
       const mesh: Dressed = new Mesh(geometry, looks.full);
@@ -378,14 +388,18 @@ export function createScenery(renderer: WebGLRenderer, scene: Scene): Scenery {
       );
       dress();
     },
-    shadows: () => renderer.shadowMap.enabled && sun.castShadow,
-    shadowed(...objects) {
-      for (const object of objects) {
-        object.traverse((part) => {
-          part.castShadow = true;
-          part.receiveShadow = true;
-        });
+    light(next) {
+      for (const [lamp, { colour, strength }] of [
+        [sun, next.sun],
+        [haze, next.haze],
+      ] as const) {
+        lamp.color.set(colour);
+        lamp.intensity = strength;
       }
+      scene.environmentIntensity = next.skyShare;
+      renderer.toneMappingExposure = next.exposure;
     },
+    shadows: () => renderer.shadowMap.enabled && sun.castShadow,
+    shadowed,
   };
 }
