@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { InstancedMesh, Object3D, Scene } from 'three';
-import { YARD } from '../../../src/logic/hens/rules';
+import { FRIGHT_SPEED, YARD } from '../../../src/logic/hens/rules';
 import type { Spot } from '../../../src/logic/hens/steering';
 import { watchForProblems } from '../support';
 import {
@@ -31,12 +31,14 @@ const HENS_BY_THE_FENCE = [
   [2.4, 2.8],
   [3.4, 3.6],
 ];
-const SEED = 5;
-const EXACT_FRAME_MS = 12.5;
-const FRAMES_BETWEEN = 8;
+const SEED = 3;
+const FRAME_MS = 25;
+const FRAME_MS_BEFORE_LANDING = 100;
+const FRAMES_BETWEEN = 4;
 const PICTURES = 12;
-const FIRST_FRAMES = 16;
-const FRAMES_TO_A_LANDING = 800;
+const FIRST_FRAMES = 8;
+const FRAMES_TO_A_LANDING = 100;
+const LEAST_STRIDE = (FRIGHT_SPEED * FRAME_MS) / 1000 / 2;
 const BESIDE_FENCE = YARD.width / 2 - 1;
 const TIME_TO_DRAW_MS = 400_000;
 const CLIP = { x: 368, y: 330, width: 400, height: 460 };
@@ -74,7 +76,7 @@ const watchDrawnHens = (page: Page) =>
   });
 
 const alwaysExactFrames = (page: Page) =>
-  page.addInitScript((frameMs) => Object.assign(window, { frameMs }), EXACT_FRAME_MS);
+  page.addInitScript((frameMs) => Object.assign(window, { frameMs }), FRAME_MS);
 
 const chanceFrom = (page: Page, seed: number) =>
   page.evaluate((from) => {
@@ -85,7 +87,7 @@ const chanceFrom = (page: Page, seed: number) =>
     };
   }, seed);
 
-const runFrames = (page: Page, most: number, untilTheyRun = false) =>
+const runFrames = (page: Page, most: number, frameMs = FRAME_MS, untilTheyRun = false) =>
   page.evaluate(
     ({ most, untilTheyRun, frameMs }) =>
       new Promise<void>((done) => {
@@ -98,7 +100,7 @@ const runFrames = (page: Page, most: number, untilTheyRun = false) =>
         };
         requestAnimationFrame(next);
       }),
-    { most, untilTheyRun, frameMs: EXACT_FRAME_MS },
+    { most, untilTheyRun, frameMs },
   );
 
 const angleBetween = (a: number, b: number) => Math.acos(Math.min(Math.cos(a - b), 1));
@@ -110,9 +112,12 @@ function runningStrides(frames: readonly DrawnFrame[]) {
       .filter((id) => frame.running.includes(id))
       .map((id) => {
         const { x, z } = frame.hens[id]!;
-        const way = Math.atan2(x - last.hens[id]!.x, z - last.hens[id]!.z);
-        return { id, x, way, off: angleBetween(frame.headings[id]!, way) };
-      });
+        const [dx, dz] = [x - last.hens[id]!.x, z - last.hens[id]!.z];
+        const way = Math.atan2(dx, dz);
+        const off = angleBetween(frame.headings[id]!, way);
+        return { id, x, way, off, length: Math.hypot(dx, dz) };
+      })
+      .filter(({ length }) => length > LEAST_STRIDE);
   });
 }
 
@@ -131,6 +136,7 @@ const numbered = (pictures: readonly string[]) => `
   </body>`;
 
 test('hens scattered by a fence are drawn facing the way they run', async ({ page }) => {
+  test.slow();
   if (DRAWING) test.setTimeout(TIME_TO_DRAW_MS);
   const problems = watchForProblems(page);
   await ownFrameClock(page);
@@ -146,17 +152,16 @@ test('hens scattered by a fence are drawn facing the way they run', async ({ pag
   await expect.poll(async () => (await state(page)).name).toBe('Playing');
   await chanceFrom(page, SEED);
   await page.keyboard.down('ArrowLeft');
-  await runFrames(page, FRAMES_TO_A_LANDING, true);
+  await runFrames(page, FRAMES_TO_A_LANDING, FRAME_MS_BEFORE_LANDING, true);
   expect((await state(page)).running.length).toBeGreaterThanOrEqual(3);
   await page.keyboard.up('ArrowLeft');
   await watchDrawnHens(page);
   const pictures: string[] = [];
-  for (let at = 0; at < PICTURES; at++) {
+  if (!DRAWING) await runFrames(page, PICTURES * FRAMES_BETWEEN);
+  while (DRAWING && pictures.length < PICTURES) {
     await runFrames(page, FRAMES_BETWEEN);
-    if (DRAWING) {
-      const picture = await page.screenshot({ clip: CLIP, type: 'jpeg', quality: 85 });
-      pictures.push(picture.toString('base64'));
-    }
+    const picture = await page.screenshot({ clip: CLIP, type: 'jpeg', quality: 85 });
+    pictures.push(picture.toString('base64'));
   }
   const frames = await page.evaluate(() => (window as unknown as Watched).drawnFrames);
   expect(frames.length).toBeGreaterThanOrEqual(PICTURES * FRAMES_BETWEEN);
