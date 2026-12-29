@@ -165,6 +165,7 @@ test('releasing the left mouse button ends the walk while the right one is held'
 });
 
 const SIZES = [
+  { width: 320, height: 568 },
   { width: 375, height: 553 },
   PHONE,
   { width: 800, height: 850 },
@@ -177,10 +178,13 @@ test('the hint and the end panel are readable and off the yard in every shape', 
 }) => {
   test.slow();
   await open(page);
+  await page.addStyleTag({ content: '#panel { letter-spacing: 0.1em; }' });
   for (const size of SIZES) {
     await page.setViewportSize(size);
-    await expect(page.getByText('Arrows + space, or hold + tap')).toBeVisible();
+    await expect(page.getByText('WASD or arrows + space,')).toBeVisible();
+    await expect(page.getByText('or hold + tap')).toBeVisible();
     await expectReadable(page);
+    if (size === PHONE) await evidence(page, 'hint-375');
   }
   await pickByKeys(page, 0);
   await wait(page, PICK_GAP_SECONDS);

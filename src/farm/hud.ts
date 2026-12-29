@@ -23,7 +23,7 @@ function panelLines(game: Game, untouched: boolean, clock: Clock): string[] | nu
   }
   if (game.name === 'lost') return ['Same hen twice!', 'Tap or space to try again'];
   if (game.level === 1 && untouched) {
-    return ['Pick every hen once', 'Arrows + space, or hold + tap'];
+    return ['Pick every hen once', 'or hold + tap', 'WASD or arrows + space,'];
   }
   return null;
 }

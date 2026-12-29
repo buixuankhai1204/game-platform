@@ -12,7 +12,7 @@ npm ci
 npm run dev
 ```
 
-Open http://localhost:8080 plus the address above. In Same Hen Twice, walk with the arrow keys, pick
+Open http://localhost:8080 plus the address above. In Same Hen Twice, walk with the arrow keys or WASD, pick
 with Space, pause with P and turn sound off with M; or hold, touch and use the buttons. In the coin room, move with the arrow keys, or hold
 a finger or the mouse where you want to go. `PORT=9000 npm run dev` uses another port.
 

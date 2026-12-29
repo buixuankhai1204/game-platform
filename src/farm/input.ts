@@ -15,15 +15,19 @@ export interface Presses {
   tap(pixel: { x: number; y: number }, time: number): { walks: boolean };
 }
 
-const ARROWS: Record<string, keyof Directions> = {
+const MOVES: Record<string, keyof Directions> = {
   ArrowLeft: 'left',
   ArrowRight: 'right',
   ArrowUp: 'up',
   ArrowDown: 'down',
+  KeyA: 'left',
+  KeyD: 'right',
+  KeyW: 'up',
+  KeyS: 'down',
 };
 
 export function createInput(yard: HTMLElement, presses: Presses): Input {
-  const held = { left: false, right: false, up: false, down: false };
+  const pressed = new Set<string>();
   let pointer: { id: number; x: number; y: number; walks: boolean } | null = null;
   let used = false;
 
@@ -34,8 +38,13 @@ export function createInput(yard: HTMLElement, presses: Presses): Input {
   const lift = (event: PointerEvent) => {
     if (event.pointerId === pointer?.id) pointer = null;
   };
+  const directions = () => {
+    const held = { left: false, right: false, up: false, down: false };
+    for (const code of pressed) held[MOVES[code]!] = true;
+    return held;
+  };
   const forget = () => {
-    Object.assign(held, { left: false, right: false, up: false, down: false });
+    pressed.clear();
     pointer = null;
   };
 
@@ -44,22 +53,19 @@ export function createInput(yard: HTMLElement, presses: Presses): Input {
       if (!event.repeat) presses.sound();
       return;
     }
-    const arrow = ARROWS[event.code];
+    const move = event.code in MOVES;
     const space = event.code === 'Space';
     const pause = event.code === 'KeyP';
-    if ((!arrow && !space && !pause) || event.altKey || event.ctrlKey || event.metaKey) return;
+    if ((!move && !space && !pause) || event.altKey || event.ctrlKey || event.metaKey) return;
     if (space && event.target instanceof HTMLButtonElement) return;
     event.preventDefault();
     used = true;
     if (event.repeat) return;
-    if (arrow) held[arrow] = true;
+    if (move) pressed.add(event.code);
     else if (space) presses.space(event.timeStamp / 1000);
     else presses.pause(event.timeStamp / 1000);
   });
-  window.addEventListener('keyup', (event) => {
-    const arrow = ARROWS[event.code];
-    if (arrow) held[arrow] = false;
-  });
+  window.addEventListener('keyup', (event) => pressed.delete(event.code));
   window.addEventListener('blur', forget);
   document.addEventListener('visibilitychange', forget);
   yard.addEventListener('pointerdown', (event) => {
@@ -80,7 +86,7 @@ export function createInput(yard: HTMLElement, presses: Presses): Input {
   yard.addEventListener('contextmenu', (event) => event.preventDefault());
 
   return {
-    keys: () => held,
+    keys: directions,
     finger: () => (pointer?.walks ? { x: pointer.x, y: pointer.y } : null),
     used: () => used,
     unuse: () => (used = false),

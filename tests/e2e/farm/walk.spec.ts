@@ -1,8 +1,19 @@
 import { expect, test, type Page } from '@playwright/test';
-import { FARMER_ROOM, YARD } from '../../../src/logic/hens/rules';
+import { FARMER_ROOM, FARMER_SPEED, YARD } from '../../../src/logic/hens/rules';
 import { FARMER_HALF_WIDTH } from '../../../src/logic/hens/steering';
 import { watchForProblems } from '../support';
-import { evidence, frames, nextFrames, open, skipDrawing, state, type FarmState } from './support';
+import {
+  evidence,
+  frames,
+  frameTakes,
+  hideTab,
+  nextFrames,
+  open,
+  ownFrameClock,
+  skipDrawing,
+  state,
+  type FarmState,
+} from './support';
 
 const PHONE = { width: 375, height: 667 };
 const WIDE = { width: 1440, height: 900 };
@@ -97,6 +108,146 @@ test('a key held when the window loses focus walks no further', async ({ page })
   await expect.poll(async () => (await farmer(page)).screen.x).toBeGreaterThan(start.screen.x);
   await page.evaluate(() => window.dispatchEvent(new Event('blur')));
   await expectStill(page);
+});
+
+const openWithoutDrawing = async (page: Page) => {
+  await ownFrameClock(page);
+  await skipDrawing(page);
+  await page.setViewportSize(PHONE);
+  await open(page);
+};
+
+const startAgain = async (page: Page) => {
+  await page.keyboard.press('p');
+  await page.getByRole('button', { name: 'Start from level 1' }).click();
+  await nextFrames(page);
+};
+
+const SHORT_WALK_METRES = 0.2;
+const FRAME_MS = 1000 / 60;
+const MOST_FRAMES_WALKED = 60;
+
+const walkShortWay = (page: Page) =>
+  page.evaluate(
+    async ({ frameMs, metres, most }) => {
+      const read = (): FarmState => JSON.parse(document.body.dataset.state!);
+      const clock = window as unknown as { frameMs: number };
+      const nextFrame = () => new Promise((done) => requestAnimationFrame(done));
+      const still = read();
+      clock.frameMs = frameMs;
+      let from = still;
+      let to = still;
+      for (let frame = 0; frame < most; frame++) {
+        await nextFrame();
+        to = read();
+        if (from.milliseconds === still.milliseconds) from = to;
+        const gone = Math.hypot(to.farmer.x - from.farmer.x, to.farmer.z - from.farmer.z);
+        if (gone > metres) break;
+      }
+      clock.frameMs = 0;
+      return { from, to };
+    },
+    { frameMs: FRAME_MS, metres: SHORT_WALK_METRES, most: MOST_FRAMES_WALKED },
+  );
+
+async function walked(page: Page) {
+  const start = await farmer(page);
+  const { from, to } = await walkShortWay(page);
+  const metres = Math.hypot(to.farmer.x - from.farmer.x, to.farmer.z - from.farmer.z);
+  return {
+    across: Math.round(to.farmer.screen.x - start.screen.x),
+    down: Math.round(to.farmer.screen.y - start.screen.y),
+    speed: metres / ((to.milliseconds - from.milliseconds) / 1000),
+  };
+}
+
+const LETTER_WALKS = [
+  { codes: ['KeyW'], across: 0, down: -1 },
+  { codes: ['KeyA'], across: -1, down: 0 },
+  { codes: ['KeyS'], across: 0, down: 1 },
+  { codes: ['KeyD'], across: 1, down: 0 },
+  { codes: ['KeyW', 'KeyD'], across: 1, down: -1 },
+  { codes: ['KeyS', 'KeyA'], across: -1, down: 1 },
+];
+
+test('W, A, S and D walk him on the screen as the arrows do, upright and sideways', async ({
+  page,
+}) => {
+  const problems = watchForProblems(page);
+  await openWithoutDrawing(page);
+  await frameTakes(page, 0);
+  for (const size of [PHONE, { width: 667, height: 375 }]) {
+    await page.setViewportSize(size);
+    await expect.poll(async () => (await state(page)).width).toBe(size.width);
+    for (const { codes, across, down } of LETTER_WALKS) {
+      await startAgain(page);
+      for (const code of codes) await page.keyboard.down(code);
+      const gone = await walked(page);
+      for (const code of codes) await page.keyboard.up(code);
+      const way = { across: Math.sign(gone.across), down: Math.sign(gone.down) };
+      expect(way, codes.join('+')).toEqual({ across, down });
+      expect(gone.speed).toBeCloseTo(FARMER_SPEED);
+    }
+  }
+  await startAgain(page);
+  await page.evaluate(() => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW', key: 'z' }));
+  });
+  expect((await walked(page)).down).toBeLessThan(0);
+  expect(problems).toEqual([]);
+});
+
+async function expectStandingAsTimePasses(page: Page) {
+  await frameTakes(page, FRAME_MS);
+  await expectStill(page);
+  await frameTakes(page, 0);
+}
+
+test('held keys count one by one, not with modifiers, and are forgotten', async ({ page }) => {
+  const problems = watchForProblems(page);
+  await openWithoutDrawing(page);
+  await nextFrames(page);
+  const start = await farmer(page);
+  await page.evaluate(() => {
+    for (const modifier of ['ctrlKey', 'altKey', 'metaKey']) {
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyA', [modifier]: true }));
+    }
+  });
+  await expectStill(page);
+  expect(await farmer(page)).toEqual(start);
+
+  await frameTakes(page, 0);
+  await page.keyboard.down('ArrowLeft');
+  await page.keyboard.down('KeyA');
+  await page.keyboard.up('ArrowLeft');
+  expect((await walked(page)).across).toBeLessThan(0);
+  await page.keyboard.down('ArrowLeft');
+  await page.keyboard.up('KeyA');
+  expect((await walked(page)).across).toBeLessThan(0);
+  await page.keyboard.up('ArrowLeft');
+  await expectStandingAsTimePasses(page);
+
+  const forgetters = [
+    async () => {
+      await page.keyboard.press('p');
+      await page.keyboard.press('p');
+    },
+    async () => {
+      await hideTab(page, true);
+      await hideTab(page, false);
+      await page.keyboard.press('p');
+    },
+    () => page.evaluate(() => window.dispatchEvent(new Event('blur'))),
+  ];
+  for (const forgetHeldKeys of forgetters) {
+    await startAgain(page);
+    await page.keyboard.down('KeyA');
+    expect((await walked(page)).across).toBeLessThan(0);
+    await forgetHeldKeys();
+    await expectStandingAsTimePasses(page);
+    await page.keyboard.up('KeyA');
+  }
+  expect(problems).toEqual([]);
 });
 
 const watchCloseness = (page: Page) =>
