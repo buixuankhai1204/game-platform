@@ -263,7 +263,8 @@ What the parts agree on, built by T1b (the last two by T7a) so that later tasks 
 |---|---|
 | Trees | about ten orchard trees of 2.4 to 3.2 metres, 1.2 to 2.5 metres outside the fence; a bent trunk and a crown of small leaf clusters in several greens, so that light falls through and shadows are dappled |
 | Bushes | a few, at most 0.7 metres, on the near sides, where a tree would hide the yard |
-| Grass | tufts up to 0.45 metres outside the fence, thicker along its foot; inside, sparse, under 0.12 metres, and only within 1 metre of the fence, clear of the bare earth |
+| Grass | long tufts of 0.2 to 0.45 metres outside the fence, shorter only at its very foot, more than half of them within 1 metre of it and none beyond 3.5; the lighter picture keeps the half nearest the fence. Inside, about 120 wide tufts under 0.12 metres, a greener green than the lawn, only within 1 metre of the fence, clear of the bare earth. No tuft stands in a bush |
+| Bend | the strongest gust moves the top of a tree by 0.27 of its height and of a bush by 0.3; more would let a tree cover the yard (R2). The breeze moves them about a third as far |
 | Evening | low orange sun, warmer and dimmer sky; the sun keeps its direction, so shadows stay where they are |
 | Night | blue moonlight from the same direction, a dim blue sky, and the farmer's lantern: warm, about 3 metres of reach, no shadows of its own |
 | Child | same style as the farmer, 1.2 metres tall, cap, striped shirt, shorts; no resemblance to anyone |

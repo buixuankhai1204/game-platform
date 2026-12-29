@@ -41,6 +41,7 @@ reads `src/scenes/` only.
 |---|---|
 | no push to `main`, force-push or admin merge | deny rules in `.claude/settings.json` |
 | lint, format, types, assets and scenes pass before a commit | `hooks/pre-commit-check.py`, the verifier, then CI before `main` |
+| nobody waits by the clock: no `sleep` over 2 seconds | `hooks/no-long-sleep.py` |
 | common removed Phaser 3 calls | `hooks/phaser-v3-check.sh`; the full list is in Phaser's skills |
 | rules stay out of scenes and views | ESLint: `src/logic` cannot import Phaser, Three.js, `src/scenes/` or `src/farm/` |
 | a level loads and can be won, assets are credited | `npm run check:assets` |

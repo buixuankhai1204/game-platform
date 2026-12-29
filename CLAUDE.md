@@ -40,6 +40,8 @@ HTML games in TypeScript 6 and Vite. Two games, one engine each:
 - After every merge: `/retro` runs without asking and opens a PR when the workflow should change; only the
   user merges it.
 - Every session and agent runs on Opus: working right comes first. Only the user lowers a model for cost.
+- Never wait by the clock: no `sleep` over 2 seconds and no loop that watches a log. Run a command directly, or
+  in the background and go on with other work until you are told it ended.
 - By hand: `/new-level`, `/add-asset`, `/playtest`, `/trailer`, `/pr-writeup`.
 - Never push to `main`. A new convention updates this file and the skill or agent it affects.
 

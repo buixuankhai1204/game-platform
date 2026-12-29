@@ -2,6 +2,7 @@ import { Box3, PerspectiveCamera, Ray, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { CAMERA_FOV_DEGREES, frame, keptClear } from '../../../src/logic/hens/framing';
 import { plantGarden, type Plant } from '../../../src/logic/hens/planting';
+import { CHILD_HEIGHT } from '../../../src/logic/hens/surprises';
 import { FARMER_HEIGHT, HUD_BAR_PX, YARD } from '../../../src/logic/hens/rules';
 
 const garden = plantGarden();
@@ -106,11 +107,37 @@ describe('the garden', () => {
     }
   });
 
+  it('grows no tuft inside a bush', () => {
+    const inBush = [...garden.tuftsOutside, ...garden.tuftsInside].filter(({ x, z }) =>
+      garden.bushes.some((bush) => Math.hypot(x - bush.x, z - bush.z) < bush.radius),
+    );
+    expect(inBush).toEqual([]);
+  });
+
+  it('grows grass thick along the foot of the fence and thinner further out', () => {
+    const out = garden.tuftsOutside.map(({ x, z }) =>
+      Math.max(Math.abs(x) - halfX, Math.abs(z) - halfZ),
+    );
+    expect(out).toEqual([...out].sort((one, other) => one - other));
+    const between = (from: number, to: number) =>
+      out.filter((metres) => metres >= from && metres < to).length;
+    expect(between(0, 1)).toBeGreaterThan(out.length / 2);
+    expect(between(0, 1)).toBeGreaterThan(2 * between(1, 2));
+    expect(between(1, 2)).toBeGreaterThan(between(2, 3));
+  });
+
+  it('lets a gust bend trees and bushes far enough to be noticed', () => {
+    for (const { height, sway } of [...garden.trees, ...garden.bushes]) {
+      expect(sway / height).toBeGreaterThanOrEqual(0.25);
+    }
+  });
+
   it('leaves room for the child behind the middle of both far fences', () => {
     const CHILD_HALF_GAP = 0.6;
-    for (const { x, z, radius, sway } of garden.trees) {
-      if (z < -halfZ) expect(Math.abs(x) - radius - sway).toBeGreaterThan(CHILD_HALF_GAP);
-      if (x < -halfX) expect(Math.abs(z) - radius - sway).toBeGreaterThan(CHILD_HALF_GAP);
+    for (const { x, z, height, radius, sway } of garden.trees) {
+      const reach = radius + (sway * CHILD_HEIGHT) / height;
+      if (z < -halfZ) expect(Math.abs(x) - reach).toBeGreaterThan(CHILD_HALF_GAP);
+      if (x < -halfX) expect(Math.abs(z) - reach).toBeGreaterThan(CHILD_HALF_GAP);
     }
   });
 
