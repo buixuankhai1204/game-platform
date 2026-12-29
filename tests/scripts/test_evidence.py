@@ -1,4 +1,6 @@
 import importlib.util
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -9,7 +11,9 @@ spec.loader.exec_module(evidence)
 
 TASKS = """## T1 - One
 
-- **Evidence:** `win-screen`, `phone-layout`
+- **Evidence:** `win-screen`,
+  `phone-layout`
+- **Out of scope:** `sound`
 
 ## T10 - Ten
 
@@ -27,8 +31,28 @@ class EvidenceTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             Path(folder, "win-screen.png").write_bytes(b"\x89PNG....")
             Path(folder, "fake.png").write_bytes(b"text")
-            self.assertEqual(evidence.problems(Path(folder), ["win-screen"]), [])
-            self.assertEqual(len(evidence.problems(Path(folder), ["fake", "gone"])), 2)
+            self.assertEqual(evidence.problems([Path(folder)], ["win-screen"]), [])
+            self.assertEqual(len(evidence.problems([Path(folder)], ["fake", "gone"])), 2)
+
+    def test_a_task_needs_no_pictures_yet_but_those_it_has_are_checked(self):
+        with tempfile.TemporaryDirectory() as root:
+            epic = Path(root, "docs/epics/1-x")
+            taken = epic / "evidence" / "T1"
+            taken.mkdir(parents=True)
+            (epic / "tasks.md").write_text(TASKS)
+
+            def check(*options):
+                command = [sys.executable, spec.origin, "check", "--root", root, "--epic", "1-x", *options]
+                return subprocess.run(command, capture_output=True, text=True).returncode
+
+            self.assertEqual(check("--task", "T1", "--present"), 0)
+            (taken / "win-screen.png").write_bytes(b"text")
+            self.assertEqual(check("--task", "T1", "--present"), 1)
+            (taken / "win-screen.png").write_bytes(b"\x89PNG....")
+            self.assertEqual(check("--task", "T1", "--present"), 0)
+            self.assertEqual(check(), 1)
+            (epic / "evidence" / "phone-layout.png").write_bytes(b"\x89PNG....")
+            self.assertEqual(check(), 0)
 
 
 if __name__ == "__main__":

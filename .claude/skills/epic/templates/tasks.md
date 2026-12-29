@@ -19,7 +19,7 @@ Kinds: `logic`, `scene`, `level`, `asset`, `tooling`, `docs`. `verifier` and `co
 - **Done when:**
   - [ ] <observable criterion>
 - **Verify:** `npm run check`
-- **Evidence:** `<screenshot-name>`, or `none` (<reason>)
+- **Evidence:** `<screenshot-name>`, or `none` (<reason>); drawn once, before the epic goes into `main`
 - **Out of scope:** <...>
 
 ## Change log
