@@ -1,7 +1,21 @@
 import { expect, test, type Page } from '@playwright/test';
-import { FARMER_SPEED, PICKED_LOOKS_ALIKE_WITHIN_SECONDS } from '../../../src/logic/hens/rules';
+import {
+  FARMER_SPEED,
+  PICK_GAP_SECONDS,
+  PICKED_LOOKS_ALIKE_WITHIN_SECONDS,
+} from '../../../src/logic/hens/rules';
 import { watchForProblems } from '../support';
-import { evidence, open, pickByKeys, state, type FarmState, type Placed } from './support';
+import {
+  evidence,
+  nextFrames,
+  open,
+  ownFrameClock,
+  pickByKeys,
+  skipDrawing,
+  state,
+  type FarmState,
+  type Placed,
+} from './support';
 
 const sideOn = (hens: FarmState['hens']) =>
   (hens as unknown as (Placed & { heading: number })[])
@@ -14,6 +28,22 @@ async function closeUp(page: Page, name: string, { screen }: Placed, width = 200
   const clip = { x: screen.x - width / 2, y: screen.y - height * 0.65, width, height };
   await page.screenshot({ path: `${folder}/${name}.jpg`, quality: 85, clip });
 }
+
+const holdDrawing = (page: Page) =>
+  page.addInitScript(() => {
+    Object.assign(window, { drawing: true });
+    for (const draw of [
+      'drawArrays',
+      'drawElements',
+      'drawArraysInstanced',
+      'drawElementsInstanced',
+    ] as const) {
+      const real = WebGL2RenderingContext.prototype[draw] as (...given: number[]) => void;
+      WebGL2RenderingContext.prototype[draw] = function (this: unknown, ...given: number[]) {
+        if ((window as unknown as { drawing: boolean }).drawing) real.apply(this, given);
+      };
+    }
+  });
 
 test.describe('close up', () => {
   test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
@@ -30,6 +60,42 @@ test.describe('close up', () => {
       expect(sideOn((await state(page)).hens)).toBeDefined();
     }).toPass();
     await closeUp(page, 'hen-close', sideOn((await state(page)).hens)!, 110, 100);
+    expect(problems).toEqual([]);
+  });
+
+  test('draws a pecking hen without complaint', async ({ page }) => {
+    test.slow();
+    const problems = watchForProblems(page);
+    await page.addInitScript(() => {
+      let seed = 1;
+      Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    });
+    await ownFrameClock(page);
+    await holdDrawing(page);
+    await open(page, 'full');
+    const side = await page.evaluate(
+      () =>
+        new Promise<number>((done) => {
+          let framesSeen = 0;
+          const observer = new MutationObserver(() => {
+            const { hens } = JSON.parse(document.body.dataset.state!);
+            const found = hens.findIndex(
+              (hen: { mode: string; heading: number }) =>
+                hen.mode === 'peck' && Math.abs(Math.cos(hen.heading)) > 0.8,
+            );
+            framesSeen = found < 0 ? 0 : framesSeen + 1;
+            if (framesSeen < 6) return;
+            observer.disconnect();
+            Object.assign(window, { frameMs: 0, drawing: true });
+            done(found);
+          });
+          observer.observe(document.body, { attributeFilter: ['data-state'] });
+          Object.assign(window, { frameMs: 50, drawing: false });
+        }),
+    );
+    await nextFrames(page);
+    const hen = (await state(page)).hens[side]!;
+    await closeUp(page, 'pecking', hen, 110, 90);
     expect(problems).toEqual([]);
   });
 
@@ -55,12 +121,26 @@ test.describe('close up', () => {
   });
 });
 
+test('a pick and then a repeat are really drawn in a small window', async ({ page }) => {
+  test.slow();
+  await page.setViewportSize({ width: 320, height: 480 });
+  const problems = watchForProblems(page);
+  await open(page);
+  await pickByKeys(page, 0);
+  await page.waitForTimeout(PICK_GAP_SECONDS * 1000 + 50);
+  await pickByKeys(page, 0);
+  expect(await state(page)).toMatchObject({ name: 'Lost', rings: { red: 0 } });
+  await nextFrames(page);
+  expect(problems).toEqual([]);
+});
+
 test('a picked hen is back on the ground as soon as she must look like the rest', async ({
   page,
 }) => {
   test.slow();
   await page.setViewportSize({ width: 375, height: 667 });
   const problems = watchForProblems(page);
+  if (!process.env.EVIDENCE_DIR) await skipDrawing(page);
   await open(page);
   await pickByKeys(page, 0);
   await page.waitForTimeout(PICKED_LOOKS_ALIKE_WITHIN_SECONDS * 1000 + 50);

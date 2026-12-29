@@ -389,4 +389,4 @@ game live in `tests/e2e/farm/`, sharing `tests/e2e/farm/support.ts`.
   farmer, as they looked pasted on without shadows. T14 adds it. T14 also changes tests in `round.spec.ts`,
   `levels.spec.ts` and `pause.spec.ts`, which judge no pixels, so that they skip drawing.
 - 28 December 2026, T14: the lighter picture is prepared behind the loading bar, although loading then takes
-  0.64 s longer when a computer draws in software. With a graphics chip it is 0.07 s.
+  0.6 to 0.85 s longer when a computer draws in software. With a graphics chip it is about 0.06 s.
