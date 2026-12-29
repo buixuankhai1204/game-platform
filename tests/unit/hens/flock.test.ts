@@ -78,7 +78,7 @@ function watch(count: number, seed: number, walking: Farmer, frame = FRAME) {
   const random = seeded(seed);
   let hens = startingFlock(count, random);
   let farmer = FARMER_START;
-  const crowded = new Map<string, number>();
+  const crowded = new Float64Array(count * count);
   const pecking = hens.map(() => 0);
   const pecked = hens.map(() => 0);
   const reversed: number[][] = hens.map(() => []);
@@ -88,9 +88,10 @@ function watch(count: number, seed: number, walking: Farmer, frame = FRAME) {
     const next = stepFlock(hens, farmer, frame, random);
     for (const [at, hen] of next.entries()) {
       const moved = apart(hen, hens[at]!);
-      if (Math.cos(hen.heading - hens[at]!.heading) < 0) reversed[at]!.push(time);
-      reversed[at] = reversed[at]!.filter((when) => when > time - 1);
-      worst.reversals = Math.max(worst.reversals, reversed[at]!.length);
+      if (Math.cos(hen.heading - hens[at]!.heading) < 0) {
+        reversed[at] = [...reversed[at]!.filter((when) => when > time - 1), time];
+        worst.reversals = Math.max(worst.reversals, reversed[at].length);
+      }
       worst.speed = Math.max(worst.speed, moved / frame / HEN_SPEEDS[hen.kind]);
       worst.outside = Math.max(
         worst.outside,
@@ -100,11 +101,12 @@ function watch(count: number, seed: number, walking: Farmer, frame = FRAME) {
       pecking[at] = hen.mode === 'peck' && moved === 0 ? pecking[at]! + frame : 0;
       if (pecking[at]! >= 0.4) pecked[at] = time;
       worst.unpecked = Math.max(worst.unpecked, time - pecked[at]!);
-      for (const other of next.slice(at + 1)) {
-        const pair = `${hen.id}-${other.id}`;
-        const lasted = apart(hen, other) < KEEP_APART ? (crowded.get(pair) ?? 0) + frame : 0;
-        crowded.set(pair, lasted);
-        worst.crowded = Math.max(worst.crowded, lasted);
+      for (let to = at + 1; to < count; to++) {
+        const x = hen.x - next[to]!.x;
+        const z = hen.z - next[to]!.z;
+        const pair = at * count + to;
+        crowded[pair] = x * x + z * z < KEEP_APART ** 2 ? crowded[pair]! + frame : 0;
+        worst.crowded = Math.max(worst.crowded, crowded[pair]);
       }
     }
     hens = next;
@@ -255,11 +257,13 @@ function drawnTwitches(rate: number, seed: number, seconds: number) {
 }
 
 describe('a flock of thirty as drawn', () => {
-  it.each([30, 60, 120])('seldom turns a hen round and back at %i frames per second', (rate) => {
-    const seeds = SEEDS.slice(0, 4);
-    const total = seeds.reduce((sum, seed) => sum + drawnTwitches(rate, seed, 60), 0);
-    expect(total / seeds.length).toBeLessThan(MOST_TWITCHES_A_MINUTE);
-  });
+  const runs = [30, 60, 120].flatMap((rate) => SEEDS.slice(0, 4).map((seed) => [rate, seed]));
+  it.each(runs)(
+    'seldom turns a hen round and back at %i frames per second, seed %i',
+    (rate, seed) => {
+      expect(drawnTwitches(rate!, seed!, 60)).toBeLessThan(MOST_TWITCHES_A_MINUTE);
+    },
+  );
 });
 
 describe('a crowded flock', () => {
@@ -281,12 +285,15 @@ describe('a crowded flock', () => {
 });
 
 describe('a flock of thirty at 120 frames per second', () => {
-  it.each(SEEDS)('flips no hen over and over, seed %i', (seed) => {
-    for (const farmer of [still, afterEachHen]) {
+  describe.each([
+    ['still', still],
+    ['walking after each hen', afterEachHen],
+  ])('and the farmer %s', (_, farmer) => {
+    it.each(SEEDS)('flips no hen over and over, seed %i', (seed) => {
       const { worst } = watch(MOST_HENS, seed, farmer, 1 / 120);
       expect(worst.reversals).toBeLessThanOrEqual(MOST_REVERSALS_AT_120);
       expect(worst.crowded).toBeLessThan(CROWDED_SECONDS_LIMIT);
-    }
+    });
   });
 });
 
