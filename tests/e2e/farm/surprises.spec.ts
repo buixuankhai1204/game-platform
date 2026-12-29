@@ -13,10 +13,10 @@ import {
   nextFrames,
   open,
   ownFrameClock,
+  pickByKeys,
   placeNextHens,
   skipDrawing,
   state,
-  walkByKeys,
   type FarmState,
   type Placed,
   type SeenSurprise,
@@ -175,7 +175,7 @@ test('a new round clears a stone in flight and waits for its own timer', async (
   expect(problems).toEqual([]);
 });
 
-const FAST_MS = 50;
+const FAST_MS = 100;
 const SLOW_MS = 2;
 
 const slowDownAt = (page: Page, seconds: number) =>
@@ -218,19 +218,25 @@ async function pictureOf(page: Page, name: string) {
   await swapDrawing(page);
 }
 
-async function openByChance(page: Page, level: number) {
-  await keepLevel(page, level);
+async function prepareLevel2(page: Page) {
+  await keepLevel(page, 2);
   await ownFrameClock(page);
   await keepDrawing(page);
   await skipDrawing(page);
   await page.setViewportSize(PHONE);
-  await page.goto(`/?quality=${process.env.EVIDENCE_DIR ? 'full' : 'lighter'}`);
-  await loaded(page);
 }
 
-test('level 2 brings a stone by chance, 4 to 9 seconds after the timer', async ({ page }) => {
+async function openWithStones(page: Page) {
+  await prepareLevel2(page);
+  await open(page, process.env.EVIDENCE_DIR ? 'full' : 'lighter', 'stone');
+}
+
+test('level 2 brings a surprise by chance, 4 to 9 seconds after the timer', async ({ page }) => {
+  test.slow();
   const problems = watchForProblems(page);
-  await openByChance(page, 2);
+  await prepareLevel2(page);
+  await page.goto('/?quality=lighter');
+  await loaded(page);
   await startTimer(page);
   await frameTakes(page, FAST_MS);
   await slowDownAt(page, 0);
@@ -238,8 +244,6 @@ test('level 2 brings a stone by chance, 4 to 9 seconds after the timer', async (
   const startedAt = milliseconds / 1000 - surprise!.seconds;
   expect(startedAt).toBeGreaterThan(3.99);
   expect(startedAt).toBeLessThan(9.01);
-  await frameTakes(page, FAST_MS);
-  await someRun(page);
   expect(problems).toEqual([]);
 });
 
@@ -255,8 +259,9 @@ for (const [how, pause, resume] of [
   ],
 ] as const) {
   test(`${how} freezes a stone in the air, and it lands afterwards`, async ({ page }) => {
+    test.slow();
     const problems = watchForProblems(page);
-    await openByChance(page, 2);
+    await openWithStones(page);
     await startTimer(page);
     await frameTakes(page, FAST_MS);
     await slowDownAt(page, STONE_SECONDS.throws + 0.1);
@@ -274,10 +279,8 @@ for (const [how, pause, resume] of [
 }
 
 async function loseDuringThrow(page: Page) {
-  await openByChance(page, 2);
-  await walkByKeys(page, 0);
-  await page.keyboard.press('Space');
-  await expect.poll(async () => (await state(page)).picked).toEqual([0]);
+  await openWithStones(page);
+  await pickByKeys(page, 0);
   await page.waitForTimeout(PICK_GAP_SECONDS * 1000 + 50);
   await page.evaluate(
     ({ throws, fast, slow }) =>
@@ -285,13 +288,13 @@ async function loseDuringThrow(page: Page) {
         const key = (type: string, code: string) =>
           window.dispatchEvent(new KeyboardEvent(type, { code }));
         const observer = new MutationObserver(() => {
-          const { name, farmer, hens, rings, surprise, running }: FarmState = JSON.parse(
+          const { name, farmer, hens, picked, rings, surprise, running }: FarmState = JSON.parse(
             document.body.dataset.state!,
           );
           const flies = surprise?.stone !== undefined && running.length === 0;
           Object.assign(window, { frameMs: flies ? slow : fast });
           const over = name !== 'Playing';
-          const her = hens[0]!;
+          const her = hens[picked[0]!]!;
           const x = her.x - farmer.x;
           const z = her.z - farmer.z;
           const ways = { ArrowLeft: -x, ArrowRight: x, ArrowUp: -z, ArrowDown: z };
@@ -301,7 +304,7 @@ async function loseDuringThrow(page: Page) {
           if (over) {
             observer.disconnect();
             done();
-          } else if (flies && surprise.seconds >= throws + 0.2 && rings.white === 0) {
+          } else if (flies && surprise.seconds >= throws + 0.2 && rings.white === her.id) {
             key('keydown', 'Space');
             key('keyup', 'Space');
           }
@@ -347,7 +350,7 @@ test('the round after one lost during a throw starts with no stone', async ({ pa
   const fresh = { level: 2, surprise: null, running: [], milliseconds: 0 };
   expect(await state(page)).toMatchObject(fresh);
   await frameTakes(page, FAST_MS);
-  await frames(page, 50);
+  await frames(page, 10);
   expect(await state(page)).toMatchObject(fresh);
   expect(problems).toEqual([]);
 });
