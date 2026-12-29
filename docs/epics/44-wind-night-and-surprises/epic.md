@@ -2,11 +2,11 @@
 id: 44-wind-night-and-surprises
 title: Wind, Night and Surprises
 issue: 44
-status: in-review
+status: running
 merge_policy: human
-approved_by:
-approved_at:
-approved_spec_sha:
+approved_by: buixuankhai1204
+approved_at: 2026-12-29T05:54:40Z
+approved_spec_sha: 3b4b1f3f0a3d5aa5a8651627c08c4c552f9d8101
 ---
 
 # Wind, Night and Surprises
