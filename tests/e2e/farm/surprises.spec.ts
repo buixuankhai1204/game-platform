@@ -9,7 +9,6 @@ import {
   nextFrames,
   open,
   ownFrameClock,
-  placeByChance,
   placeNextHens,
   skipDrawing,
   state,
@@ -135,7 +134,6 @@ test('a hen is picked while she runs', async ({ page }) => {
   await page.keyboard.press('p');
   await placeNextHens(page, HENS_AROUND_HIM);
   await page.getByRole('button', { name: 'Start from level 1' }).click();
-  await placeByChance(page);
   await frameTakes(page, 50);
   const { pressedFor, picked } = await pickARunningHen(page);
   expect(picked).toEqual([pressedFor]);
