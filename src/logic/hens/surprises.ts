@@ -13,8 +13,11 @@ export interface Surprise {
   way: number;
 }
 
+type Span = readonly [from: number, to: number];
+
 export interface Surprises {
-  asked: Asked;
+  kinds: readonly SurpriseKind[];
+  pause: Span;
   wait: number;
   going: Surprise | null;
 }
@@ -50,7 +53,9 @@ export const CHILD_HEIGHT = 1.2;
 export const CHILD_BEHIND_FENCE = 0.5;
 export const CHILD_HAND = { height: 1.25, ahead: 0.25 };
 
-const ASKED_WAIT = { first: 1, next: 2 };
+const FIRST_LEVEL_WITH_SURPRISES = 2;
+const WAIT_BY_CHANCE: Record<'first' | 'next', Span> = { first: [4, 9], next: [8, 15] };
+const WAIT_WHEN_ASKED: Record<'first' | 'next', Span> = { first: [1, 1], next: [2, 2] };
 const CHILD_HIDES = { offMiddle: 2.1, behindFence: 2.7 };
 const CHILD_WALK = 3;
 const CHILD_OFF_MIDDLE = 0.25;
@@ -62,14 +67,6 @@ export function askedSurprise(option: string | null): Asked {
   return (['none', 'stone', 'gust', 'bird'] as const).find((each) => each === option) ?? null;
 }
 
-const comesWhenAsked = (asked: Asked) => asked === 'stone';
-
-export function startSurprises({ asked }: RoundStart): Surprises {
-  return { asked, wait: comesWhenAsked(asked) ? ASKED_WAIT.first : Infinity, going: null };
-}
-
-const waitAfter = ({ asked }: Surprises) => (comesWhenAsked(asked) ? ASKED_WAIT.next : Infinity);
-
 function begunStone(side: ViewSide, random: () => number): Surprise {
   const along = (random() - 0.5) * 2 * CHILD_OFF_MIDDLE;
   const hides = random() < 0.5 ? CHILD_HIDES.offMiddle : -CHILD_HIDES.offMiddle;
@@ -79,6 +76,32 @@ function begunStone(side: ViewSide, random: () => number): Surprise {
       ? [{ x: along, z: -YARD.length / 2 - CHILD_BEHIND_FENCE }, Math.atan2(along - hides, inwards)]
       : [{ x: -YARD.width / 2 - CHILD_BEHIND_FENCE, z: along }, Math.atan2(inwards, along - hides)];
   return { kind: 'stone', seconds: 0, from, to: null, way };
+}
+
+const BEGINNINGS: Partial<
+  Record<SurpriseKind, (side: ViewSide, random: () => number) => Surprise>
+> = { stone: begunStone };
+
+const KINDS = Object.keys(BEGINNINGS) as SurpriseKind[];
+
+function kindsFor({ level, asked }: RoundStart): SurpriseKind[] {
+  if (asked) return KINDS.filter((kind) => kind === asked);
+  return level >= FIRST_LEVEL_WITH_SURPRISES ? KINDS : [];
+}
+
+const someTime = ([from, to]: Span, random: () => number) =>
+  from === to ? from : from + random() * (to - from);
+
+export function startSurprises(round: RoundStart): Surprises {
+  const kinds = kindsFor(round);
+  const { first, next } = round.asked ? WAIT_WHEN_ASKED : WAIT_BY_CHANCE;
+  const wait = kinds.length > 0 ? someTime(first, round.random) : Infinity;
+  return { kinds, pause: next, wait, going: null };
+}
+
+function begun({ kinds }: Surprises, side: ViewSide, random: () => number): Surprise | null {
+  const kind = kinds.length > 1 ? kinds[Math.floor(random() * kinds.length)] : kinds[0];
+  return (kind && BEGINNINGS[kind]?.(side, random)) ?? null;
 }
 
 const within = (value: number, length: number) => {
@@ -113,13 +136,13 @@ export function stepSurprises(
     if (wait > seconds) {
       return { surprises: { ...surprises, wait: wait - seconds }, scares: [], sound: null };
     }
-    const begun = { ...surprises, wait: 0, going: begunStone(now.side, random) };
-    return stepSurprises(begun, now, seconds - wait, random);
+    const started = { ...surprises, wait: 0, going: begun(surprises, now.side, random) };
+    return stepSurprises(started, now, seconds - wait, random);
   }
   const { throws, lands, gone } = STONE_SECONDS;
   const reached = going.seconds + seconds;
   if (reached >= gone) {
-    const ended = { ...surprises, wait: waitAfter(surprises), going: null };
+    const ended = { ...surprises, wait: someTime(surprises.pause, random), going: null };
     return stepSurprises(ended, now, reached - gone, random);
   }
   const to = going.to ?? (reached >= throws ? landingPlace(now.hens, random) : null);
