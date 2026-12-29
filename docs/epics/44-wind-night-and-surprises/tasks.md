@@ -222,6 +222,8 @@ a unit test takes at most a second: split it by seed, count of hens and kind of 
   - [ ] the garden of T7a stands in the scene and moves with the wind's time, in a gust too
   - [ ] the shadow camera reaches every tree whose shadow can be seen, and hens' shadows look as sharp as before
         side by side
+  - [ ] a browser test runs the sway shader: a gust reaches a downwind plant later than an upwind one, and no
+        plant moves further than its `sway`
   - [ ] pausing stops the wind's time, resuming goes on from it
   - [ ] a surprise that reports a sound plays the one of its name; with sounds blocked it still happens
   - [ ] no shader program is linked after "Playing" in a round at night with a stone
