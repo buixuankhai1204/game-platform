@@ -6,6 +6,7 @@ import { CAMERA_FOV_DEGREES, frame, keptClear } from '../../../src/logic/hens/fr
 import { YARD } from '../../../src/logic/hens/rules';
 import {
   askedSurprise,
+  CHILD_BEHIND_FENCE,
   CHILD_HEIGHT,
   startSurprises,
   stepSurprises,
@@ -113,6 +114,28 @@ it('ends a throw in the same place however it is cut', () => {
   }
 });
 
+it.each(['short', 'long'] as const)(
+  'brings the child from behind the trees and back, %s side',
+  (side) => {
+    const behind = ({ x, z }: { x: number; z: number }) =>
+      side === 'short' ? -z - YARD.length / 2 : -x - YARD.width / 2;
+    const along = ({ x, z }: { x: number; z: number }) => Math.abs(side === 'short' ? x : z);
+    for (let seed = 1; seed <= 20; seed++) {
+      const random = seeded(seed);
+      const begun = run({ ...start('stone'), wait: 0 }, 0.001, { side }, 0.001, random).surprises;
+      const child = (seconds: number) => whereabouts({ ...begun.going!, seconds }).child!;
+      for (const hidden of [child(0), child(STONE_SECONDS.gone)]) {
+        expect(Math.abs(behind(hidden) - 2.7)).toBeLessThan(0.2);
+        expect(Math.abs(along(hidden) - 2.1)).toBeLessThan(0.2);
+      }
+      for (const seconds of [STONE_SECONDS.stands, STONE_SECONDS.throws, STONE_SECONDS.lands]) {
+        expect(behind(child(seconds))).toBeCloseTo(CHILD_BEHIND_FENCE, 5);
+        expect(along(child(seconds))).toBeLessThan(0.3);
+      }
+    }
+  },
+);
+
 it('moves the stone without a jump from the hand to the ground', () => {
   const random = seeded(3);
   let surprises = run(start('stone'), 3, {}, 1 / 120, random).surprises;
@@ -151,7 +174,12 @@ it.each(WINDOWS)('keeps child and stone below the top bar at %i by %i', (width, 
     let surprises = run(start('stone'), 1, { side, hens }, STEP, random).surprises;
     while (surprises.going) {
       const { child, stone } = whereabouts(surprises.going);
-      const points = [child!, { ...child!, y: CHILD_HEIGHT }, ...(stone ? [stone] : [])];
+      const { seconds } = surprises.going;
+      const stands = seconds >= STONE_SECONDS.stands && seconds <= STONE_SECONDS.lands;
+      const points = [
+        ...(stands ? [child!, { ...child!, y: CHILD_HEIGHT }] : []),
+        ...(stone ? [stone] : []),
+      ];
       for (const point of points.map(seen)) {
         expect(point.y).toBeGreaterThan(keptClear(width, height));
         expect(point.y).toBeLessThan(height);

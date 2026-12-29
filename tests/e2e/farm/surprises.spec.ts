@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { keptClear } from '../../../src/logic/hens/framing';
 import { SAVE_KEY } from '../../../src/logic/hens/save';
+import { STONE_SECONDS } from '../../../src/logic/hens/surprises';
 import { watchForProblems } from '../support';
 import {
   evidence,
@@ -64,7 +65,10 @@ for (const size of [...WINDOWS, WIDE]) {
     await until(page, 3);
     const throwing = await seenThrow(page);
     expect(throwing.every(({ kind }) => kind === 'stone')).toBe(true);
-    const places = throwing.flatMap(({ child, stone }) => (stone ? [child!, stone] : [child!]));
+    const places = throwing.flatMap(({ seconds, child, stone }) => [
+      ...(seconds >= STONE_SECONDS.stands && seconds <= STONE_SECONDS.lands ? [child!] : []),
+      ...(stone ? [stone] : []),
+    ]);
     expect(throwing.some(({ stone }) => stone)).toBe(true);
     for (const { screen } of places) {
       expect(screen.y).toBeGreaterThan(keptClear(size.width, size.height));

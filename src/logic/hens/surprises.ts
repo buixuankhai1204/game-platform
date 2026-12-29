@@ -51,7 +51,8 @@ export const CHILD_BEHIND_FENCE = 0.5;
 export const CHILD_HAND = { height: 1.25, ahead: 0.25 };
 
 const ASKED_WAIT = { first: 1, next: 2 };
-const CHILD_SPEED = 1.5;
+const CHILD_HIDES = { offMiddle: 2.1, behindFence: 2.7 };
+const CHILD_WALK = 3;
 const CHILD_OFF_MIDDLE = 0.25;
 const ARC_HEIGHT = 0.5;
 const LANDS_FROM_FENCE = 0.3;
@@ -71,11 +72,12 @@ const waitAfter = ({ asked }: Surprises) => (comesWhenAsked(asked) ? ASKED_WAIT.
 
 function begunStone(side: ViewSide, random: () => number): Surprise {
   const along = (random() - 0.5) * 2 * CHILD_OFF_MIDDLE;
-  const turn = random() < 0.5 ? 0 : Math.PI;
+  const hides = random() < 0.5 ? CHILD_HIDES.offMiddle : -CHILD_HIDES.offMiddle;
+  const inwards = CHILD_HIDES.behindFence - CHILD_BEHIND_FENCE;
   const [from, way] =
     side === 'short'
-      ? [{ x: along, z: -YARD.length / 2 - CHILD_BEHIND_FENCE }, Math.PI / 2 + turn]
-      : [{ x: -YARD.width / 2 - CHILD_BEHIND_FENCE, z: along }, turn];
+      ? [{ x: along, z: -YARD.length / 2 - CHILD_BEHIND_FENCE }, Math.atan2(along - hides, inwards)]
+      : [{ x: -YARD.width / 2 - CHILD_BEHIND_FENCE, z: along }, Math.atan2(inwards, along - hides)];
   return { kind: 'stone', seconds: 0, from, to: null, way };
 }
 
@@ -130,9 +132,11 @@ export function stepSurprises(
 }
 
 function childPlace({ seconds, from, way }: Surprise): Point3 {
-  const { stands, lands } = STONE_SECONDS;
-  const walked = (Math.min(seconds - stands, 0) + Math.max(seconds - lands, 0)) * CHILD_SPEED;
-  return { x: from.x + Math.sin(way) * walked, y: 0, z: from.z + Math.cos(way) * walked };
+  const { stands, lands, gone } = STONE_SECONDS;
+  const coming = 1 - seconds / stands;
+  const leaving = (seconds - lands) / (gone - lands);
+  const away = CHILD_WALK * Math.max(coming, leaving, 0);
+  return { x: from.x - Math.sin(way) * away, y: 0, z: from.z - Math.cos(way) * away };
 }
 
 function stonePlace({ seconds, from }: Surprise, to: Spot): Point3 {
