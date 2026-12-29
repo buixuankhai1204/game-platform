@@ -49,6 +49,13 @@ const someRun = (page: Page) =>
     { polling: 'raf' },
   );
 
+const someStone = (page: Page) =>
+  page.waitForFunction(
+    () => (JSON.parse(document.body.dataset.state!) as FarmState).surprise?.stone !== undefined,
+    undefined,
+    { polling: 'raf' },
+  );
+
 const watchThrow = (page: Page) =>
   page.evaluate(() => {
     const seen: SeenSurprise[] = [];
@@ -372,7 +379,7 @@ test('turning the phone in the middle of a throw leaves the child in place', asy
   await expect.poll(async () => (await state(page)).side).toBe('long');
   expect((await state(page)).surprise!.child).toMatchObject({ x, z });
   await page.keyboard.press('p');
-  await expect.poll(async () => (await state(page)).surprise?.stone).toBeDefined();
+  await someStone(page);
   expect(problems).toEqual([]);
 });
 
