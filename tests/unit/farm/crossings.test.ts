@@ -50,6 +50,10 @@ it('blows its flakes round the place of the gust, fewer in the lighter picture, 
   expect(shadowsOf(part.object)).toBe(0);
 });
 
+it('has the bird cast one shadow', () => {
+  expect(shadowsOf(createBird().object)).toBe(1);
+});
+
 it('flies the bird head first where the rules say it is', () => {
   const { object, show } = createBird();
   const bird = { ...begunBird([{ x: 2, z: 1 }], () => 0.3), seconds: 1 };

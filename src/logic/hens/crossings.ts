@@ -12,6 +12,8 @@ export const BIRD_WINGS = 1.4;
 const GUST_FROM_MIDDLE = 11;
 const BIRD_SPEED = 5;
 const BIRD_REACH = 2;
+const BIRD_LOOKS_PER_SECOND = 30;
+const ROUNDING = 1e-6;
 const BIRD_OUTSIDE_FENCE = 3;
 const BIRD_EDGE = {
   x: YARD.width / 2 + BIRD_OUTSIDE_FENCE,
@@ -69,10 +71,15 @@ export function crossingPlace(surprise: Surprise): Point3 {
   };
 }
 
+const looksBy = (seconds: number) => Math.floor(seconds * BIRD_LOOKS_PER_SECOND + ROUNDING);
+
 export function crossingScares(before: number, now: Surprise): Scare[] {
   if (now.kind === 'bird') {
-    const { x, z } = crossingPlace(now);
-    return [{ from: { x, z }, within: BIRD_REACH }];
+    const first = looksBy(before) + 1;
+    return Array.from({ length: looksBy(now.seconds) - looksBy(before) }, (_, i) => {
+      const { x, z } = crossingPlace({ ...now, seconds: (first + i) / BIRD_LOOKS_PER_SECOND });
+      return { from: { x, z }, within: BIRD_REACH };
+    });
   }
   const blows = before < GUST_SECONDS.risen && now.seconds >= GUST_SECONDS.risen;
   return blows ? [{ from: { x: 0, z: 0 }, within: Infinity, way: now.way }] : [];

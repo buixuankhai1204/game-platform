@@ -20,7 +20,7 @@ import {
   KEEP_APART,
   YARD,
 } from '../../../src/logic/hens/rules';
-import type { Spot } from '../../../src/logic/hens/steering';
+import { steps, type Spot } from '../../../src/logic/hens/steering';
 import type { Surprise } from '../../../src/logic/hens/surprises';
 import { WIND_WAY } from '../../../src/logic/hens/wind';
 
@@ -103,6 +103,7 @@ describe('a bird', () => {
     Math.max(Math.abs(x) - YARD.width / 2, Math.abs(z) - YARD.length / 2);
 
   it('flies straight over a hen, from and to 3 metres outside the fence, at 5 metres a second', () => {
+    const chosen = new Set<number>();
     for (let seed = 1; seed <= 200; seed++) {
       const random = seeded(seed);
       const hens = startingFlock(5, random);
@@ -121,8 +122,41 @@ describe('a bird', () => {
         Math.abs((hen.x - start.x) * Math.cos(bird.way) - (hen.z - start.z) * Math.sin(bird.way)),
       );
       expect(Math.min(...aside)).toBeCloseTo(0);
+      chosen.add(aside.indexOf(Math.min(...aside)));
     }
+    expect(chosen.size).toBe(5);
   });
+
+  it.each([0, 1, -1.5, 1.9])(
+    'sends a hen %f metres aside to the same place at 4, 30 and 120 frames per second',
+    (x) => {
+      const bird: Surprise = {
+        ...{ kind: 'bird', seconds: 0, way: 0 },
+        ...{ from: { x: 0, z: -10 }, to: { x: 0, z: 10 } },
+      };
+      const ends = [4, 30, 120].map((rate) => {
+        const random = seeded(5);
+        let hens = [resting({ x })];
+        let now = bird;
+        for (let frame = 0; frame < 5 * rate; frame++) {
+          for (const step of steps(1 / rate)) {
+            const next = after(now, step);
+            for (const scare of crossingScares(now.seconds, next)) {
+              hens = frighten(hens, scare, random);
+            }
+            hens = stepFlock(hens, FAR_CORNER, step, random);
+            now = next;
+          }
+        }
+        return hens[0]!;
+      });
+      for (const end of ends) {
+        expect(isFrightened(end)).toBe(false);
+        expect(end.walked).toBeGreaterThan(2);
+        expect(apart(end, ends[0]!)).toBeLessThan(0.05);
+      }
+    },
+  );
 
   it('frightens each hen as it reaches her, and none it does not come near', () => {
     const bird: Surprise = {
