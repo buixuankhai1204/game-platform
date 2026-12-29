@@ -1,4 +1,6 @@
 import { expect, type Page } from '@playwright/test';
+import type { Material, WebGLProgramParametersWithUniforms, WebGLRenderer } from 'three';
+import type { Sway, Wind } from '../../../src/farm/sway';
 import {
   BUTTON_PX,
   HEN_LENGTH,
@@ -292,4 +294,110 @@ export async function walkUpAndTap(page: Page) {
     await page.touchscreen.tap(x, y);
     expect(await pickedOrOver(page, count)).toBe(true);
   }).toPass({ intervals: [100] });
+}
+
+const PLAIN_CHUNKS = {
+  '#include <begin_vertex>': 'vec3 transformed = position;',
+  '#include <project_vertex>': `gl_Position = projectionMatrix * viewMatrix * modelMatrix *
+    instanceMatrix * vec4(transformed, 1.0);`,
+};
+
+interface SwayRun {
+  sway: Sway;
+  material: Material;
+  vertexShader: string;
+  attributes: Record<string, number>;
+  uniforms: Record<string, readonly number[]>;
+  outputs: Record<string, number>;
+  vertices: readonly number[];
+  winds: readonly Wind[];
+}
+
+export function runSwayShader(page: Page, run: SwayRun): Promise<number[][]> {
+  const shader = {
+    uniforms: {} as Record<string, { value: number }>,
+    vertexShader: run.vertexShader,
+    fragmentShader: '',
+  };
+  run.material.onBeforeCompile(
+    shader as unknown as WebGLProgramParametersWithUniforms,
+    null as unknown as WebGLRenderer,
+  );
+  const winds = run.winds.map((wind) => {
+    run.sway.blow(wind);
+    return Object.entries(shader.uniforms).map(([name, { value }]) => [name, value] as const);
+  });
+  const instancing = 'instanceMatrix' in run.attributes ? '#define USE_INSTANCING\n' : '';
+  const source = Object.entries(PLAIN_CHUNKS).reduce(
+    (text, [chunk, plain]) => text.replace(chunk, plain),
+    `#version 300 es\n#define attribute in\n${instancing}${shader.vertexShader}`,
+  );
+  const sum = (sizes: Record<string, number>) => Object.values(sizes).reduce((a, b) => a + b, 0);
+  const { attributes, uniforms, outputs, vertices } = run;
+  const [stride, shownSize] = [sum(attributes), sum(outputs)];
+  return page.evaluate(
+    ({ source, winds, attributes, uniforms, outputs, vertices, stride, shownSize }) => {
+      const gl = document.createElement('canvas').getContext('webgl2')!;
+      const program = gl.createProgram();
+      const parts = [
+        [gl.VERTEX_SHADER, source],
+        [gl.FRAGMENT_SHADER, '#version 300 es\nvoid main() {}'],
+      ] as const;
+      for (const [type, text] of parts) {
+        const part = gl.createShader(type)!;
+        gl.shaderSource(part, text);
+        gl.compileShader(part);
+        gl.attachShader(program, part);
+      }
+      gl.transformFeedbackVaryings(program, outputs, gl.INTERLEAVED_ATTRIBS);
+      gl.linkProgram(program);
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+        const logs = gl.getAttachedShaders(program)!.map((part) => gl.getShaderInfoLog(part));
+        throw new Error([gl.getProgramInfoLog(program), ...logs].join('\n'));
+      }
+      gl.useProgram(program);
+      gl.enable(gl.RASTERIZER_DISCARD);
+      for (const [name, value] of Object.entries(uniforms)) {
+        const at = gl.getUniformLocation(program, name);
+        if (value.length === 16) gl.uniformMatrix4fv(at, false, value);
+        else gl.uniform3fv(at, value);
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(vertices), gl.STATIC_DRAW);
+      let from = 0;
+      for (const [name, size] of Object.entries(attributes)) {
+        const at = gl.getAttribLocation(program, name);
+        for (let column = 0; column < size / 4; column++) {
+          const wide = size === 16 ? 4 : size;
+          gl.enableVertexAttribArray(at + column);
+          gl.vertexAttribPointer(at + column, wide, gl.FLOAT, false, stride * 4, from * 4);
+          from += wide;
+        }
+      }
+      const count = vertices.length / stride;
+      const shown = new Float32Array(count * shownSize);
+      gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, gl.createBuffer());
+      gl.bufferData(gl.TRANSFORM_FEEDBACK_BUFFER, shown.byteLength, gl.STREAM_READ);
+      return winds.map((wind) => {
+        for (const [name, value] of wind) {
+          gl.uniform1f(gl.getUniformLocation(program, name), value);
+        }
+        gl.beginTransformFeedback(gl.POINTS);
+        gl.drawArrays(gl.POINTS, 0, count);
+        gl.endTransformFeedback();
+        gl.getBufferSubData(gl.TRANSFORM_FEEDBACK_BUFFER, 0, shown);
+        return [...shown];
+      });
+    },
+    {
+      source,
+      winds,
+      attributes,
+      uniforms,
+      outputs: Object.keys(outputs),
+      vertices,
+      stride,
+      shownSize,
+    },
+  );
 }

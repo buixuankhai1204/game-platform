@@ -20,14 +20,14 @@ const TURN = 2.4;
 
 const GROUND = { inside: new Color(0.275, 0.282, 0.05), outside: new Color(0.187, 0.192, 0.034) };
 const TINTS = [
-  new Color(0.9, 1.1, 0.9),
-  new Color(0.7, 1, 1),
   new Color(1.05, 1.15, 1.1),
-  new Color(0.8, 1.15, 0.8),
-  new Color(1.3, 1.25, 1.6),
-  new Color(0.65, 0.9, 0.9),
+  new Color(0.55, 0.8, 0.8),
+  new Color(0.8, 1.05, 0.8),
+  new Color(1.35, 1.25, 1.6),
+  new Color(0.65, 0.95, 0.9),
+  new Color(0.9, 1.1, 0.9),
 ];
-const SHADE = { foot: 0.6, tip: 1.5 };
+const SHADE = { foot: 0.35, tip: 2 };
 const TUFT_SHADE = { darkest: 0.85, brightest: 1.15 };
 
 const LEVELS = [
@@ -40,10 +40,10 @@ const BLADE_TRIANGLES = [
   [1, 3, 2],
   [2, 3, 4],
 ].flat();
-const TUFT_FILLED = 1.2;
+const TUFT_FILLED = 1;
 const OUTER_HEIGHT = 0.75;
 const SHORTEST_SHARE = 0.8;
-const NORMAL_LEANS = 0.3;
+const NORMAL_LEANS = 0.1;
 
 const TALLEST_INSIDE = 0.12;
 const BELOW_RINGS = 0.012;
