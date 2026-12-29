@@ -20,6 +20,7 @@
 | T10 | Grow real grass | gameplay | scene | T7b, T8 | 5 | S | game-reviewer | #56 |
 | T11 | Give the gust its leaves and the bird its wings | gameplay | scene | T7b, T8 | 5 | M | game-reviewer | #57 |
 | T12 | Light the night with a moon and a lantern | gameplay | scene | T9, T10 | 6 | M | game-reviewer | #58 |
+| T13 | Bring the child out of the trees and calm the penned hen | gameplay | logic | T9 | 6 | S | game-reviewer | #77 |
 
 Kinds: `logic`, `scene`, `level`, `asset`, `tooling`, `docs`. `verifier` and `code-reviewer` always run.
 
@@ -355,9 +356,31 @@ a unit test takes at most a second: split it by seed, count of hens and kind of 
   `lantern-close`
 - **Out of scope:** which level has which light
 
+## T13 - Bring the child out of the trees and calm the penned hen
+
+- **Goal:** the child is never seen to pop up or vanish, and a frightened hen without room does not whirl.
+- **Requirements:** R9 (walk up, walk off), R13 (stand still while no way is free)
+- **Flows:** D3, D4
+- **Skill:** three
+- **Files:** `src/logic/hens/surprises.ts`, `src/logic/hens/gait.ts`, `src/farm/spots.ts`, `src/farm/child-model.ts`,
+  `tests/unit/hens/surprises.test.ts`, `tests/unit/hens/gait.test.ts`, `tests/unit/farm/child.test.ts`,
+  `tests/e2e/farm/child.spec.ts`
+- **Done when:**
+  - [ ] in the four windows and from both stands, the child comes into view and leaves it by walking, from behind a
+        crown or from outside the picture, or fades by size within the first and last quarter of a second; at no
+        frame does a whole child appear or vanish in the open
+  - [ ] the times of the throw stay: at the fence by 1.2 seconds, the stone at 2.7, gone by 4.2
+  - [ ] in 100 scatters with 30 hens no frightened hen is drawn turning more than 270 degrees within half a second
+        while she moves less than half a metre; before it was 6 of 116
+  - [ ] running hens are still drawn within the limit T1c set for facing sideways
+- **Verify:** `npm run check`, `npm run test:e2e`
+- **Evidence:** `child-comes-wide`, `child-comes-375`, `child-goes-wide` (numbered pictures 0.1 seconds apart)
+- **Out of scope:** when surprises come, how hens choose their way
+
 ## Change log
 
 - 2026-12-29: T1 was split into T1a and T1b before the build, as its section foresaw. Waves after it moved by one.
 - 2026-12-29: T7 was split into T7a (new files) and T7b (in the scene) at its builder's advice, as it passed 400 lines.
 - 2026-12-29: T1c was added. T1b's pictures showed running hens facing sideways, since the drawn hen follows quick turns late.
 - 2026-12-29: T1d was added. The epic branch failed CI once: at one frame a second a walk did not end within 5 seconds.
+- 2026-12-29: T13 was added from what playing T1c and T9 showed: the child pops up beside the airy crowns, and a penned hen can whirl.
