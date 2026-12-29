@@ -74,6 +74,7 @@ for (const [size, name, axis, length] of [
   test(`the up arrow walks up the screen to the fence, ${name}`, async ({ page }) => {
     const problems = watchForProblems(page);
     await page.setViewportSize(size);
+    if (!process.env.EVIDENCE_DIR) await skipDrawing(page);
     await open(page);
     await startAgain(page);
     const { farmer: start, hens } = await state(page);
@@ -95,6 +96,7 @@ test('a finger walks the farmer to it, a second one is ignored', async ({ browse
   const context = await browser.newContext({ viewport: PHONE, hasTouch: true, isMobile: true });
   const page = await context.newPage();
   const problems = watchForProblems(page);
+  await skipDrawing(page);
   await open(page);
   const touch = await context.newCDPSession(page);
   const send = (type: 'touchStart' | 'touchEnd', ...points: { x: number; y: number }[]) =>
@@ -121,6 +123,7 @@ test('a finger walks the farmer to it, a second one is ignored', async ({ browse
 });
 
 test('a key held when the window loses focus walks no further', async ({ page }) => {
+  await skipDrawing(page);
   await open(page);
   const start = await farmer(page);
   await page.keyboard.down('ArrowRight');

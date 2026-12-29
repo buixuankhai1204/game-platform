@@ -23,18 +23,20 @@ import type { Hen } from '../logic/hens/flock';
 import { drawnHen, followed, HOP, hopHeight, type DrawnHen, type Walker } from '../logic/hens/gait';
 import type { Marks } from '../logic/hens/picking';
 import type { Spot } from '../logic/hens/steering';
+import type { Surprise } from '../logic/hens/surprises';
 import { createFarmer } from './farmer-model';
 import { createFeathers } from './feathers';
 import { createHenFlock } from './hen-model';
 import { createScenery, type Picture } from './scenery';
 import { createSpots } from './spots';
+import { createSurprises } from './surprises';
 
 export interface View {
   load(progress: (share: number) => void): Promise<void>;
   resize(): void;
   picture(picture: Picture): void;
   animate(frame: (milliseconds: number) => void): void;
-  draw(farmer: Spot, hens: readonly Hen[], marks: Marks): void;
+  draw(farmer: Spot, hens: readonly Hen[], marks: Marks, surprise: Surprise | null): void;
   waitUntilDrawn(): void;
   hop(id: number): void;
   step(seconds: number): void;
@@ -89,11 +91,12 @@ export function createView(container: HTMLElement, first: Picture): View | null 
   const farmer = createFarmer();
   const feathers = createFeathers();
   const spots = createSpots();
+  const surprises = createSurprises();
   const white = ring(0.46, 0.56, 0xffffff);
   const red = ring(0.4, 0.64, 0xd81e1e);
   const yellow = ring(0.46, 0.56, 0xffd21f);
   const rings = [white.mesh, red.mesh, yellow.mesh];
-  scene.add(spots.mesh, hens.object, farmer.object, ...rings, feathers.mesh);
+  scene.add(spots.mesh, hens.object, farmer.object, ...rings, feathers.mesh, surprises.object);
   scenery.shadowed(hens.object, farmer.object);
   const hops = new Map<number, number>();
   const lift = (id: number) => hopHeight(hops.get(id));
@@ -142,7 +145,7 @@ export function createView(container: HTMLElement, first: Picture): View | null 
       resize();
     },
     animate: (frame) => renderer.setAnimationLoop(frame),
-    draw(at, flock, marks) {
+    draw(at, flock, marks, surprise) {
       const facing = side === 'short' ? 0 : Math.PI / 2;
       walker = followed(walker ?? { ...at, heading: facing, walked: 0, effort: 0 }, at, unseen);
       if (flock !== flockDrawn) {
@@ -157,10 +160,14 @@ export function createView(container: HTMLElement, first: Picture): View | null 
       white.show(flock, [marks.white]);
       red.show(flock, [marks.red]);
       yellow.show(flock, marks.yellow);
+      surprises.show(surprise, picture);
       renderer.render(scene, camera);
     },
     waitUntilDrawn() {
-      if (picture === 'full') prepareLighter();
+      surprises.warm(() => {
+        if (picture === 'full') prepareLighter();
+        else renderer.render(scene, camera);
+      });
       context.readPixels(0, 0, 1, 1, context.RGBA, context.UNSIGNED_BYTE, new Uint8Array(4));
     },
     hop(id) {

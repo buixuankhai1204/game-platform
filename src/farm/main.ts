@@ -1,4 +1,11 @@
-import { FARMER_START, startingFlock, stepFlock, type Hen } from '../logic/hens/flock';
+import {
+  FARMER_START,
+  frighten,
+  isFrightened,
+  startingFlock,
+  stepFlock,
+  type Hen,
+} from '../logic/hens/flock';
 import {
   advance,
   levelReached,
@@ -11,6 +18,13 @@ import { HEN_LENGTH, YARD } from '../logic/hens/rules';
 import { startQuality, watchFrame } from '../logic/hens/quality';
 import { changeSave, keepWin, readSave, type Save } from '../logic/hens/save';
 import { steps, turned, walk, walkTowards, type Spot } from '../logic/hens/steering';
+import {
+  askedSurprise,
+  startSurprises,
+  stepSurprises,
+  whereabouts,
+  type Surprise,
+} from '../logic/hens/surprises';
 import { keepBest, NEW_TIMER, runTimer, startTimer } from '../logic/hens/timing';
 import { fromKeys } from '../logic/movement';
 import { createHud } from './hud';
@@ -40,6 +54,15 @@ const onGround = ({ x, z }: Spot) => ({ x, y: z });
 function asSeen(view: View, hen: Hen) {
   const pixel = view.toScreen({ x: hen.x, y: HEN_MIDDLE_HEIGHT, z: hen.z });
   return { id: hen.id, place: onGround(hen), pixel };
+}
+
+function surpriseSeen(view: View, surprise: Surprise | null) {
+  if (!surprise) return null;
+  const places = Object.entries(whereabouts(surprise)).map(([actor, place]) => [
+    actor,
+    { ...place, screen: view.toScreen(place) },
+  ]);
+  return { kind: surprise.kind, seconds: surprise.seconds, ...Object.fromEntries(places) };
 }
 
 function measure(view: View, container: HTMLElement, farmer: Spot, hens: Hen[]) {
@@ -94,7 +117,9 @@ const NAMES = {
 const element = (id: string) => document.getElementById(id)!;
 
 function open(container: HTMLElement) {
-  let quality = startQuality(new URLSearchParams(location.search).get('quality'));
+  const options = new URLSearchParams(location.search);
+  const asked = askedSurprise(options.get('surprise'));
+  let quality = startQuality(options.get('quality'));
   const view = createView(container, quality.picture);
   const loading = element('loading');
   if (!view) {
@@ -129,6 +154,8 @@ function open(container: HTMLElement) {
   let newBest = false;
   let farmer = FARMER_START;
   let hens = startingFlock(game.round.hens, Math.random);
+  const surprisesAt = (level: number) => startSurprises({ level, asked, random: Math.random });
+  let surprises = surprisesAt(game.level);
   let last: number | undefined;
 
   const dispatch = (event: GameEvent) => {
@@ -143,6 +170,7 @@ function open(container: HTMLElement) {
     if (event.type !== 'pick' && next.round !== game.round) {
       farmer = FARMER_START;
       hens = startingFlock(next.round.hens, Math.random);
+      surprises = surprisesAt(next.level);
       view.reset();
       timer = NEW_TIMER;
       newBest = false;
@@ -162,7 +190,7 @@ function open(container: HTMLElement) {
   const load = () =>
     view.load(hud.progress).then(
       () => {
-        view.draw(farmer, hens, { white: null, red: null, yellow: [] });
+        view.draw(farmer, hens, { white: null, red: null, yellow: [] }, null);
         view.waitUntilDrawn();
         last = undefined;
         dispatch({ type: 'loaded' });
@@ -195,7 +223,9 @@ function open(container: HTMLElement) {
   });
   const show = () => {
     const rings = marks(game.round, ringedHen(onGround(farmer), seen())?.id);
-    if (game.name !== 'loading' && game.name !== 'loadFailed') view.draw(farmer, hens, rings);
+    if (game.name !== 'loading' && game.name !== 'loadFailed') {
+      view.draw(farmer, hens, rings, surprises.going);
+    }
     const clock = { milliseconds: timer.milliseconds, best: save.bests[game.level], newBest };
     hud.show(game, !input.used(), clock, save.sound);
     report(() => ({
@@ -208,6 +238,8 @@ function open(container: HTMLElement) {
       lastSound: sounds.last(),
       ...clock,
       ...measure(view, container, farmer, hens),
+      surprise: surpriseSeen(view, surprises.going),
+      running: hens.filter(isFrightened).map((hen) => hen.id),
     }));
   };
   document.addEventListener('visibilitychange', () => {
@@ -229,8 +261,13 @@ function open(container: HTMLElement) {
     quality = watched;
     for (const step of game.name === 'paused' ? [] : steps(seconds)) {
       view.step(step);
-      if (game.name !== 'playing') continue;
-      if (moving(input)) timer = startTimer(timer);
+      const over = game.name !== 'playing';
+      if (!over && moving(input)) timer = startTimer(timer);
+      const round = { hens, side: view.side(), running: timer.started, over };
+      const stepped = stepSurprises(surprises, round, step, Math.random);
+      surprises = stepped.surprises;
+      for (const scare of stepped.scares) hens = frighten(hens, scare, Math.random);
+      if (over) continue;
       timer = runTimer(timer, step);
       farmer = move(farmer, hens, input, view, step);
       hens = stepFlock(hens, farmer, step, Math.random);
