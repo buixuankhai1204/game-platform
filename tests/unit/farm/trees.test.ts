@@ -1,4 +1,4 @@
-import { Mesh, MeshLambertMaterial, Vector3 } from 'three';
+import { type DataTexture, Mesh, MeshLambertMaterial, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { createSway } from '../../../src/farm/sway';
 import { createTrees } from '../../../src/farm/trees';
@@ -85,7 +85,7 @@ describe.each([
       const all = plants.flatMap((grown) => grown.get(plant)!.map(({ at }) => at));
       expect(most(all.map(({ y }) => y)) / plant.height).toBeCloseTo(1, 4);
       expect(most(all.map(({ x, z }) => Math.hypot(x, z))) / plant.radius).toBeCloseTo(1, 4);
-      expect(least(all.map(({ y }) => y))).toBeGreaterThanOrEqual(0);
+      expect(least(all.map(({ y }) => y))).toBeGreaterThan(-0.05);
     }
   });
 });
@@ -107,6 +107,24 @@ it('leaves flutter and crowns lean while trunks hardly move', () => {
     expect(most(bark.map(({ flutter }) => flutter))).toBe(0);
     expect(most(crown.map(({ lean }) => lean))).toBeCloseTo(1, 4);
     expect(least(crown.map(({ flutter }) => flutter))).toBeGreaterThan(0.1);
+  }
+});
+
+it('leaves lean with the wood they hang on', () => {
+  for (const tree of trees) {
+    for (const { at, lean } of [...wood!.get(tree)!, ...leaves!.get(tree)!]) {
+      expect(Math.abs(lean - (Math.max(at.y, 0) / tree.height) ** 2)).toBeLessThan(1e-3);
+    }
+  }
+});
+
+it('trunks widen into roots that start in the ground', () => {
+  for (const tree of trees) {
+    const bark = wood!.get(tree)!.map(({ at }) => at);
+    const width = (from: number, to: number) =>
+      most(bark.filter(({ y }) => y >= from && y < to).map(({ x, z }) => Math.hypot(x, z)));
+    expect(least(bark.map(({ y }) => y))).toBeLessThan(0);
+    expect(width(-0.05, 0.03)).toBeGreaterThan(1.5 * width(0.2, 0.35));
   }
 });
 
@@ -149,9 +167,39 @@ it('a soft spot lies under each plant in the lighter picture only', () => {
 
 it('most leaves let the light through, so that the shade is broken and hens in it can be read', () => {
   const crowns = drawn('full').filter((mesh) => isPlant(mesh) && isLeaves(mesh));
+  for (const { material } of crowns) {
+    const { map, alphaTest } = material as MeshLambertMaterial;
+    const { data } = (map as DataTexture).image;
+    const pixels = Array.from({ length: data!.length / 4 }, (_, i) => data![i * 4 + 3]! / 255);
+    const leafy = pixels.filter((alpha) => alpha > alphaTest).length / pixels.length;
+    expect(alphaTest).toBeGreaterThan(0);
+    expect(leafy).toBeGreaterThan(0.25);
+    expect(leafy).toBeLessThan(0.75);
+  }
   const size = (meshes: Mesh[]) =>
     meshes.reduce((sum, { geometry }) => sum + geometry.index!.count, 0);
   const share = size(crowns.filter(({ castShadow }) => castShadow)) / size(crowns);
   expect(share).toBeGreaterThan(0.15);
   expect(share).toBeLessThan(0.3);
+});
+
+it('frees the shapes of the picture that is left, and nothing while it stays', () => {
+  const garden = createTrees(trees, bushes, createSway());
+  const worn: Mesh[] = [];
+  garden.object.traverseVisible((part) => {
+    if (part instanceof Mesh) worn.push(part);
+  });
+  const freed: string[] = [];
+  const watch = (name: string) =>
+    worn.forEach(({ geometry }) => geometry.addEventListener('dispose', () => freed.push(name)));
+  watch('full');
+  garden.picture('full');
+  expect(freed).toEqual([]);
+  garden.picture('lighter');
+  expect(freed).toEqual(worn.map(() => 'full'));
+  watch('lighter');
+  garden.picture('lighter');
+  expect(freed).toHaveLength(worn.length);
+  garden.picture('full');
+  expect(freed.slice(worn.length)).toEqual(worn.map(() => 'lighter'));
 });

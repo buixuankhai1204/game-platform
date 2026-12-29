@@ -70,7 +70,8 @@ const SPRAYS: Record<Picture, { every: number; size: number }> = {
 
 const SHADING_EVERY = 4;
 
-const BARK = { foot: new Color(0x5d4a38), twig: new Color(0x8a745c) };
+const BARK = { foot: new Color(0x5d4a38), twig: new Color(0x8a745c), moss: new Color(0x5e6a2c) };
+const ROOTS = { deep: 0.04, height: 3.6, ridge: 0.95, hollow: 0.6 };
 const GREENS = [0x7f9a3a, 0x97a844, 0x6f8f3c, 0xa3a84a, 0x64883a].map((hex) => new Color(hex));
 const SUNLIT = new Color(0xd0d668);
 const SHADED = new Color(0x3d5220);
@@ -152,7 +153,13 @@ function sprayPicture(): DataTexture {
   return texture;
 }
 
-function limb(points: Vector3[], from: number, to: number, parts: number, sides: number) {
+function limb(
+  points: Vector3[],
+  [from, to]: [number, number],
+  parts: number,
+  sides: number,
+  flare = 0,
+) {
   const path = new CatmullRomCurve3(points);
   const shape = new TubeGeometry(path, parts, 1, sides);
   shape.deleteAttribute('uv');
@@ -162,11 +169,15 @@ function limb(points: Vector3[], from: number, to: number, parts: number, sides:
   for (let i = 0; i < position.count; i++) {
     const along = Math.floor(i / (sides + 1)) / parts;
     const middle = path.getPointAt(along);
-    const thick = from + (to - from) * along ** 0.7;
+    const side = (i % (sides + 1)) % sides;
+    const rooting = Math.max(0, 1 - middle.y / (from * ROOTS.height)) ** 2 * flare;
+    const spread = 1 + rooting * (side % 2 === 0 ? ROOTS.ridge : ROOTS.hollow);
+    const thick = (from + (to - from) * along ** 0.7) * spread;
     vertex.fromBufferAttribute(position, i).sub(middle).multiplyScalar(thick).add(middle);
-    position.setXYZ(i, vertex.x, Math.max(vertex.y, 0), vertex.z);
-    const streak = 1 + 0.22 * Math.sin(((i % (sides + 1)) % sides) * 2.4 + 9 * along);
+    position.setXYZ(i, vertex.x, Math.max(vertex.y, -ROOTS.deep), vertex.z);
+    const streak = 1 + 0.22 * Math.sin(side * 2.4 + 9 * along);
     const bark = BARK.foot.clone().lerp(BARK.twig, along).multiplyScalar(streak);
+    bark.lerp(BARK.moss, Math.min(rooting, 1) * 0.85);
     colors.push(...bark.toArray());
   }
   return shape.setAttribute('color', new Float32BufferAttribute(colors, 3));
@@ -198,14 +209,15 @@ function limbs(plant: Plant, habit: Habit, boughs: readonly Bough[], chance: Cha
   const top = bent.clone().multiplyScalar(-0.3);
   top.y = height * (habit.middle + 0.08);
   const knee = bent.clone().multiplyScalar(-0.45);
-  knee.y = fork.y * 0.5;
-  const trunk = limb([new Vector3(), knee, fork, top], habit.trunk, habit.trunk * 0.3, 14, 7);
+  knee.y = fork.y * 0.6;
+  const path = [new Vector3(0, -ROOTS.deep, 0), new Vector3(0, fork.y * 0.22, 0), knee, fork, top];
+  const trunk = limb(path, [habit.trunk, habit.trunk * 0.3], 20, 10, 1);
   const branches = boughs.map(({ at }) => {
     const from = fork.clone().lerp(top, between(0, 0.45, chance()));
     const elbow = from.clone().lerp(at, 0.5);
     elbow.y -= Math.abs(at.y - from.y) * 0.12;
     elbow.addScaledVector(anyWay(chance), radius * 0.07);
-    return limb([from, elbow, at], habit.trunk * 0.5, habit.trunk * 0.13, 5, 5);
+    return limb([from, elbow, at], [habit.trunk * 0.5, habit.trunk * 0.13], 5, 5);
   });
   return [trunk, ...branches];
 }
@@ -348,6 +360,7 @@ export function createTrees(
     };
   };
   const shapes = { full: garden('full'), lighter: garden('lighter') };
+  let worn: Picture = 'full';
   const swaying = (shape: BufferGeometry, look: MeshLambertMaterial) => {
     const mesh = new Mesh(shape, look);
     mesh.customDepthMaterial = sway.shadow();
@@ -383,6 +396,8 @@ export function createTrees(
       shading.geometry = shapes[picture].shading;
       airy.geometry = shapes[picture].airy;
       soft.visible = picture === 'lighter';
+      if (worn !== picture) Object.values(shapes[worn]).forEach((shape) => shape.dispose());
+      worn = picture;
     },
   };
 }
