@@ -6,6 +6,7 @@ import {
   evidence,
   frames,
   frameTakes,
+  holdDrawing,
   loaded,
   nextFrames,
   open,
@@ -165,6 +166,7 @@ const LEAST_CONTRAST = 1.3;
 async function standStill(page: Page, level: number, places: number[][]) {
   await startAt(page, level);
   await ownFrameClock(page);
+  await holdDrawing(page);
   await page.addInitScript(
     ({ chances }) => {
       Object.assign(window, { frameMs: 0 });
@@ -187,8 +189,12 @@ async function standStill(page: Page, level: number, places: number[][]) {
     },
   );
   await open(page, 'full');
+  const draw = (drawing: boolean) =>
+    page.evaluate((drawing) => void Object.assign(window, { drawing }), drawing);
+  await draw(true);
   await nextFrames(page);
   const picture = (await page.screenshot()).toString('base64');
+  await draw(false);
   return { picture, hens: (await state(page)).hens };
 }
 
@@ -199,7 +205,9 @@ const contrasts = (page: Page, yard: string, empty: string, hens: { x: number; y
       const read = async (base64: string) => {
         const file = await (await fetch(`data:image/png;base64,${base64}`)).blob();
         const bitmap = await createImageBitmap(file);
-        const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')!;
+        const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d', {
+          willReadFrequently: true,
+        })!;
         context.drawImage(bitmap, 0, 0);
         return ({ x, y }: { x: number; y: number }) =>
           context.getImageData(
@@ -285,14 +293,13 @@ test.describe('pictures', () => {
     test.setTimeout(180_000);
     const problems = watchForProblems(page);
     await page.setViewportSize({ width: 2880, height: 1800 });
-    await standStill(page, 3, [[1.3, 0.5]]);
+    const { picture } = await standStill(page, 3, [[1.3, 0.5]]);
     const { x, y } = (await state(page)).farmer.screen;
-    const clip = { x: x - 130, y: y - 190, width: 340, height: 260 };
-    const close = (await page.screenshot({ clip })).toString('base64');
     expect(problems).toEqual([]);
     await page.setViewportSize({ width: 1020, height: 780 });
     await page.setContent(
-      `<body style="margin:0"><img src="data:image/png;base64,${close}" width="1020"></body>`,
+      `<body style="margin:0;overflow:hidden"><img src="data:image/png;base64,${picture}"
+        style="transform-origin:0 0;transform:scale(3) translate(${130 - x}px,${190 - y}px)"></body>`,
     );
     await evidence(page, 'lantern-close');
   });
