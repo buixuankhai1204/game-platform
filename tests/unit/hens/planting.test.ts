@@ -85,6 +85,8 @@ describe('the garden', () => {
     for (const tree of garden.trees) {
       expect(tree.height).toBeGreaterThanOrEqual(2.4);
       expect(tree.height).toBeLessThanOrEqual(3.2);
+      expect(beyondFence(tree)).toBeGreaterThanOrEqual(1.2);
+      expect(beyondFence(tree)).toBeLessThanOrEqual(2.5);
     }
     expect(garden.bushes.length).toBeGreaterThan(2);
     for (const bush of garden.bushes) expect(bush.height).toBeLessThanOrEqual(0.7);
