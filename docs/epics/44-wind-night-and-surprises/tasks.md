@@ -6,6 +6,7 @@
 |---|---|---|---|---|---|---|---|---|
 | T1a | Make frightened hens run | gameplay | logic | — | 1 | S | — | #46 |
 | T1b | Scatter the hens when a stone lands | gameplay | scene | T1a | 2 | M | game-reviewer | #48 |
+| T1c | Turn running hens the way they run | gameplay | logic | T1a | 2 | S | game-reviewer | #65 |
 | T2 | Decide wind, light and where plants stand | gameplay | logic | — | 1 | M | game-reviewer | #47 |
 | T3 | Make the sounds of stone, gust and bird | assets | asset | — | 1 | S | asset-reviewer | #49 |
 | T4 | Let stones come by chance | gameplay | logic | T1b | 3 | S | game-reviewer | #50 |
@@ -73,6 +74,22 @@ a unit test takes at most a second: split it by seed, count of hens and kind of 
 - **Verify:** `npm run check`, `npm run test:e2e`
 - **Evidence:** `stone-before-375`, `stone-after-375`, `stone-30-hens`
 - **Out of scope:** surprises by chance, the end of a round, the child's looks, playing sounds, gust, bird
+
+## T1c - Turn running hens the way they run
+
+- **Goal:** a frightened hen is drawn facing the way she runs, not sliding sideways.
+- **Requirements:** R13
+- **Flows:** D4
+- **Skill:** none
+- **Files:** `src/logic/hens/gait.ts`, `tests/unit/hens/gait.test.ts`, `tests/e2e/farm/scatter.spec.ts` (new)
+- **Done when:**
+  - [ ] in simulated scatters with 6 and with 30 hens, near a fence and in the middle, a running hen is drawn more
+        than 45 degrees off her way at most 5% of the time, leaving out her first 0.2 seconds (before: 19 to 33%)
+  - [ ] a hen that is not frightened is drawn as before
+  - [ ] numbered pictures 0.1 seconds apart of a scatter near a fence show it
+- **Verify:** `npm run check`, `npm run test:e2e`
+- **Evidence:** `running-near-fence`
+- **Out of scope:** how hens move; only how they are drawn
 
 ## T2 - Decide wind, light and where plants stand
 
@@ -314,3 +331,4 @@ a unit test takes at most a second: split it by seed, count of hens and kind of 
 
 - 2026-12-29: T1 was split into T1a and T1b before the build, as its section foresaw. Waves after it moved by one.
 - 2026-12-29: T7 was split into T7a (new files) and T7b (in the scene) at its builder's advice, as it passed 400 lines.
+- 2026-12-29: T1c was added. T1b's pictures showed running hens facing sideways, since the drawn hen follows quick turns late.
