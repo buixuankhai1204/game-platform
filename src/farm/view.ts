@@ -19,6 +19,7 @@ import {
   type ViewSide,
 } from '../logic/hens/framing';
 import { MOST_HENS } from '../logic/hens/rules';
+import type { Light } from '../logic/hens/daylight';
 import type { Hen } from '../logic/hens/flock';
 import { drawnHen, followed, HOP, hopHeight, type DrawnHen, type Walker } from '../logic/hens/gait';
 import type { Marks } from '../logic/hens/picking';
@@ -35,6 +36,8 @@ export interface View {
   load(progress: (share: number) => void): Promise<void>;
   resize(): void;
   picture(picture: Picture): void;
+  light(light: Light): void;
+  lit(): Light;
   animate(frame: (milliseconds: number) => void): void;
   draw(farmer: Spot, hens: readonly Hen[], marks: Marks, surprise: Surprise | null): void;
   waitUntilDrawn(): void;
@@ -109,6 +112,7 @@ export function createView(container: HTMLElement, first: Picture): View | null 
 
   const camera = new PerspectiveCamera(CAMERA_FOV_DEGREES, 1, 0.5, 500);
   let side: ViewSide = 'short';
+  let lit: Light;
 
   function dressed(next: Picture) {
     scenery.picture(next);
@@ -144,6 +148,12 @@ export function createView(container: HTMLElement, first: Picture): View | null 
       picture = next;
       resize();
     },
+    light(light) {
+      lit = light;
+      scenery.light(light);
+      farmer.light(light);
+    },
+    lit: () => lit,
     animate: (frame) => renderer.setAnimationLoop(frame),
     draw(at, flock, marks, surprise) {
       const facing = side === 'short' ? 0 : Math.PI / 2;
