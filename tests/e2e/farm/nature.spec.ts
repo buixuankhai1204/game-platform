@@ -10,53 +10,98 @@ import {
   frames,
   frameTakes,
   hideTab,
+  LOADED_WITHIN_MS,
   nextFrames,
   open,
   ownFrameClock,
   skipDrawing,
   state,
+  type FarmState,
 } from './support';
 
 const PHONE = { width: 375, height: 667 };
 const WIDE = { width: 1440, height: 900 };
-const STONE_TAKES = { timeout: 20_000 };
+const STONE_WITHIN_MS = 20_000;
+const STONE_TEST_MS = LOADED_WITHIN_MS + 2 * STONE_WITHIN_MS + 10_000;
 
 const wind = async (page: Page) => (await state(page)).wind;
 
 const throwAStone = async (page: Page) => {
   await page.keyboard.down('ArrowUp');
-  await expect.poll(async () => (await state(page)).running.length, STONE_TAKES).toBeGreaterThan(0);
+  await page.waitForFunction(
+    () => (JSON.parse(document.body.dataset.state!) as FarmState).running.length > 0,
+    undefined,
+    { polling: 'raf', timeout: STONE_WITHIN_MS },
+  );
   await page.keyboard.up('ArrowUp');
 };
 
 const watchPrograms = (page: Page) =>
   page.addInitScript(() => {
-    const swaying = new Map<WebGLUniformLocation, number>();
-    const watched = { linked: 0, swaying };
+    const blown = new Map<WebGLUniformLocation, WebGLProgram>();
+    const winds = new Map<WebGLProgram, number>();
+    const drawn: { on: 'screen' | 'shadow'; wind: number }[] = [];
+    const watched = { linked: 0, drawn };
     Object.assign(window, { watched });
-    const { linkProgram, getUniformLocation, uniform1f } = WebGL2RenderingContext.prototype;
-    WebGL2RenderingContext.prototype.linkProgram = function (program) {
+    let used: WebGLProgram | null = null;
+    let target: WebGLFramebuffer | null = null;
+    const gl = WebGL2RenderingContext.prototype;
+    const { linkProgram, getUniformLocation, uniform1f, useProgram, bindFramebuffer } = gl;
+    gl.linkProgram = function (program) {
       watched.linked++;
       linkProgram.call(this, program);
     };
-    WebGL2RenderingContext.prototype.getUniformLocation = function (program, name) {
+    gl.getUniformLocation = function (program, name) {
       const location = getUniformLocation.call(this, program, name);
-      if (name === 'windSeconds' && location) swaying.set(location, NaN);
+      if (name === 'windSeconds' && location) {
+        blown.set(location, program);
+        winds.set(program, NaN);
+      }
       return location;
     };
-    WebGL2RenderingContext.prototype.uniform1f = function (location, value) {
-      if (location && swaying.has(location)) swaying.set(location, value);
+    gl.uniform1f = function (location, value) {
+      const program = location && blown.get(location);
+      if (program) winds.set(program, value);
       uniform1f.call(this, location, value);
     };
+    gl.useProgram = function (program) {
+      used = program;
+      useProgram.call(this, program);
+    };
+    gl.bindFramebuffer = function (where, buffer) {
+      if (where !== this.READ_FRAMEBUFFER) target = buffer;
+      bindFramebuffer.call(this, where, buffer);
+    };
+    for (const draw of [
+      'drawArrays',
+      'drawElements',
+      'drawArraysInstanced',
+      'drawElementsInstanced',
+    ] as const) {
+      const real = gl[draw] as (...given: number[]) => void;
+      gl[draw] = function (this: unknown, ...given: number[]) {
+        const wind = used ? winds.get(used) : undefined;
+        if (wind !== undefined) drawn.push({ on: target ? 'shadow' : 'screen', wind });
+        real.apply(this, given);
+      };
+    }
   });
 
-const watched = (page: Page) =>
-  page.evaluate(() => {
-    const { linked, swaying } = (
-      window as unknown as { watched: { linked: number; swaying: Map<unknown, number> } }
-    ).watched;
-    return { linked, blown: [...swaying.values()] };
+interface Watched {
+  linked: number;
+  drawn: { on: 'screen' | 'shadow'; wind: number }[];
+}
+
+const linked = (page: Page) =>
+  page.evaluate(() => (window as unknown as { watched: Watched }).watched.linked);
+
+async function plantsDrawn(page: Page) {
+  await page.evaluate(() => {
+    (window as unknown as { watched: Watched }).watched.drawn.length = 0;
   });
+  await frames(page, 2);
+  return page.evaluate(() => (window as unknown as { watched: Watched }).watched.drawn);
+}
 
 interface Moment {
   seconds: number;
@@ -192,8 +237,8 @@ test('the wind blows on every plant and its shadow, waits while paused and goes 
 }) => {
   const problems = watchForProblems(page);
   await ownFrameClock(page);
-  await watchPrograms(page);
   await skipDrawing(page);
+  await watchPrograms(page);
   await page.setViewportSize(PHONE);
   await open(page, 'full');
   const before = await wind(page);
@@ -207,10 +252,10 @@ test('the wind blows on every plant and its shadow, waits while paused and goes 
     await hideTab(page, false);
     const paused = await wind(page);
     await frames(page, 5);
+    const drawn = await plantsDrawn(page);
     expect(await wind(page)).toEqual(paused);
-    const { blown } = await watched(page);
-    const shown = blown.filter((seconds) => Math.abs(seconds - paused.seconds) < 0.001);
-    expect(shown.length).toBeGreaterThan(1);
+    expect(new Set(drawn.map(({ on }) => on))).toEqual(new Set(['shadow', 'screen']));
+    for (const plant of drawn) expect(plant.wind).toBeCloseTo(paused.seconds, 3);
     await frameTakes(page, 10);
     await page.keyboard.press('p');
     await expect.poll(async () => (await wind(page)).seconds).toBeGreaterThan(paused.seconds);
@@ -222,28 +267,34 @@ test('the wind blows on every plant and its shadow, waits while paused and goes 
 test('a stone at night is heard and needs no shader that was not built while loading', async ({
   page,
 }) => {
+  test.setTimeout(STONE_TEST_MS);
   const problems = watchForProblems(page);
   await page.addInitScript(
     ([key, kept]) => localStorage.setItem(key!, kept!),
     [SAVE_KEY, JSON.stringify({ level: 3 })],
   );
   await ownFrameClock(page);
-  await watchPrograms(page);
   await skipDrawing(page);
+  await watchPrograms(page);
   await page.setViewportSize(PHONE);
   await open(page, 'full', 'stone');
-  const { linked } = await watched(page);
-  expect(linked).toBeGreaterThan(0);
+  const whileLoading = await linked(page);
+  expect(whileLoading).toBeGreaterThan(0);
   expect(await state(page)).toMatchObject({ sky: 'night', lastSound: null });
   await frameTakes(page, 50);
   await throwAStone(page);
   expect((await state(page)).lastSound).toBe('stone');
-  await expect.poll(async () => (await state(page)).surprise, STONE_TAKES).toBeNull();
-  expect((await watched(page)).linked).toBe(linked);
+  await page.waitForFunction(
+    () => (JSON.parse(document.body.dataset.state!) as FarmState).surprise === null,
+    undefined,
+    { polling: 'raf', timeout: STONE_WITHIN_MS },
+  );
+  expect(await linked(page)).toBe(whileLoading);
   expect(problems).toEqual([]);
 });
 
 test('a stone still scatters the hens when no sound could be loaded', async ({ page }) => {
+  test.setTimeout(STONE_TEST_MS);
   const thrown: Error[] = [];
   page.on('pageerror', (error) => thrown.push(error));
   await page.route('**/*.wav', (route) => route.abort());
