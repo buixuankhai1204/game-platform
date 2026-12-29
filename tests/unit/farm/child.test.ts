@@ -2,20 +2,29 @@ import {
   Box3,
   Mesh,
   PerspectiveCamera,
+  Raycaster,
   Scene,
   SkinnedMesh,
   Vector2,
   Vector3,
+  type DataTexture,
+  type MeshLambertMaterial,
   type WebGLRenderer,
 } from 'three';
 import { expect, it } from 'vitest';
 import { CHILD_STRIDE, childHeading, childPose, createChild } from '../../../src/farm/child-model';
 import { createStone, growthOnScreen, STONE_LEAST_PX } from '../../../src/farm/stone';
+import { createSway } from '../../../src/farm/sway';
+import { createTrees } from '../../../src/farm/trees';
+import { frame, keptClear } from '../../../src/logic/hens/framing';
+import { plantGarden } from '../../../src/logic/hens/planting';
 import { YARD } from '../../../src/logic/hens/rules';
 import {
   CHILD_BEHIND_FENCE,
   CHILD_HAND,
   CHILD_HEIGHT,
+  startSurprises,
+  stepSurprises,
   STONE_WIDTH,
   whereabouts,
   type Surprise,
@@ -143,6 +152,86 @@ it('turns the child from the way in to the yard, to the throw and back out', () 
   for (let seconds = FRAME; seconds < GONE; seconds += FRAME) {
     expect(Math.abs(at(seconds) - at(seconds - FRAME))).toBeLessThan(0.25);
   }
+});
+
+const WINDOWS = [
+  [375, 667],
+  [667, 375],
+  [768, 1024],
+  [1440, 900],
+] as const;
+
+const trees = createTrees(plantGarden().trees, [], createSway());
+
+function leavesBetween(eye: Vector3, at: Vector3): boolean {
+  const way = at.clone().sub(eye);
+  const ray = new Raycaster(eye, way.clone().normalize(), 0, way.length());
+  return ray.intersectObject(trees.object).some(({ object, uv }) => {
+    if (!object.visible) return false;
+    const { map, alphaTest } = (object as Mesh).material as MeshLambertMaterial;
+    if (!map || !uv) return true;
+    const { data, width, height } = map.image as DataTexture['image'];
+    const [column, row] = [uv.x * width, uv.y * height].map((pixel) =>
+      Math.min(Math.floor(pixel), width - 1),
+    );
+    return data![(row! * width + column!) * 4 + 3]! >= alphaTest * 255;
+  });
+}
+
+function shareSeen(eye: Vector3, { x, z }: { x: number; z: number }): number {
+  const across = new Vector3(-(z - eye.z), 0, x - eye.x).normalize();
+  const points = [0.05, 0.2, 0.35, 0.5, 0.65, 0.8, 0.95, 1.1].flatMap((y) =>
+    [-0.08, 0.08].map((aside) => new Vector3(x, y, z).addScaledVector(across, aside)),
+  );
+  return points.filter((point) => !leavesBetween(eye, point)).length / points.length;
+}
+
+const PICTURES = WINDOWS.flatMap(([width, height]) =>
+  (['full', 'lighter'] as const).map((picture) => [width, height, picture] as const),
+);
+
+it.each(PICTURES)(
+  'hides the child behind a crown at the ends of the walk, %i by %i, %s',
+  (...of) => {
+    const [width, height, picture] = of;
+    trees.picture(picture);
+    const { side, position } = frame(width, height, keptClear(width, height));
+    const eye = new Vector3(position.x, position.y, position.z);
+    const now = { hens: [{ x: 0, z: 0 }], side, running: true, over: false };
+    for (const turn of [0, 0.75]) {
+      for (const along of [0, 1]) {
+        const chances = [along, turn];
+        const waiting = startSurprises({ level: 1, asked: 'stone', random: () => 0 });
+        const begun = stepSurprises({ ...waiting, wait: 0 }, now, 0.001, () => chances.shift()!);
+        const seen = (seconds: number) =>
+          shareSeen(eye, whereabouts({ ...begun.surprises.going!, seconds }).child!);
+        expect(seen(0), `${turn} ${along}`).toBeLessThanOrEqual(0.25);
+        if (picture === 'full' && along === 0) expect(seen(0.9)).toBe(1);
+      }
+    }
+  },
+);
+
+it('grows the child, their spot and the stone in the hand together, and shrinks the first two', () => {
+  const part = createStone();
+  const [spot, , drawn, stone] = part.object.children as Mesh[];
+  const sizes = (seconds: number) => {
+    part.show(thrown(seconds), 'lighter');
+    return [drawn!, spot!].map(({ visible, scale }) => (visible ? scale.x : 0));
+  };
+  const [, whole] = sizes(2);
+  for (const [seconds, share] of [
+    [0, 0],
+    [0.125, 0.5],
+    [GONE - 0.125, 0.5],
+    [GONE, 0],
+  ] as const) {
+    const [body, under] = sizes(seconds);
+    expect(body).toBeCloseTo(share);
+    expect(under! / whole!).toBeCloseTo(share);
+  }
+  part.show(thrown(0), 'lighter');
+  expect(stone!.visible).toBe(false);
 });
 
 it('raises dust where the stone lands, shrinks the stone away and hides with the surprise', () => {

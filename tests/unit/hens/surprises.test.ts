@@ -8,11 +8,13 @@ import {
   stepFlock,
 } from '../../../src/logic/hens/flock';
 import { CAMERA_FOV_DEGREES, frame, keptClear } from '../../../src/logic/hens/framing';
+import { plantGarden } from '../../../src/logic/hens/planting';
 import { HUD_BAR_PX, YARD } from '../../../src/logic/hens/rules';
 import {
   askedSurprise,
   CHILD_BEHIND_FENCE,
   CHILD_HEIGHT,
+  childSize,
   secondsOf,
   startSurprises,
   stepSurprises,
@@ -222,26 +224,46 @@ it('ends a throw in the same place however it is cut', () => {
 });
 
 it.each(['short', 'long'] as const)(
-  'brings the child from behind the trees and back, %s side',
+  'walks the child from one of two trees to the fence and back, past every trunk, %s side',
   (side) => {
     const behind = ({ x, z }: { x: number; z: number }) =>
       side === 'short' ? -z - YARD.length / 2 : -x - YARD.width / 2;
-    const along = ({ x, z }: { x: number; z: number }) => Math.abs(side === 'short' ? x : z);
+    const along = ({ x, z }: { x: number; z: number }) => (side === 'short' ? x : z);
+    const { trees } = plantGarden();
+    const sides = new Set<number>();
     for (let seed = 1; seed <= 20; seed++) {
-      const random = seeded(seed);
+      const random = seeded(seed * 7919);
       const begun = run({ ...start('stone'), wait: 0 }, 0.001, { side }, 0.001, random).surprises;
       const child = (seconds: number) => whereabouts({ ...begun.going!, seconds }).child!;
-      for (const hidden of [child(0), child(STONE_SECONDS.gone)]) {
-        expect(Math.abs(behind(hidden) - 2.7)).toBeLessThan(0.2);
-        expect(Math.abs(along(hidden) - 2.1)).toBeLessThan(0.2);
-      }
+      const [first, last] = [child(0), child(STONE_SECONDS.gone)];
+      expect(Math.hypot(first.x - last.x, first.z - last.z)).toBeLessThan(1e-9);
+      sides.add(Math.sign(along(first)));
       for (const seconds of [STONE_SECONDS.stands, STONE_SECONDS.throws, STONE_SECONDS.lands]) {
         expect(behind(child(seconds))).toBeCloseTo(CHILD_BEHIND_FENCE, 5);
-        expect(along(child(seconds))).toBeLessThan(0.3);
+        expect(Math.abs(along(child(seconds)))).toBeLessThan(0.3);
+      }
+      for (let seconds = 0; seconds < STONE_SECONDS.gone; seconds += 0.05) {
+        const { x, z } = child(seconds);
+        const nearest = Math.min(...trees.map((tree) => Math.hypot(tree.x - x, tree.z - z)));
+        expect(nearest).toBeGreaterThan(0.5);
       }
     }
+    expect([...sides].sort()).toEqual([-1, 1]);
   },
 );
+
+it('grows the child in the first quarter of a second and shrinks them in the last', () => {
+  const { gone } = STONE_SECONDS;
+  expect([0, 0.125, 0.25, 2, gone - 0.25, gone - 0.125, gone].map(childSize)).toEqual([
+    0,
+    0.5,
+    1,
+    1,
+    1,
+    expect.closeTo(0.5),
+    0,
+  ]);
+});
 
 it('stands from 1.2 seconds and throws at 2', () => {
   const begun = run({ ...start('stone'), wait: 0 }, 0.05, {}, 0.05);
