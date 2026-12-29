@@ -1,3 +1,4 @@
+import { begunBird, begunGust, crossingPlace, crossingScares, crossingSeconds } from './crossings';
 import type { Scare } from './flock';
 import type { Point3, ViewSide } from './framing';
 import { YARD } from './rules';
@@ -20,6 +21,7 @@ export interface Surprises {
   pause: Span;
   wait: number;
   going: Surprise | null;
+  last: SurpriseKind | null;
 }
 
 export type Asked = SurpriseKind | 'none' | null;
@@ -67,7 +69,7 @@ export function askedSurprise(option: string | null): Asked {
   return (['none', 'stone', 'gust', 'bird'] as const).find((each) => each === option) ?? null;
 }
 
-function begunStone(side: ViewSide, random: () => number): Surprise {
+function begunStone({ side }: RoundNow, random: () => number): Surprise {
   const along = (random() - 0.5) * 2 * CHILD_OFF_MIDDLE;
   const hides = random() < 0.5 ? CHILD_HIDES.offMiddle : -CHILD_HIDES.offMiddle;
   const inwards = CHILD_HIDES.behindFence - CHILD_BEHIND_FENCE;
@@ -78,9 +80,11 @@ function begunStone(side: ViewSide, random: () => number): Surprise {
   return { kind: 'stone', seconds: 0, from, to: null, way };
 }
 
-const BEGINNINGS: Partial<
-  Record<SurpriseKind, (side: ViewSide, random: () => number) => Surprise>
-> = { stone: begunStone };
+const BEGINNINGS: Record<SurpriseKind, (now: RoundNow, random: () => number) => Surprise> = {
+  stone: begunStone,
+  gust: begunGust,
+  bird: ({ hens }, random) => begunBird(hens, random),
+};
 
 const KINDS = Object.keys(BEGINNINGS) as SurpriseKind[];
 
@@ -96,12 +100,17 @@ export function startSurprises(round: RoundStart): Surprises {
   const kinds = kindsFor(round);
   const { first, next } = round.asked ? WAIT_WHEN_ASKED : WAIT_BY_CHANCE;
   const wait = kinds.length > 0 ? someTime(first, round.random) : Infinity;
-  return { kinds, pause: next, wait, going: null };
+  return { kinds, pause: next, wait, going: null, last: null };
 }
 
-function begun({ kinds }: Surprises, side: ViewSide, random: () => number): Surprise | null {
-  const kind = kinds.length > 1 ? kinds[Math.floor(random() * kinds.length)] : kinds[0];
-  return (kind && BEGINNINGS[kind]?.(side, random)) ?? null;
+function begun({ kinds, last }: Surprises, now: RoundNow, random: () => number): Surprise | null {
+  const others = kinds.length > 1 ? kinds.filter((kind) => kind !== last) : kinds;
+  const kind = others.length > 1 ? others[Math.floor(random() * others.length)] : others[0];
+  return kind ? BEGINNINGS[kind](now, random) : null;
+}
+
+export function secondsOf(surprise: Surprise): number {
+  return surprise.kind === 'stone' ? STONE_SECONDS.gone : crossingSeconds(surprise);
 }
 
 const within = (value: number, length: number) => {
@@ -124,6 +133,27 @@ function landingPlace(hens: readonly Spot[], random: () => number): Spot {
   return places.reduce((best, place) => (room(place) > room(best) ? place : best));
 }
 
+function stoneAfter(
+  going: Surprise,
+  seconds: number,
+  now: RoundNow,
+  random: () => number,
+): Omit<Stepped, 'surprises'> & { going: Surprise } {
+  const { throws, lands } = STONE_SECONDS;
+  const to = going.to ?? (seconds >= throws ? landingPlace(now.hens, random) : null);
+  const landsNow = to !== null && going.seconds < lands && seconds >= lands;
+  return {
+    going: { ...going, seconds, to },
+    scares: landsNow ? [{ from: to, within: STONE_REACH }] : [],
+    sound: landsNow ? 'stone' : null,
+  };
+}
+
+function crossingAfter(going: Surprise, seconds: number): ReturnType<typeof stoneAfter> {
+  const next = { ...going, seconds };
+  return { going: next, scares: crossingScares(going.seconds, next), sound: null };
+}
+
 export function stepSurprises(
   surprises: Surprises,
   now: RoundNow,
@@ -136,21 +166,25 @@ export function stepSurprises(
     if (wait > seconds) {
       return { surprises: { ...surprises, wait: wait - seconds }, scares: [], sound: null };
     }
-    const started = { ...surprises, wait: 0, going: begun(surprises, now.side, random) };
-    return stepSurprises(started, now, seconds - wait, random);
+    const next = begun(surprises, now, random);
+    const started = { ...surprises, wait: 0, going: next, last: next?.kind ?? null };
+    const stepped = stepSurprises(started, now, seconds - wait, random);
+    return next && next.kind !== 'stone' ? { ...stepped, sound: next.kind } : stepped;
   }
-  const { throws, lands, gone } = STONE_SECONDS;
   const reached = going.seconds + seconds;
-  if (reached >= gone) {
+  const lasts = secondsOf(going);
+  if (reached >= lasts) {
     const ended = { ...surprises, wait: someTime(surprises.pause, random), going: null };
-    return stepSurprises(ended, now, reached - gone, random);
+    return stepSurprises(ended, now, reached - lasts, random);
   }
-  const to = going.to ?? (reached >= throws ? landingPlace(now.hens, random) : null);
-  const landsNow = to !== null && going.seconds < lands && reached >= lands && !now.over;
+  const after =
+    going.kind === 'stone'
+      ? stoneAfter(going, reached, now, random)
+      : crossingAfter(going, reached);
   return {
-    surprises: { ...surprises, going: { ...going, seconds: reached, to } },
-    scares: landsNow ? [{ from: to, within: STONE_REACH }] : [],
-    sound: landsNow ? 'stone' : null,
+    surprises: { ...surprises, going: after.going },
+    scares: now.over ? [] : after.scares,
+    sound: now.over ? null : after.sound,
   };
 }
 
@@ -176,7 +210,7 @@ function stonePlace({ seconds, from }: Surprise, to: Spot): Point3 {
 }
 
 export function whereabouts(surprise: Surprise): Partial<Record<Actor, Point3>> {
-  if (surprise.kind !== 'stone') return {};
+  if (surprise.kind !== 'stone') return { [surprise.kind]: crossingPlace(surprise) };
   const child = childPlace(surprise);
   return surprise.to ? { child, stone: stonePlace(surprise, surprise.to) } : { child };
 }

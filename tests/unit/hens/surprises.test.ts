@@ -13,12 +13,14 @@ import {
   askedSurprise,
   CHILD_BEHIND_FENCE,
   CHILD_HEIGHT,
+  secondsOf,
   startSurprises,
   stepSurprises,
   STONE_SECONDS,
   whereabouts,
   type Asked,
   type RoundNow,
+  type Surprise,
   type Surprises,
 } from '../../../src/logic/hens/surprises';
 
@@ -49,16 +51,20 @@ function run(
   let surprises = from;
   const events: { at: number; scares: object[]; sound: string | null }[] = [];
   const starts: number[] = [];
+  const begun: Surprise[] = [];
   const steps = Math.round(seconds / step);
   for (let i = 1; i <= steps; i++) {
     const before = surprises.going;
     const stepped = stepSurprises(surprises, { ...NOW, ...now }, step, random);
     surprises = stepped.surprises;
-    if (!before && surprises.going) starts.push(i * step - surprises.going.seconds);
+    if (!before && surprises.going) {
+      starts.push(i * step - surprises.going.seconds);
+      begun.push(surprises.going);
+    }
     if (stepped.sound || stepped.scares.length > 0)
       events.push({ at: i * step, scares: stepped.scares, sound: stepped.sound });
   }
-  return { surprises, events, starts };
+  return { surprises, events, starts, begun };
 }
 
 describe('the address option', () => {
@@ -95,7 +101,7 @@ describe('by chance', () => {
     Array.from({ length: 200 }, (_, i) => {
       const random = seeded((i + 1) * 7919);
       const begun = startSurprises({ level, asked: null, random });
-      return run(begun, 60, {}, COARSE, random).starts;
+      return run(begun, 60, {}, COARSE, random);
     });
 
   function expectSpread(waits: number[], from: number, to: number) {
@@ -107,20 +113,31 @@ describe('by chance', () => {
 
   it.each([2, 7])('level %i waits 4 to 9 seconds, then 8 to 15 after each end', (level) => {
     const all = rounds(level);
-    expect(all.every(({ length }) => length >= 3)).toBe(true);
+    expect(all.every(({ starts }) => starts.length >= 3)).toBe(true);
     expectSpread(
-      all.map(([first]) => first!),
+      all.map(({ starts }) => starts[0]!),
       4,
       9,
     );
-    const pauses = all.flatMap((starts) =>
-      starts.slice(1).map((at, i) => at - starts[i]! - STONE_SECONDS.gone),
+    const pauses = all.flatMap(({ starts, begun }) =>
+      starts.slice(1).map((at, i) => at - starts[i]! - secondsOf(begun[i]!)),
     );
     expectSpread(pauses, 8, 15);
   });
 
+  it('brings all three kinds, also first, and never one twice in a row', () => {
+    const kinds = rounds(2).map(({ begun }) => begun.map(({ kind }) => kind));
+    for (const kind of ['stone', 'gust', 'bird'] as const) {
+      expect(kinds.filter(([first]) => first === kind).length).toBeGreaterThan(40);
+      expect(kinds.filter(([, second]) => second === kind).length).toBeGreaterThan(40);
+    }
+    for (const round of kinds) {
+      expect(round.slice(1).filter((kind, i) => kind === round[i])).toEqual([]);
+    }
+  });
+
   it('level 1 stays calm', () => {
-    expect(rounds(1).flat()).toEqual([]);
+    expect(rounds(1).flatMap(({ starts }) => starts)).toEqual([]);
   });
 });
 
@@ -135,13 +152,55 @@ it.each([
   ['the child winds up', 1.6],
   ['the stone flies', 2.3],
 ])('a round that ends while %s scares no hen, makes no sound and brings no new stone', (_, at) => {
-  const going = run({ ...start(null, 2), wait: 0 }, at).surprises;
+  const going = run({ ...start('stone', 2), wait: 0 }, at).surprises;
   expect(going.going!.seconds).toBeCloseTo(at, 5);
   const landed = run(going, 3 - at, { over: true });
   expect(whereabouts(landed.surprises.going!).stone!.y).toBeLessThan(0.1);
   const later = run(landed.surprises, 60, { over: true });
   expect(later.surprises.going).toBeNull();
   expect([landed, later].flatMap(({ events, starts }) => [...events, ...starts])).toEqual([]);
+});
+
+describe.each(['gust', 'bird'] as const)('a %s asked for', (kind) => {
+  it.each([1, 5])('comes after 1 second and again 2 after it ended, level %i', (level) => {
+    const { starts, begun } = run(start(kind, level), 20);
+    expect(starts.length).toBeGreaterThanOrEqual(3);
+    expect(begun.every((each) => each.kind === kind)).toBe(true);
+    expect(starts[0]).toBeCloseTo(1, 5);
+    for (const [i, at] of starts.slice(1).entries()) {
+      expect(at - starts[i]! - secondsOf(begun[i]!)).toBeCloseTo(2, 5);
+    }
+  });
+
+  it.each([STEP, 0.25, 1])('is heard once each time, as it starts, in steps of %f', (step) => {
+    const { starts, events } = run(start(kind), 20, {}, step);
+    const heard = events.filter(({ sound }) => sound !== null);
+    expect(heard.map(({ sound }) => sound)).toEqual(starts.map(() => kind));
+    for (const [i, { at }] of heard.entries()) {
+      expect(at - starts[i]!).toBeGreaterThanOrEqual(-1e-9);
+      expect(at - starts[i]!).toBeLessThan(step + 1e-9);
+    }
+  });
+
+  it('plays to its end after the round, with no scare, no sound and no next one', () => {
+    const { going, ...rest } = run({ ...start(kind), wait: 0 }, 0.5).surprises;
+    expect(going!.seconds).toBeCloseTo(0.5, 5);
+    const over = run({ ...rest, going }, secondsOf(going!) - 0.6, { over: true });
+    expect(over.surprises.going!.seconds).toBeGreaterThan(1);
+    expect(whereabouts(over.surprises.going!)[kind]).not.toEqual(whereabouts(going!)[kind]);
+    const later = run(over.surprises, 60, { over: true });
+    expect(later.surprises.going).toBeNull();
+    expect([...over.events, ...later.events, ...over.starts, ...later.starts]).toEqual([]);
+  });
+});
+
+it('a gust scares every hen once, at 1 second, with the wind', () => {
+  const { events } = run({ ...start('gust'), wait: 0 }, 3.4);
+  const scares = events.filter(({ scares }) => scares.length > 0);
+  expect(scares).toHaveLength(1);
+  expect(scares[0]!.at).toBeGreaterThanOrEqual(1 - 1e-9);
+  expect(scares[0]!.at).toBeLessThan(1 + STEP + 1e-9);
+  expect(scares[0]!.scares).toEqual([{ from: { x: 0, z: 0 }, within: Infinity, way: Math.PI / 2 }]);
 });
 
 it('ends a throw in the same place however it is cut', () => {

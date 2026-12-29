@@ -1,5 +1,7 @@
 import { Group, type Object3D } from 'three';
 import type { Surprise } from '../logic/hens/surprises';
+import { createBird } from './bird';
+import { createGust } from './gust';
 import type { Picture } from './scenery';
 import { createStone } from './stone';
 
@@ -10,7 +12,9 @@ export interface SurprisePart {
 
 const OUT_OF_SIGHT = -20;
 
-export function createSurprises(parts: SurprisePart[] = [createStone()]) {
+export function createSurprises(
+  parts: SurprisePart[] = [createStone(), createGust(), createBird()],
+) {
   const object = new Group();
   object.add(...parts.map((part) => part.object));
 
