@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { frighten, isFrightened, startingFlock, stepFlock } from '../../../src/logic/hens/flock';
 import {
   bend,
   drawnHen,
@@ -12,6 +13,7 @@ import {
   HOP,
 } from '../../../src/logic/hens/gait';
 import { PICKED_LOOKS_ALIKE_WITHIN_SECONDS } from '../../../src/logic/hens/rules';
+import type { Spot } from '../../../src/logic/hens/steering';
 
 describe('gait', () => {
   it.each([HEN_STRIDE, FARMER_STRIDE])('a planted foot stays on its spot', (stride) => {
@@ -105,5 +107,66 @@ describe('gait', () => {
     expect(knee).toBeGreaterThan(0);
     expect(-0.39 * (Math.sin(hip) + Math.sin(hip + knee))).toBeCloseTo(0.3);
     expect(0.39 * (Math.cos(hip) + Math.cos(hip + knee))).toBeCloseTo(0.6);
+  });
+});
+
+const apart = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
+
+function shareRunSideways(count: number, near: Spot, rate: number) {
+  let sideways = 0;
+  let all = 0;
+  for (let seed = 1; seed <= 30; seed++) {
+    let state = seed * 7919;
+    const random = () => {
+      state = (state * 1664525 + 1013904223) % 4294967296;
+      return state / 4294967296;
+    };
+    const flock = startingFlock(count, random);
+    const [first] = [...flock].sort((a, b) => apart(a, near) - apart(b, near));
+    const from = { x: first!.x - 0.5, z: first!.z - 0.3 };
+    let hens = frighten(flock, { from, within: 3 }, random);
+    let drawn = hens.map((hen) => drawnHen(undefined, hen, 0));
+    for (let frame = 1; frame <= 2 * rate; frame++) {
+      const before = hens;
+      hens = stepFlock(hens, { x: 0, z: 0 }, 1 / rate, random);
+      drawn = hens.map((hen, at) => drawnHen(drawn[at], hen, 1 / rate));
+      if (frame <= 0.2 * rate) continue;
+      for (const [at, hen] of hens.entries()) {
+        const last = before[at]!;
+        if (!isFrightened(last) || apart(hen, last) * rate < 0.5) continue;
+        const way = Math.atan2(hen.x - last.x, hen.z - last.z);
+        all++;
+        if (Math.cos(drawn[at]!.heading - way) < Math.SQRT1_2) sideways++;
+      }
+    }
+  }
+  expect(all).toBeGreaterThan(30 * rate);
+  return sideways / all;
+}
+
+describe('a frightened hen as drawn', () => {
+  const places = { fence: { x: 3.7, z: 3 }, middle: { x: 0.8, z: 0.8 } };
+
+  it.each([
+    [6, 'fence', 60],
+    [6, 'middle', 60],
+    [30, 'fence', 30],
+    [30, 'fence', 60],
+    [30, 'middle', 60],
+  ] as const)('faces the way she runs: %i hens, %s, %i frames per second', (count, place, rate) => {
+    expect(shareRunSideways(count, places[place], rate)).toBeLessThanOrEqual(0.05);
+  });
+
+  it('turns fast, but not in one frame, and not while no way is free', () => {
+    const start = drawnHen(undefined, { x: 0, z: 0, heading: 0, mode: 'walk' }, 0);
+    const turned = (blocked: boolean) => {
+      const hen = { x: 0, z: 0, heading: Math.PI / 2, mode: 'walk' as const, fright: { blocked } };
+      const once = drawnHen(start, hen, 1 / 60);
+      return [once, drawnHen(once, hen, 0.1)].map(({ heading }) => heading);
+    };
+    const [once, soon] = turned(false);
+    expect(once).toBeLessThan(0.5);
+    expect(soon).toBeCloseTo(Math.PI / 2);
+    expect(turned(true)).toEqual([0, 0]);
   });
 });
