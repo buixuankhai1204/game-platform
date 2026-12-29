@@ -26,13 +26,14 @@ const PHONE = { width: 375, height: 667 };
 const WIDE = { width: 1440, height: 900 };
 const WINDOWS = [PHONE, { width: 667, height: 375 }, { width: 768, height: 1024 }, WIDE];
 const RING_HEIGHT = 0.02;
+const RING_RADIUS = 0.51;
 const CORNERS_PER_BLADE = 5;
 const DRAWN = { timeout: 60_000 };
 const HEN_IN_THE_GRASS = [
   [3.8, -4.7],
   [-3, 0],
   [3, 5],
-  [0, 5],
+  [0, 3],
   [-3, -5],
 ];
 const { tuftsOutside, tuftsInside } = plantGarden();
@@ -269,6 +270,11 @@ for (const [light, level] of [
   });
 }
 
+async function drawFromNowOn(page: Page) {
+  await page.evaluate(() => Object.assign(window, { drawing: true }));
+  await nextFrames(page);
+}
+
 test.describe('pictures', () => {
   test.skip(!process.env.EVIDENCE_DIR, 'only drawn as evidence');
 
@@ -288,8 +294,9 @@ test.describe('pictures', () => {
         [SAVE_KEY, JSON.stringify({ level })],
       );
       await page.setViewportSize(size);
+      await holdDrawing(page);
       await open(page, quality);
-      await nextFrames(page);
+      await drawFromNowOn(page);
       await evidence(page, name);
       expect(problems).toEqual([]);
     });
@@ -299,17 +306,27 @@ test.describe('pictures', () => {
     test.setTimeout(180_000);
     const problems = watchForProblems(page);
     await ownFrameClock(page);
+    await holdDrawing(page);
     await page.setViewportSize({ width: 480, height: 300 });
     await open(page, 'full');
     await page.keyboard.press('p');
     await placeNextHens(page, HEN_IN_THE_GRASS);
     await page.getByRole('button', { name: 'Start from level 1' }).click();
     await placeByChance(page);
-    await walkByKeys(page, 0);
-    await frameTakes(page, 0);
+    await expect(async () => {
+      await walkByKeys(page, 0);
+      await frameTakes(page, 0);
+      const [hen] = (await state(page)).hens;
+      const underRing = tuftsInside.filter(
+        ({ x, z }) =>
+          x > hen!.x - 0.2 && Math.abs(Math.hypot(x - hen!.x, z - hen!.z) - RING_RADIUS) < 0.1,
+      );
+      if (underRing.length < 3) await frameTakes(page, 1000 / 60);
+      expect(underRing.length).toBeGreaterThanOrEqual(3);
+    }).toPass({ timeout: 90_000 });
     await page.setViewportSize({ width: 2880, height: 1800 });
     await expect.poll(async () => (await state(page)).width, DRAWN).toBe(2880);
-    await nextFrames(page);
+    await drawFromNowOn(page);
     const { rings, hens } = await state(page);
     expect(rings.white).toBe(0);
     const { x, y } = hens[0]!.screen;
