@@ -4,6 +4,7 @@ import {
   BoxGeometry,
   BufferAttribute,
   BufferGeometry,
+  Color,
   DataTexture,
   DataUtils,
   DirectionalLight,
@@ -341,6 +342,7 @@ export function createScenery(renderer: WebGLRenderer, scene: Scene): Scenery {
 
   const loaded = new Map<string, Texture>();
   const dressed: { mesh: Dressed; looks: Looks }[] = [];
+  const groundTint = new Color();
   let picture: Picture = 'full';
   let pending: Promise<void> | undefined;
 
@@ -352,6 +354,12 @@ export function createScenery(renderer: WebGLRenderer, scene: Scene): Scenery {
       texture.anisotropy = sharpest;
       texture.needsUpdate = true;
     }
+  };
+
+  const tintGround = () => {
+    const ground = dressed[0]?.looks;
+    ground?.full.color.copy(groundTint);
+    ground?.lighter.color.copy(groundTint);
   };
 
   const build = () => {
@@ -379,6 +387,7 @@ export function createScenery(renderer: WebGLRenderer, scene: Scene): Scenery {
       false,
     );
     add(fenceGeometry(), fenceLooks(wood, woodBumps), true);
+    tintGround();
     dress();
   };
 
@@ -434,6 +443,9 @@ export function createScenery(renderer: WebGLRenderer, scene: Scene): Scenery {
         lamp.color.set(colour);
         lamp.intensity = strength;
       }
+      groundTint.set(next.ground.colour).multiplyScalar(next.ground.strength);
+      tintGround();
+      sun.shadow.intensity = next.shade;
       scene.environmentIntensity = next.skyShare;
       renderer.toneMappingExposure = next.exposure;
     },
