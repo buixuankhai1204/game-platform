@@ -50,7 +50,7 @@ next as soon as its dependencies merge.
 running or waiting task before it changes, mostly new ones. Add to its prompt: the files it may touch now; the
 shape of any data it shares with a task built at the same time; "run `npm run check`, push, open no PR,
 return `PREPARED`". When its dependencies are merged, message the same implementer: merge
-`origin/epic/<id>` into the branch, finish the shared files, run the browser tests and evidence, open the
+`origin/epic/<id>` into the branch, finish the shared files, run the browser tests, open the
 PR. Only then is it checked and merged, as every task is. A `Before it starts` condition holds here too.
 
 `NEEDS_SPLIT` without a changed requirement: record it in the
@@ -67,8 +67,8 @@ python3 scripts/merge-task.py <pr> --issue <t> --reports <scratch>/reports/<pr> 
   --review-worktree .claude/worktrees/review-<id>-T<k>
 ```
 
-Run it from the main checkout: it checks the reports, the evidence and the description, merges exactly the
-commit that was checked, and closes the issue. Nobody waits for GitHub's CI on a task PR: the verifier has run
+Run it from the main checkout: it checks the reports, the description and any evidence that is there, merges
+exactly the commit that was checked, and closes the issue. Nobody waits for GitHub's CI on a task PR: the verifier has run
 the same checks, and CI runs once the epic PR into `main` is ready. Then
 `git -C .claude/worktrees/epic-<id> pull --ff-only`, so the next state you read is current.
 
@@ -77,6 +77,10 @@ the same checks, and CI runs once the epic PR into `main` is ready. Then
 When every task is merged: `status: integrating`; `verifier` and `game-reviewer` on the epic branch
 (the whole game, start to win and restart), `asset-reviewer` if assets changed. Findings become fix
 tasks, two rounds at most.
+
+Evidence comes once, now: on the finished epic branch run
+`EVIDENCE_DIR=docs/epics/<id>/evidence npm run test:e2e`, look at every picture, fix what is wrong, commit
+them, and `python3 scripts/evidence.py check --epic <id>` must pass.
 
 Then `status: done`, push, write the final description from the template (remove "How to approve"),
 check it with `--draft false`, `gh pr edit`, and only then `gh pr ready`. That starts its CI;

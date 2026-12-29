@@ -109,8 +109,8 @@ def evidence_problems(head_ref, worktree):
     if len(parts) != 3 or parts[0] != "task":
         return []
     if not worktree:
-        return ["a task PR needs --review-worktree, to check its evidence"]
-    check = run("python3", "scripts/evidence.py", "check", "--root", worktree, "--epic", parts[1], "--task", parts[2], check=False)
+        return ["a task PR needs --review-worktree, to check the evidence it has"]
+    check = run("python3", str(Path(__file__).parent / "evidence.py"), "check", "--root", worktree, "--epic", parts[1], "--task", parts[2], "--present", check=False)
     return [] if check.returncode == 0 else [(check.stderr or check.stdout).strip()]
 
 
