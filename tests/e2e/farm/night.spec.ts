@@ -160,21 +160,29 @@ const SHADED = [
   [-3.2, -0.6],
   [-3.5, -3],
 ];
+const FAR_LEFT_CORNER = [[-3.7, -6]];
+const TOWARDS_THE_CAMERA = 0.25;
+const HARDEST_TO_SEE = [0, 0.125];
 const FAR_AWAY = [60, 62, 64, 66, 68, 70, 72].map((metres) => [metres, metres]);
 const LEAST_CONTRAST = 1.3;
 
-async function standStill(page: Page, level: number, places: number[][]) {
+async function standStill(
+  page: Page,
+  level: number,
+  places: number[][],
+  heading = TOWARDS_THE_CAMERA,
+) {
   await startAt(page, level);
   await ownFrameClock(page);
   await holdDrawing(page);
   await page.addInitScript(
-    ({ chances }) => {
+    ({ chances, heading }) => {
       Object.assign(window, { frameMs: 0 });
       const { random } = Math;
       const { getItem } = Storage.prototype;
       Storage.prototype.getItem = function (key) {
         Storage.prototype.getItem = getItem;
-        Math.random = () => chances.shift() ?? 0.25;
+        Math.random = () => chances.shift() ?? heading;
         setTimeout(() => (Math.random = random));
         return getItem.call(this, key);
       };
@@ -186,6 +194,7 @@ async function standStill(page: Page, level: number, places: number[][]) {
           0.5 + x! / (YARD.width - HEN_LENGTH),
           0.5 + z! / (YARD.length - HEN_LENGTH),
         ]),
+      heading,
     },
   );
   await open(page, 'full');
@@ -260,6 +269,25 @@ for (const [level, sky] of ['day', 'evening', 'night'].map((sky, i) => [i + 1, s
     const seen = await contrasts(page, picture, empty.picture, shaded);
     expect(seen).toHaveLength(SHADED.length);
     for (const contrast of seen) expect(contrast).toBeGreaterThanOrEqual(LEAST_CONTRAST);
+    expect(problems).toEqual([]);
+  });
+
+  test(`a hen in the far left corner stands out whichever way she faces, ${sky}`, async ({
+    page,
+    context,
+  }) => {
+    test.slow();
+    const problems = watchForProblems(page);
+    await page.setViewportSize(PHONE);
+    const empty = await standStill(page, level, []);
+    for (const heading of HARDEST_TO_SEE) {
+      const other = await context.newPage();
+      await other.setViewportSize(PHONE);
+      const { picture, hens } = await standStill(other, level, FAR_LEFT_CORNER, heading);
+      const [seen] = await contrasts(page, picture, empty.picture, [hens[0]!.screen]);
+      expect(seen, `heading ${heading}`).toBeGreaterThanOrEqual(LEAST_CONTRAST);
+      await other.close();
+    }
     expect(problems).toEqual([]);
   });
 }

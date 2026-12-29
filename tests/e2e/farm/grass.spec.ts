@@ -240,6 +240,7 @@ const againstTheGround = (page: Page, pictures: [string, string]) =>
 
 for (const [light, level] of [
   ['by day', 1],
+  ['in the evening', 2],
   ['at night', 3],
 ] as const) {
   test(`grass can be seen and is about as bright as its ground ${light}`, async ({ page }) => {
