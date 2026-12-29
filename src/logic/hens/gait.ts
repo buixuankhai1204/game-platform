@@ -47,7 +47,8 @@ const HEAD_REACH = HEAD_HOLD * HEN_STRIDE.cycle * 0.25;
 const cycled = (value: number) => ((value % 1) + 1) % 1;
 const eased = (t: number) => t * t * (3 - 2 * t);
 const clamped = (value: number, most = 1) => Math.min(Math.max(value, -most), most);
-const swung = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
+export const swung = (from: number, to: number) =>
+  Math.atan2(Math.sin(to - from), Math.cos(to - from));
 const faded = (effort: number, moving: boolean, seconds: number) =>
   Math.min(Math.max(effort + (moving ? seconds : -seconds) / EFFORT_SECONDS, 0), 1);
 

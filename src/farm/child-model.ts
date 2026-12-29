@@ -14,7 +14,8 @@ import {
   type Object3D,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { bend, foot, type Stride } from '../logic/hens/gait';
+import { bend, foot, swung, type Stride } from '../logic/hens/gait';
+import { CHILD_HAND, STONE_SECONDS } from '../logic/hens/surprises';
 import { ball, loft, paint, pattern } from './hen-model';
 
 export interface ChildLook {
@@ -23,6 +24,7 @@ export interface ChildLook {
   heading: number;
   seconds: number;
   walked: number;
+  aim?: number;
 }
 
 type Triple = [number, number, number];
@@ -30,10 +32,8 @@ type Ease = (share: number) => number;
 type Key = [seconds: number, values: number[], ease?: Ease];
 
 export const CHILD_STRIDE: Stride = { cycle: 0.8, grounded: 0.5, lift: 0.08 };
-export const CHILD_HAND_AT_THROW = { height: 1.25, ahead: 0.25 };
 
-const THROWS = 2;
-const LEAVES = 2.7;
+const { stands: STANDS, throws: THROWS, lands: LEAVES } = STONE_SECONDS;
 
 const WHITE = new Color(0xffffff);
 const SKIN = new Color(0xc98a5e);
@@ -46,6 +46,7 @@ const SHOE = new Color(0x3a4a58);
 const LIPS = new Color(0x8a4034);
 const EYE = new Color(0x1d130c);
 
+const UP = new Vector3(0, 1, 0);
 const THIGH = 0.23;
 const SHIN = 0.22;
 const ANKLE = 0.05;
@@ -70,14 +71,14 @@ function track(keys: Key[], seconds: number): number[] {
 }
 
 const WALKING: Key[] = [
-  [1.05, [1]],
-  [1.25, [0]],
+  [STANDS - 0.15, [1]],
+  [STANDS + 0.05, [0]],
   [LEAVES, [0]],
   [LEAVES + 0.15, [1]],
 ];
 
 const BRACED: Key[] = [
-  [1.2, [0, 0]],
+  [STANDS, [0, 0]],
   [1.65, [1, 0.09]],
   [1.8, [1, 0.09]],
   [1.93, [1, 0]],
@@ -86,7 +87,7 @@ const BRACED: Key[] = [
 ];
 
 const TURNED: Key[] = [
-  [1.2, [0, 0, 0]],
+  [STANDS, [0, 0, 0]],
   [1.65, [-0.16, -0.6, 0.12]],
   [1.78, [-0.16, -0.6, 0.12]],
   [THROWS, [0.12, 0.5, -0.25], gathering],
@@ -106,23 +107,57 @@ const mirrored = ([x = 0, y = 0, z = 0, px = 0, py = 0, pz = 0]: number[]) => [
 ];
 
 const THROWING_ARM: Key[] = [
-  [1.2, mirrored(HANGING)],
+  [STANDS, mirrored(HANGING)],
   [1.65, [-0.28, 1.02, -0.26, -1, -0.3, 0]],
   [1.78, [-0.28, 1.02, -0.26, -1, -0.3, 0]],
   [1.91, [-0.24, 1.2, 0, -1, 0, 0.3], gathering],
-  [THROWS, [0, CHILD_HAND_AT_THROW.height, CHILD_HAND_AT_THROW.ahead, -1, 0, 0.3], even],
+  [THROWS, [0, CHILD_HAND.height, CHILD_HAND.ahead, -1, 0, 0.3], even],
   [2.12, [0.05, 0.88, 0.42, -1, 0, 0], even],
   [2.3, [0.1, 0.55, 0.28, -1, 0, -0.5], settling],
   [LEAVES, mirrored(HANGING)],
 ];
 
 const OTHER_ARM: Key[] = [
-  [1.2, HANGING],
+  [STANDS, HANGING],
   [1.65, [0.2, 0.95, 0.36, 1, -0.5, 0]],
   [1.8, [0.2, 0.95, 0.36, 1, -0.5, 0]],
   [2.1, [0.26, 0.6, -0.1, 1, 0, -1]],
   [LEAVES, HANGING],
 ];
+
+const TURNS: Key[] = [
+  [STANDS - 0.1, [0]],
+  [STANDS + 0.2, [1]],
+];
+const AIMED = THROWS + 0.12;
+const AIMS: Key[] = [
+  [THROWS, [0]],
+  [AIMED, [1]],
+];
+const TURNS_BACK: Key[] = [
+  [LEAVES - 0.3, [0]],
+  [LEAVES, [1]],
+];
+
+export interface Facing {
+  coming: number;
+  yard: number;
+  target: number | null;
+}
+
+export function childHeading(seconds: number, { coming, yard, target }: Facing): number {
+  const aimed = target ?? yard;
+  return (
+    [
+      [TURNS, coming, yard],
+      [AIMS, yard, aimed],
+      [TURNS_BACK, aimed, coming + Math.PI],
+    ] as const
+  ).reduce(
+    (heading, [keys, from, to]) => heading + swung(from, to) * track(keys, seconds)[0]!,
+    coming,
+  );
+}
 
 export function childPose(seconds: number, walked: number) {
   const [effort = 0] = track(WALKING, seconds);
@@ -327,7 +362,7 @@ export function createChild() {
 
   return {
     object,
-    show({ x, z, heading, seconds, walked }: ChildLook) {
+    show({ x, z, heading, seconds, walked, aim = heading }: ChildLook) {
       const pose = childPose(seconds, walked);
       object.position.set(x, 0, z);
       object.rotation.y = heading;
@@ -345,6 +380,8 @@ export function createChild() {
       arms.forEach(({ shoulder, elbow }, i) => {
         const { hand, pole } = pose.arms[i]!;
         const fromHips = new Vector3(hand[0], hand[1] - pose.hipHeight, hand[2]);
+        if (i === 1 && seconds >= THROWS && seconds < AIMED)
+          fromHips.applyAxisAngle(UP, aim - heading);
         reach(
           shoulder,
           elbow,

@@ -2,6 +2,7 @@ import {
   DataTexture,
   InstancedMesh,
   LinearFilter,
+  Mesh,
   MeshBasicMaterial,
   Object3D,
   PlaneGeometry,
@@ -17,7 +18,7 @@ const UNDER_FARMER = { wide: 0.8, long: 0.8 };
 
 const SOFT_PIXELS = 64;
 
-function softCircle() {
+export function softCircle() {
   const data = new Uint8Array(SOFT_PIXELS * SOFT_PIXELS * 4);
   for (let y = 0; y < SOFT_PIXELS; y++) {
     for (let x = 0; x < SOFT_PIXELS; x++) {
@@ -37,18 +38,26 @@ function softCircle() {
   return texture;
 }
 
+export const flatSquare = () => new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+
+const softDark = () =>
+  new MeshBasicMaterial({
+    color: 0x000000,
+    alphaMap: softCircle(),
+    opacity: DARKEST,
+    transparent: true,
+    depthWrite: false,
+  });
+
+export function createSpot(wide: number) {
+  const mesh = new Mesh(flatSquare(), softDark());
+  mesh.scale.set(wide, 1, wide);
+  mesh.position.y = HEIGHT;
+  return mesh;
+}
+
 export function createSpots() {
-  const mesh = new InstancedMesh(
-    new PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
-    new MeshBasicMaterial({
-      color: 0x000000,
-      alphaMap: softCircle(),
-      opacity: DARKEST,
-      transparent: true,
-      depthWrite: false,
-    }),
-    MOST_HENS + 1,
-  );
+  const mesh = new InstancedMesh(flatSquare(), softDark(), MOST_HENS + 1);
   mesh.frustumCulled = false;
   mesh.count = 0;
   const place = new Object3D();
