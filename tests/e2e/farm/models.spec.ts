@@ -45,6 +45,12 @@ const holdDrawing = (page: Page) =>
     }
   });
 
+async function drawNow(page: Page) {
+  await page.evaluate(() => Object.assign(window, { drawing: true }));
+  await page.clock.runFor(50);
+  await page.evaluate(() => Object.assign(window, { drawing: false }));
+}
+
 test.describe('close up', () => {
   test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
 
@@ -52,13 +58,16 @@ test.describe('close up', () => {
     test.slow();
     const problems = watchForProblems(page);
     await page.clock.install();
+    await holdDrawing(page);
     await open(page);
     await page.clock.pauseAt(Date.now() + 60_000);
+    await drawNow(page);
     await closeUp(page, 'farmer-close', (await state(page)).farmer, 120, 150);
     await expect(async () => {
       await page.clock.runFor(200);
       expect(sideOn((await state(page)).hens)).toBeDefined();
-    }).toPass();
+    }).toPass({ intervals: [50] });
+    await drawNow(page);
     await closeUp(page, 'hen-close', sideOn((await state(page)).hens)!, 110, 100);
     expect(problems).toEqual([]);
   });
