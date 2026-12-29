@@ -83,6 +83,7 @@ it('lights and puts away the lantern without adding, removing or hiding a light'
     shade: 1,
     skyShare: 1,
     haze: { colour: 0xffffff, strength: 0 },
+    ground: { colour: 0xffffff, strength: 1 },
     exposure: 1,
     lantern: { colour: 0xffb45e, strength },
   });
@@ -146,10 +147,12 @@ it('lights the ground about 3 metres round, and no hen more than the sun of the 
   const night = lightOf(3).sun;
   expect(greenAt(2.8, 0)).toBeGreaterThan(0.1 * night.strength);
   expect(greenAt(4, 0)).toBe(0);
-  const { colour, strength } = lightOf(1).sun;
+  const [day, dark] = [lightOf(1), lightOf(3)];
   const nearest = FARMER_ROOM - Math.hypot(lamp.x, lamp.z);
   expect(nearest).toBeGreaterThan(0);
-  expect(greenAt(nearest, HEN_HEIGHT)).toBeLessThan(strength * new Color(colour).g);
+  expect(greenAt(nearest, HEN_HEIGHT) * dark.exposure).toBeLessThan(
+    day.sun.strength * new Color(day.sun.colour).g * day.exposure,
+  );
 });
 
 it('gives every part of the farmer a shadow, but none to the light of the lantern', () => {
