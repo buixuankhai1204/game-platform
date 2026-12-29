@@ -6,7 +6,9 @@ import {
 } from '../../../src/logic/hens/rules';
 import { watchForProblems } from '../support';
 import {
+  drawNow,
   evidence,
+  holdDrawing,
   nextFrames,
   open,
   ownFrameClock,
@@ -31,25 +33,9 @@ async function closeUp(page: Page, name: string, { screen }: Placed, width = 200
   await page.screenshot({ path: `${folder}/${name}.jpg`, quality: 85, clip });
 }
 
-const holdDrawing = (page: Page) =>
-  page.addInitScript(() => {
-    Object.assign(window, { drawing: false });
-    for (const draw of [
-      'drawArrays',
-      'drawElements',
-      'drawArraysInstanced',
-      'drawElementsInstanced',
-    ] as const) {
-      const real = WebGL2RenderingContext.prototype[draw] as (...given: number[]) => void;
-      WebGL2RenderingContext.prototype[draw] = function (this: unknown, ...given: number[]) {
-        if ((window as unknown as { drawing: boolean }).drawing) real.apply(this, given);
-      };
-    }
-  });
-
-async function drawNow(page: Page) {
+async function drawTwoFrames(page: Page) {
   await page.evaluate(() => Object.assign(window, { drawing: true }));
-  await page.clock.runFor(50);
+  await nextFrames(page);
   await page.evaluate(() => Object.assign(window, { drawing: false }));
 }
 
@@ -115,13 +101,15 @@ test.describe('close up', () => {
   test('walks the farmer a step between one picture and the next', async ({ page }) => {
     const problems = watchForProblems(page);
     await page.clock.install();
+    await holdDrawing(page);
     await open(page);
     await page.clock.pauseAt(Date.now() + 60_000);
     await page.keyboard.down('ArrowRight');
     await page.clock.runFor(300);
     let from = (await state(page)).farmer;
     for (const frame of [1, 2, 3, 4]) {
-      await page.clock.runFor(100);
+      await page.clock.runFor(80);
+      await drawNow(page, 20);
       const { farmer } = await state(page);
       const gone = Math.hypot(farmer.x - from.x, farmer.z - from.z);
       expect(gone).toBeGreaterThan(FARMER_SPEED * 0.06);
@@ -136,12 +124,14 @@ test.describe('close up', () => {
 test('a pick and then a repeat are really drawn in a small window', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 480 });
   const problems = watchForProblems(page);
+  await holdDrawing(page);
   await open(page);
   await pickByKeys(page, 0);
+  await drawTwoFrames(page);
   await page.waitForTimeout(PICK_GAP_SECONDS * 1000 + 50);
   await pickByKeys(page, 0);
   expect(await state(page)).toMatchObject({ name: 'Lost', rings: { red: 0 } });
-  await nextFrames(page);
+  await drawTwoFrames(page);
   expect(problems).toEqual([]);
 });
 

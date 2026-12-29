@@ -27,6 +27,7 @@ import {
   type Surprise,
 } from '../logic/hens/surprises';
 import { keepBest, NEW_TIMER, runTimer, startTimer } from '../logic/hens/timing';
+import { windStrength } from '../logic/hens/wind';
 import { fromKeys } from '../logic/movement';
 import { createHud } from './hud';
 import { createInput, type Input } from './input';
@@ -158,6 +159,11 @@ function open(container: HTMLElement) {
   const surprisesAt = (level: number) => startSurprises({ level, asked, random: Math.random });
   let surprises = surprisesAt(game.level);
   view.light(lightOf(game.level));
+  let windSeconds = 0;
+  const wind = () => ({
+    seconds: windSeconds,
+    gust: surprises.going?.kind === 'gust' ? surprises.going.seconds : null,
+  });
   let last: number | undefined;
 
   const dispatch = (event: GameEvent) => {
@@ -193,7 +199,7 @@ function open(container: HTMLElement) {
   const load = () =>
     view.load(hud.progress).then(
       () => {
-        view.draw(farmer, hens, { white: null, red: null, yellow: [] }, null);
+        view.draw(farmer, hens, { white: null, red: null, yellow: [] }, null, wind());
         view.waitUntilDrawn();
         last = undefined;
         dispatch({ type: 'loaded' });
@@ -227,7 +233,7 @@ function open(container: HTMLElement) {
   const show = () => {
     const rings = marks(game.round, ringedHen(onGround(farmer), seen())?.id);
     if (game.name !== 'loading' && game.name !== 'loadFailed') {
-      view.draw(farmer, hens, rings, surprises.going);
+      view.draw(farmer, hens, rings, surprises.going, wind());
     }
     const clock = { milliseconds: timer.milliseconds, best: save.bests[game.level], newBest };
     hud.show(game, !input.used(), clock, save.sound);
@@ -244,6 +250,7 @@ function open(container: HTMLElement) {
       sky: view.lit().sky,
       lantern: view.lit().lantern.strength > 0,
       surprise: surpriseSeen(view, surprises.going),
+      wind: { seconds: windSeconds, strength: windStrength(windSeconds, wind().gust) },
       running: hens.filter(isFrightened).map((hen) => hen.id),
     }));
   };
@@ -266,11 +273,13 @@ function open(container: HTMLElement) {
     quality = watched;
     for (const step of game.name === 'paused' ? [] : steps(seconds)) {
       view.step(step);
+      windSeconds += step;
       const over = game.name !== 'playing';
       if (!over && moving(input)) timer = startTimer(timer);
       const round = { hens, side: view.side(), running: timer.started, over };
       const stepped = stepSurprises(surprises, round, step, Math.random);
       surprises = stepped.surprises;
+      if (stepped.sound) sounds.play(stepped.sound);
       for (const scare of stepped.scares) hens = frighten(hens, scare, Math.random);
       if (over) continue;
       timer = runTimer(timer, step);
