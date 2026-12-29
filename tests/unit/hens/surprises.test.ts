@@ -47,7 +47,7 @@ function run(
   random = seeded(1),
 ) {
   let surprises = from;
-  const events: { at: number; scares: object[]; sound: string }[] = [];
+  const events: { at: number; scares: object[]; sound: string | null }[] = [];
   const starts: number[] = [];
   const steps = Math.round(seconds / step);
   for (let i = 1; i <= steps; i++) {
@@ -55,7 +55,8 @@ function run(
     const stepped = stepSurprises(surprises, { ...NOW, ...now }, step, random);
     surprises = stepped.surprises;
     if (!before && surprises.going) starts.push(i * step - surprises.going.seconds);
-    if (stepped.sound) events.push({ at: i * step, scares: stepped.scares, sound: stepped.sound });
+    if (stepped.sound || stepped.scares.length > 0)
+      events.push({ at: i * step, scares: stepped.scares, sound: stepped.sound });
   }
   return { surprises, events, starts };
 }
@@ -83,22 +84,64 @@ describe('the address option', () => {
     },
   );
 
-  it.each([null, 'none'] as const)('%s brings nothing yet', (asked) => {
-    expect(run(start(asked, 5), 60).starts).toEqual([]);
+  it('none brings nothing, on any level', () => {
+    for (const level of [1, 2, 5]) expect(run(start('none', level), 60).starts).toEqual([]);
+  });
+});
+
+describe('by chance', () => {
+  const COARSE = 0.1;
+  const rounds = (level: number) =>
+    Array.from({ length: 200 }, (_, i) => {
+      const random = seeded((i + 1) * 7919);
+      const begun = startSurprises({ level, asked: null, random });
+      return run(begun, 60, {}, COARSE, random).starts;
+    });
+
+  function expectSpread(waits: number[], from: number, to: number) {
+    expect(Math.min(...waits)).toBeGreaterThanOrEqual(from - 1e-6);
+    expect(Math.min(...waits)).toBeLessThan(from + 0.5);
+    expect(Math.max(...waits)).toBeLessThanOrEqual(to + 1e-6);
+    expect(Math.max(...waits)).toBeGreaterThan(to - 0.5);
+  }
+
+  it.each([2, 7])('level %i waits 4 to 9 seconds, then 8 to 15 after each end', (level) => {
+    const all = rounds(level);
+    expect(all.every(({ length }) => length >= 3)).toBe(true);
+    expectSpread(
+      all.map(([first]) => first!),
+      4,
+      9,
+    );
+    const pauses = all.flatMap((starts) =>
+      starts.slice(1).map((at, i) => at - starts[i]! - STONE_SECONDS.gone),
+    );
+    expectSpread(pauses, 8, 15);
+  });
+
+  it('level 1 stays calm', () => {
+    expect(rounds(1).flat()).toEqual([]);
   });
 });
 
 it('lets no waiting time pass until the timer runs', () => {
-  const waited = run(start('stone'), 30, { running: false }).surprises;
-  expect(waited).toEqual(start('stone'));
+  for (const begun of [start('stone'), start(null, 2)]) {
+    expect(run(begun, 30, { running: false }).surprises).toEqual(begun);
+  }
 });
 
-it('plays to its end after the round without a scare, a sound or a new stone', () => {
-  const flying = run(start('stone'), 3.3).surprises;
-  expect(whereabouts(flying.going!).stone).toBeDefined();
-  const { surprises, events, starts } = run(flying, 20, { over: true });
-  expect(surprises.going).toBeNull();
-  expect([...events, ...starts]).toEqual([]);
+it.each([
+  ['the child walks up', 0.5],
+  ['the child winds up', 1.6],
+  ['the stone flies', 2.3],
+])('a round that ends while %s scares no hen, makes no sound and brings no new stone', (_, at) => {
+  const going = run({ ...start(null, 2), wait: 0 }, at).surprises;
+  expect(going.going!.seconds).toBeCloseTo(at, 5);
+  const landed = run(going, 3 - at, { over: true });
+  expect(whereabouts(landed.surprises.going!).stone!.y).toBeLessThan(0.1);
+  const later = run(landed.surprises, 60, { over: true });
+  expect(later.surprises.going).toBeNull();
+  expect([landed, later].flatMap(({ events, starts }) => [...events, ...starts])).toEqual([]);
 });
 
 it('ends a throw in the same place however it is cut', () => {
