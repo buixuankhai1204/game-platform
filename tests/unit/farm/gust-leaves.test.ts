@@ -1,18 +1,21 @@
 import { InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { createGust } from '../../../src/farm/gust';
+import type { Picture } from '../../../src/farm/scenery';
 import { begunGust, crossingSeconds } from '../../../src/logic/hens/crossings';
+import { HEN_LENGTH, YARD } from '../../../src/logic/hens/rules';
 import { WIND_WAY } from '../../../src/logic/hens/wind';
 
 const HEN_HEADS = 0.75;
+const SEEN_COMING = 15;
 const GUST = begunGust();
 const LASTS = crossingSeconds(GUST);
 
 const part = createGust();
 const mesh = part.object as InstancedMesh;
 
-function leavesAt(seconds: number) {
-  part.show({ ...GUST, seconds }, 'full');
+function leavesAt(seconds: number, picture: Picture = 'full') {
+  part.show({ ...GUST, seconds }, picture);
   return Array.from({ length: mesh.count }, (_, i) => {
     const matrix = new Matrix4();
     mesh.getMatrixAt(i, matrix);
@@ -50,4 +53,23 @@ it('grows the leaves from nothing and has none left when the gust ends', () => {
   expect(largest(LASTS - 0.001)).toBeLessThan(0.01);
   part.show(null, 'full');
   expect(mesh.visible).toBe(false);
+});
+
+it.each(['full', 'lighter'] as const)(
+  'has leaves over the yard before the hens run, in the %s picture',
+  (picture) => {
+    const over = leavesAt(0.7, picture).filter(
+      ({ at, size }) =>
+        Math.abs(at.x) < YARD.width / 2 && Math.abs(at.z) < YARD.length / 2 && size > 0.8,
+    );
+    expect(over.length).toBeGreaterThanOrEqual(SEEN_COMING);
+  },
+);
+
+it.each(['full', 'lighter'] as const)('keeps leaves far smaller than hens, %s', (picture) => {
+  mesh.geometry.computeBoundingBox();
+  const { z: long } = mesh.geometry.boundingBox!.getSize(new Vector3());
+  for (const { size } of leavesAt(LASTS / 2, picture)) {
+    expect(size * long).toBeLessThan(0.75 * HEN_LENGTH);
+  }
 });

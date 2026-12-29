@@ -9,24 +9,27 @@ import {
   Object3D,
 } from 'three';
 import { crossingPlace, crossingSeconds } from '../logic/hens/crossings';
+import { GUST_SECONDS } from '../logic/hens/wind';
 import type { SurprisePart } from './surprises';
 
 const { lerp, smoothstep, seededRandom } = MathUtils;
 
-const LEAVES = { full: 40, lighter: 26 };
+const LEAVES = { full: 40, lighter: 34 };
 const LEAF = { long: 0.34, wide: 0.18, parts: 6, fold: 0.18, curl: 0.06 };
 const BLADE = { side: 0.8, rib: 1.25 };
 const SIZES = [0.8, 1.2] as const;
 const SPREAD = { along: 6.4, across: 15 };
 const COLOURS = [
-  0xa3a84a, 0xd9a441, 0x97a844, 0xc7c65a, 0xc47a34, 0x7f9a3a, 0xd6b94e, 0xb4bd55, 0x97a844,
-  0xb8632c,
+  0xb9c25a, 0xe8b64c, 0xd3d96e, 0x97a844, 0xe08a3c, 0xe6dc72, 0xa9b84e, 0xf0c95c, 0xc9d060,
+  0xc47034,
 ];
-const CROWN = { height: 1.1, before: -6.5, until: -2.5 };
+const CROWN = { height: 1.1, before: -5, until: -0.5 };
 const BOBS = { high: 0.28, perSecond: [2.2, 4] };
 const DRIFTS = { far: 0.55, perSecond: [1.2, 2.4] };
 const TURNS = { over: [5, 9], round: [1.5, 4], rock: 0.7 };
-const GROWS_FOR = 0.12;
+const LEADS = { metres: 5, until: GUST_SECONDS.over / 2 };
+const GROWS_FOR = 0.1;
+const LARGER = { full: 1.15, lighter: 1.4 };
 
 interface Leaf {
   along: number;
@@ -84,7 +87,7 @@ function scattered(): Leaf[] {
 export function createGust(): SurprisePart {
   const mesh = new InstancedMesh(
     leafShape(),
-    new MeshLambertMaterial({ vertexColors: true, emissive: 0x1c1a0c, side: DoubleSide }),
+    new MeshLambertMaterial({ vertexColors: true, emissive: 0x5e5824, side: DoubleSide }),
     LEAVES.full,
   );
   const leaves = scattered();
@@ -102,10 +105,11 @@ export function createGust(): SurprisePart {
       const { seconds } = surprise;
       const share = seconds / crossingSeconds(surprise);
       const grown = smoothstep(Math.min(share, 1 - share), 0, GROWS_FOR);
+      const lead = LEADS.metres * Math.max(1 - seconds / LEADS.until, 0);
       mesh.count = LEAVES[picture];
       for (let i = 0; i < mesh.count; i++) {
         const { along, across, size, from, bob, drift, over, round } = leaves[i]!;
-        const x = middle.x + along + DRIFTS.far * Math.sin(from + seconds * drift);
+        const x = middle.x + lead + along + DRIFTS.far * Math.sin(from + seconds * drift);
         const crown = CROWN.height * (1 - smoothstep(x, CROWN.before, CROWN.until));
         place.position.set(
           x,
@@ -117,7 +121,7 @@ export function createGust(): SurprisePart {
           from + seconds * round,
           from + seconds * over,
         );
-        place.scale.setScalar(size * grown);
+        place.scale.setScalar(size * grown * LARGER[picture]);
         place.updateMatrix();
         mesh.setMatrixAt(i, place.matrix);
       }

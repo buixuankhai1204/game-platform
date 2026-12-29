@@ -16,6 +16,7 @@ import {
 const PHONE = { width: 375, height: 667 };
 const WIDE = { width: 1440, height: 900 };
 const NIGHT = 3;
+const CROWDED_EVENING = 26;
 const STEP_SECONDS = 0.3;
 const FAST_MS = 50;
 const DRAWN_WITHIN_MS = 120_000;
@@ -165,6 +166,10 @@ test.describe('pictures', () => {
     ['gust-wide', 'gust', 'full', WIDE, 1, 1.5],
     ['gust-375', 'gust', 'full', PHONE, 1, 1.7],
     ['gust-night-375', 'gust', 'full', PHONE, NIGHT, 1.7],
+    ['gust-coming-0.7-375', 'gust', 'full', PHONE, CROWDED_EVENING, 0.7],
+    ['gust-coming-0.95-375', 'gust', 'full', PHONE, CROWDED_EVENING, 0.95],
+    ['gust-coming-0.7-lighter-375', 'gust', 'lighter', PHONE, CROWDED_EVENING, 0.7],
+    ['gust-coming-0.95-lighter-375', 'gust', 'lighter', PHONE, CROWDED_EVENING, 0.95],
     ['bird-wide', 'bird', 'full', WIDE, 1, 1.6],
     ['bird-375', 'bird', 'full', PHONE, 1, 1.6],
     ['bird-evening-375', 'bird', 'full', PHONE, 2, 1.6],
