@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { Material, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from 'three';
-import { createSway } from '../../../src/farm/sway';
+import { Material, Matrix4 } from 'three';
+import { createSway, type Wind } from '../../../src/farm/sway';
 import { plantGarden, type Plant } from '../../../src/logic/hens/planting';
 import { SAVE_KEY } from '../../../src/logic/hens/save';
 import { GUST_SECONDS } from '../../../src/logic/hens/wind';
@@ -14,6 +14,7 @@ import {
   nextFrames,
   open,
   ownFrameClock,
+  runSwayShader,
   skipDrawing,
   state,
   type FarmState,
@@ -103,15 +104,11 @@ async function plantsDrawn(page: Page) {
   return page.evaluate(() => (window as unknown as { watched: Watched }).watched.drawn);
 }
 
-interface Moment {
-  seconds: number;
-  gust: number | null;
-}
-
-async function tipsMoved(page: Page, plants: readonly Plant[], moments: readonly Moment[]) {
+async function tipsMoved(page: Page, plants: readonly Plant[], winds: readonly Wind[]) {
   const sway = createSway();
-  const shader = {
-    uniforms: {} as Record<string, { value: number }>,
+  const moved = await runSwayShader(page, {
+    sway,
+    material: sway.look(new Material()),
     vertexShader: `
       in vec3 position;
       uniform mat4 modelMatrix;
@@ -121,77 +118,14 @@ async function tipsMoved(page: Page, plants: readonly Plant[], moments: readonly
         moved = transformed - position;
         gl_Position = vec4(0.0);
       }`,
-  };
-  sway
-    .look(new Material())
-    .onBeforeCompile(
-      shader as unknown as WebGLProgramParametersWithUniforms,
-      null as unknown as WebGLRenderer,
-    );
-  const winds = moments.map((moment) => {
-    sway.blow(moment);
-    return Object.entries(shader.uniforms).map(([name, { value }]) => [name, value] as const);
+    attributes: { position: 3, bend: 2, rooted: 3 },
+    uniforms: { modelMatrix: new Matrix4().elements },
+    outputs: { moved: 3 },
+    vertices: plants.flatMap(({ x, z, height, sway }) => [x, height, z, 1, 1, x, z, sway]),
+    winds,
   });
-  const vertices = plants.flatMap(({ x, z, height, sway }) => [x, height, z, 1, 1, x, z, sway]);
-  return page.evaluate(
-    ({ source, winds, vertices, count }) => {
-      const gl = document.createElement('canvas').getContext('webgl2')!;
-      const program = gl.createProgram();
-      for (const [type, text] of [
-        [gl.VERTEX_SHADER, source],
-        [gl.FRAGMENT_SHADER, '#version 300 es\nvoid main() {}'],
-      ] as const) {
-        const part = gl.createShader(type)!;
-        gl.shaderSource(part, text);
-        gl.compileShader(part);
-        gl.attachShader(program, part);
-      }
-      gl.transformFeedbackVaryings(program, ['moved'], gl.SEPARATE_ATTRIBS);
-      gl.linkProgram(program);
-      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-        throw new Error(gl.getProgramInfoLog(program) ?? 'not linked');
-      }
-      gl.useProgram(program);
-      gl.enable(gl.RASTERIZER_DISCARD);
-      const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
-      gl.uniformMatrix4fv(gl.getUniformLocation(program, 'modelMatrix'), false, identity);
-      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(vertices), gl.STATIC_DRAW);
-      for (const [name, size, from] of [
-        ['position', 3, 0],
-        ['bend', 2, 3],
-        ['rooted', 3, 5],
-      ] as const) {
-        const at = gl.getAttribLocation(program, name);
-        gl.enableVertexAttribArray(at);
-        gl.vertexAttribPointer(at, size, gl.FLOAT, false, 32, from * 4);
-      }
-      const moved = new Float32Array(count * 3);
-      gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, gl.createBuffer());
-      gl.bufferData(gl.TRANSFORM_FEEDBACK_BUFFER, moved.byteLength, gl.STREAM_READ);
-      return winds.map((wind) => {
-        for (const [name, value] of wind) {
-          gl.uniform1f(gl.getUniformLocation(program, name), value);
-        }
-        gl.beginTransformFeedback(gl.POINTS);
-        gl.drawArrays(gl.POINTS, 0, count);
-        gl.endTransformFeedback();
-        gl.getBufferSubData(gl.TRANSFORM_FEEDBACK_BUFFER, 0, moved);
-        return Array.from({ length: count }, (_, i) => ({
-          x: moved[i * 3]!,
-          z: moved[i * 3 + 2]!,
-        }));
-      });
-    },
-    {
-      source: `#version 300 es\n#define attribute in\n${shader.vertexShader}`.replace(
-        '#include <begin_vertex>',
-        'vec3 transformed = position;',
-      ),
-      winds,
-      vertices,
-      count: plants.length,
-    },
+  return moved.map((values) =>
+    plants.map((_, i) => ({ x: values[i * 3]!, z: values[i * 3 + 2]! })),
   );
 }
 
