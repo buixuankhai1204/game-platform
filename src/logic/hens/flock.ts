@@ -8,6 +8,10 @@ import {
 } from './kinds';
 import {
   FENCE_ROOM,
+  FRIGHT_SECONDS,
+  FRIGHT_SPEED,
+  FRIGHT_TURN,
+  FRIGHT_TURN_SECONDS,
   HEADING_HELD_SECONDS,
   HEADING_KEPT_SECONDS,
   HEN_LENGTH,
@@ -32,6 +36,21 @@ export interface FlockHen extends Hen {
   left: number;
   due: number;
   held: number;
+  fright?: Fright | undefined;
+}
+
+interface Fright {
+  strides: number;
+  taken: number;
+  turns: readonly number[];
+  strideLeft: number;
+  blocked: boolean;
+}
+
+export interface Scare {
+  from: Spot;
+  within: number;
+  way?: number;
 }
 
 export const FARMER_START: Spot = { x: 0, z: 0 };
@@ -230,15 +249,103 @@ function steered(
   return hen.mode === 'walk' ? detoured(hen, others, random) : hen;
 }
 
+const STRIDES_PER_SECOND = 30;
+const STRIDE_SECONDS = 1 / STRIDES_PER_SECOND;
+const STRIDES_PER_TURN = Math.round(FRIGHT_TURN_SECONDS * STRIDES_PER_SECOND);
+const MOST_TURNS = Math.ceil(FRIGHT_SECONDS[1] / FRIGHT_TURN_SECONDS);
+const NO_TIME = 1e-9;
+
+export function isFrightened(hen: FlockHen): boolean {
+  return hen.fright !== undefined;
+}
+
+export function frighten(
+  flock: readonly FlockHen[],
+  scare: Scare,
+  random: () => number,
+): FlockHen[] {
+  const [shortest, longest] = FRIGHT_SECONDS;
+  return flock.map((hen) => {
+    if (isFrightened(hen) || apart(hen, scare.from) > scare.within) return hen;
+    const heading = scare.way ?? Math.atan2(hen.x - scare.from.x, hen.z - scare.from.z);
+    const seconds = shortest + random() * (longest - shortest);
+    const turns = Array.from({ length: MOST_TURNS }, () => (random() * 2 - 1) * FRIGHT_TURN);
+    const strides = Math.round(seconds * STRIDES_PER_SECOND);
+    const fright = { strides, taken: 0, turns, strideLeft: 0, blocked: false };
+    const left = modeSeconds(hen.kind, 'stand', random);
+    return { ...hen, mode: 'walk', heading, held: 0, left, fright };
+  });
+}
+
+function runsFree(
+  hen: FlockHen,
+  others: readonly FlockHen[],
+  farmer: Spot,
+  heading: number,
+): boolean {
+  const distance = FRIGHT_SPEED * STRIDE_SECONDS;
+  const x = hen.x + Math.sin(heading) * distance;
+  const to = { x, z: hen.z + Math.cos(heading) * distance };
+  if (Math.abs(to.x) > EDGE.x || Math.abs(to.z) > EDGE.z) return false;
+  if (crowdsFarmer(farmer, hen, to)) return false;
+  return others.every((other) => {
+    const gap = apart(to, other);
+    return other.id === hen.id || gap >= KEEP_APART || gap > apart(hen, other);
+  });
+}
+
+function nextStride(hen: FlockHen, others: readonly FlockHen[], farmer: Spot): FlockHen {
+  const { fright } = hen;
+  if (!fright || fright.strideLeft > NO_TIME) return hen;
+  const { taken, turns } = fright;
+  const turn = taken % STRIDES_PER_TURN === 0 ? (turns[taken / STRIDES_PER_TURN] ?? 0) : 0;
+  const wanted = hen.heading + turn;
+  const escape = ESCAPES.find((each) => runsFree(hen, others, farmer, wanted + each));
+  const blocked = escape === undefined;
+  const stride = { ...fright, taken: taken + 1, strideLeft: STRIDE_SECONDS, blocked };
+  return { ...hen, heading: wanted + (escape ?? 0), fright: stride };
+}
+
+function ran(hen: FlockHen, seconds: number): FlockHen {
+  const { fright } = hen;
+  if (!fright) return hen;
+  const distance = fright.blocked ? 0 : FRIGHT_SPEED * seconds;
+  const x = hen.x + Math.sin(hen.heading) * distance;
+  const to = fencedHen({ x, z: hen.z + Math.cos(hen.heading) * distance });
+  const strideLeft = fright.strideLeft - seconds;
+  const over = fright.taken === fright.strides && strideLeft <= NO_TIME;
+  const after = { ...walkedTo(hen, to, hen.heading), due: hen.due - seconds };
+  return over
+    ? { ...after, mode: 'stand', fright: undefined }
+    : { ...after, fright: { ...fright, strideLeft } };
+}
+
+function afterRunning(flock: readonly FlockHen[], farmer: Spot, seconds: number): FlockHen[] {
+  let hens = [...flock];
+  let rest = seconds;
+  while (rest > NO_TIME && hens.some(isFrightened)) {
+    hens.forEach((hen, at) => {
+      hens[at] = nextStride(hen, hens, farmer);
+    });
+    const part = Math.min(rest, ...hens.flatMap((hen) => hen.fright?.strideLeft ?? []));
+    hens = hens.map((hen) => ran(hen, part));
+    rest -= part;
+  }
+  return hens;
+}
+
 export function stepFlock(
   flock: readonly FlockHen[],
   farmer: Spot,
   seconds: number,
   random: () => number,
 ): FlockHen[] {
-  const hens = [...flock];
+  let hens = [...flock];
   for (const step of steps(seconds)) {
+    const running = hens.map(isFrightened);
+    hens = afterRunning(hens, farmer, step);
     hens.forEach((hen, at) => {
+      if (running[at]) return;
       const ready = steered(hen, hens, farmer, random);
       const aged = { ...ready, due: ready.due - step, held: ready.held - step };
       const after = lived(aged, hens, farmer, step, random);
