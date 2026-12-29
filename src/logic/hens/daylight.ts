@@ -46,7 +46,7 @@ const LIGHTS: readonly Light[] = [
     shade: 0.75,
     skyShare: 0.05,
     haze: { colour: 0x4a80f0, strength: 3.6 },
-    ground: { colour: 0xc0d8ff, strength: 1.8 },
+    ground: { colour: 0xc0d8ff, strength: 1.95 },
     exposure: 1.2,
     lantern: { colour: LANTERN_COLOUR, strength: 3 },
   },
