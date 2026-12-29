@@ -49,7 +49,7 @@ sequenceDiagram
     participant S as logic/hens/steering
     participant F as logic/hens/flock
     participant V as farm/view
-    P->>M: holds an arrow key or a finger on the yard
+    P->>M: holds an arrow key, a WASD key or a finger on the yard
     opt finger
         M->>V: where on the ground is this pixel
         V-->>M: a point in the yard
@@ -275,7 +275,7 @@ calls as one.
 
 | Screen | Keyboard | Touch | At 375 px wide |
 |---|---|---|---|
-| Playing | arrows walk, Space picks the ringed hen, P pauses, M sound | hold to walk, touch a hen in reach to pick | the yard fills the screen under a 64 px bar; hens are 20 to 35 CSS px long |
+| Playing | arrows or WASD walk, Space picks the ringed hen, P pauses, M sound | hold to walk, touch a hen in reach to pick | the yard fills the screen under a 64 px bar; hens are 20 to 35 CSS px long |
 | Playing, top bar | | pause and sound buttons, 48 by 48 CSS px | "Level 3 · Picked 2/7" on the left with "0:42.1  Best 0:58.3" under it, buttons on the right |
 | Paused | P or Space goes on, Tab reaches the button | tap goes on, button starts over | a small panel in the middle |
 | Won or lost | Space goes on | tap goes on | a small panel under the bar, clear of most hens |
@@ -283,8 +283,8 @@ calls as one.
 | Loading failed | Space tries again | tap tries again | two centred lines |
 | No WebGL 2 | | | two centred lines |
 
-On level 1, until the first input, the yard shows two lines: "Pick every hen once" and "Arrows + space,
-or hold + tap". A button does only its own job in every state: the sound button neither resumes nor goes
+On level 1, until the first input, the yard shows two lines: "Pick every hen once" and how to play
+by key (WASD or arrows, and space) and by touch (hold, and tap). A button does only its own job in every state: the sound button neither resumes nor goes
 on, and the pause button does nothing once a round is over. A button pressed by finger or mouse gives up
 keyboard focus at once, so that the next Space picks a hen and does not press the button again.
 

@@ -34,7 +34,7 @@ Lengths are metres in the yard. "CSS px" are pixels as the page counts them.
 
 | ID | Requirement | Proven by |
 |---|---|---|
-| R1 | WHILE an arrow key is held, or a finger is held down on the yard, THE game SHALL walk the farmer that way as seen on the screen, or towards the finger, at 3 metres per second and never past the fence. | unit: one second of walking covers 3 metres, and none past the fence; browser: the farmer moves by key and by pointer, upright and sideways |
+| R1 | WHILE an arrow key or one of W, A, S and D is held, or a finger is held down on the yard, THE game SHALL walk the farmer that way as seen on the screen, or towards the finger, at 3 metres per second and never past the fence. | unit: one second of walking covers 3 metres, and none past the fence; browser: the farmer moves by key and by pointer, upright and sideways |
 | R2 | WHILE a round is being played THE game SHALL keep every hen wandering inside the fence, each pecking on the spot at least once every 15 seconds, and no two hens SHALL stay closer than 0.7 metres for a whole second. | unit: 60 simulated seconds with 5 and with 30 hens, checked for all three |
 | R3 | THE game SHALL move the farmer and the hens the same distance per second at any frame rate from 4 frames per second up. | unit: the same farmer walk, and the same stretch of a hen walking, advanced 4, 30 and 120 times per second, end within 0.05 metres |
 | R4 | WHILE a hen is within 1.2 metres of the farmer THE game SHALL draw a white ring on the ground under the nearest such hen, whether or not she was picked before. | unit: nearest in reach, none out of reach, picked hens included; browser: the state names the ringed hen |

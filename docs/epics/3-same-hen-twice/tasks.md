@@ -18,6 +18,7 @@
 | T12 | Add sounds, feathers and a sound button | gameplay | scene | T11 | 9 | M | game-reviewer, asset-reviewer | #16 |
 | T13 | Walk round hens and keep big flocks calm | gameplay | scene | T12 | 10 | M | game-reviewer | #33 |
 | T14 | Warm earth, smooth rails and lighter models | gameplay | scene | T12 | 10 | M | game-reviewer | #34 |
+| T15 | Walk with WASD as well as the arrow keys | gameplay | scene | T13 | 11 | S | game-reviewer | #37 |
 
 Kinds: `logic`, `scene`, `level`, `asset`, `tooling`, `docs`. `verifier` and `code-reviewer` always run.
 
@@ -344,6 +345,26 @@ game live in `tests/e2e/farm/`, sharing `tests/e2e/farm/support.ts`.
 - **Evidence:** `earth-375`, `lighter-375`, `pecking`
 - **Out of scope:** new files or downloads, movement, `src/farm/main.ts`
 
+## T15 - Walk with WASD as well as the arrow keys
+
+- **Goal:** a player at a keyboard can walk the farmer with W, A, S and D, just as with the arrow keys.
+- **Requirements:** R1
+- **Flows:** D1
+- **Skill:** three
+- **Files:** `src/farm/input.ts`, `src/farm/hud.ts`, `README.md`, `tests/e2e/farm/walk.spec.ts`, and any
+  test that reads the hint's words
+- **Done when:**
+  - [ ] W, A, S and D walk the farmer up, left, down and right on the screen, upright and sideways, alone and
+        two at a time, at the same speed as the arrows
+  - [ ] the keys go by their place on the keyboard, so they form the same shape on every layout
+  - [ ] with an arrow and a letter held for the same way, letting go of one keeps him walking
+  - [ ] with Ctrl, Alt or Cmd held the letters do not walk; P, M and Space work as before
+  - [ ] a pause, a hidden tab or a lost window forgets held letters, as it does held arrows
+  - [ ] the hint on level 1 and the README name WASD, and the hint is readable at 320 and 375 px wide
+- **Verify:** `npm run check`, `npm run test:e2e`
+- **Evidence:** `hint-375`
+- **Out of scope:** the coin room, a menu to change keys
+
 ## Change log
 
 - 28 December 2026, before approval: natural 3D on Three.js and levels that each add a hen, from the user's
@@ -390,3 +411,7 @@ game live in `tests/e2e/farm/`, sharing `tests/e2e/farm/support.ts`.
   `levels.spec.ts` and `pause.spec.ts`, which judge no pixels, so that they skip drawing.
 - 28 December 2026, T14: the lighter picture is prepared behind the loading bar, although loading then takes
   0.6 to 0.85 s longer when a computer draws in software. With a graphics chip it is about 0.06 s.
+- 29 December 2026: the user had T13 merged without waiting for its last test run, code review and playtest.
+  GitHub's own run on that commit (779e4f7) passed. The final check reviews and plays its movement.
+- 29 December 2026: the user asked that the farmer can also be walked with W, A, S and D. That widens R1; T15
+  builds it.
