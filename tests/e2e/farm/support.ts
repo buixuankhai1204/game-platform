@@ -8,6 +8,7 @@ import {
   SMALLEST_TEXT_PX,
   YARD,
 } from '../../../src/logic/hens/rules';
+import type { Sky } from '../../../src/logic/hens/daylight';
 import type { SurpriseKind } from '../../../src/logic/hens/surprises';
 
 export interface Placed {
@@ -43,6 +44,8 @@ export interface FarmState {
   rings: { white: number | null; red: number | null; yellow: number[] };
   quality: 'full' | 'lighter';
   milliseconds: number;
+  sky: Sky;
+  lantern: boolean;
   surprise: SeenSurprise | null;
   running: number[];
 }
