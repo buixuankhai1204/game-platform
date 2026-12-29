@@ -21,6 +21,9 @@ const DETOURS = [1, 2, 3, 4, 5, 6].flatMap((part) => [
   (-part * Math.PI) / 12,
 ]);
 const PROGRESS = 1e-6;
+const FINGER_PROGRESS = 0.4;
+const BESIDE_HER = 2 * FARMER_ROOM;
+const DECIDING_STEP = FARMER_SPEED * LONGEST_STEP_SECONDS;
 
 const SCREEN_AXES = {
   short: { right: { x: 1, z: 0 }, down: { x: 0, z: 1 } },
@@ -59,7 +62,7 @@ function besides(place: Spot, hens: readonly Spot[]): Spot {
   }, place);
 }
 
-function roundHens(from: Spot, to: Spot, goal: Spot, hens: readonly Spot[]): Spot {
+function wayRound(from: Spot, to: Spot, goal: Spot, hens: readonly Spot[], progress: number): Spot {
   const inTheWay = hens.find((hen) => crowdsFarmer(hen, from, to));
   if (!inTheWay) return to;
   const [x, z] = [to.x - from.x, to.z - from.z];
@@ -69,7 +72,9 @@ function roundHens(from: Spot, to: Spot, goal: Spot, hens: readonly Spot[]): Spo
     return hens.every((hen) => !crowdsFarmer(hen, from, at)) ? at : undefined;
   };
   let best: Spot | undefined;
-  let left = apart(from, goal) - PROGRESS;
+  const beside = apart(goal, inTheWay) < BESIDE_HER;
+  const least = beside ? Math.max(PROGRESS, Math.hypot(x, z) * progress) : PROGRESS;
+  let left = apart(from, goal) - least;
   for (const turn of DETOURS) {
     const [cos, sin] = [Math.cos(turn * side), Math.sin(turn * side)];
     const at = settled({ x: from.x + x * cos - z * sin, z: from.z + x * sin + z * cos });
@@ -93,6 +98,26 @@ function offTheFence(from: Spot, goal: Spot, hen: Spot, length: number): Spot | 
   return undefined;
 }
 
+function roundHens(
+  from: Spot,
+  to: Spot,
+  goal: Spot,
+  hens: readonly Spot[],
+  progress: number,
+): Spot {
+  const length = apart(from, to);
+  if (length === 0) return to;
+  const scaled = (at: Spot, by: number) => ({
+    x: from.x + (at.x - from.x) * by,
+    z: from.z + (at.z - from.z) * by,
+  });
+  const ahead = fenced(scaled(to, Math.max(DECIDING_STEP / length, 1)));
+  const way = wayRound(from, ahead, goal, hens, progress);
+  if (way === from) return from;
+  const at = way === ahead ? to : scaled(way, Math.min(length / apart(from, way), 1));
+  return hens.every((hen) => !crowdsFarmer(hen, from, at)) ? at : fenced(besides(at, hens));
+}
+
 function stride(farmer: Spot, direction: Spot, seconds: number): Spot {
   const speed = velocity({ x: direction.x, y: direction.z }, FARMER_SPEED);
   return fenced({ x: farmer.x + speed.x * seconds, z: farmer.z + speed.y * seconds });
@@ -108,7 +133,7 @@ export function walk(
     x: farmer.x + direction.x * FAR_AHEAD,
     z: farmer.z + direction.z * FAR_AHEAD,
   };
-  return roundHens(farmer, stride(farmer, direction, seconds), goal, hens);
+  return roundHens(farmer, stride(farmer, direction, seconds), goal, hens, 0);
 }
 
 export function walkTowards(
@@ -120,7 +145,8 @@ export function walkTowards(
   const goal = fenced(target);
   const away = { x: goal.x - farmer.x, z: goal.z - farmer.z };
   const near = Math.hypot(away.x, away.z) <= FARMER_SPEED * seconds;
-  return roundHens(farmer, near ? goal : stride(farmer, away, seconds), goal, hens);
+  const to = near ? goal : stride(farmer, away, seconds);
+  return roundHens(farmer, to, goal, hens, FINGER_PROGRESS);
 }
 
 export function steps(seconds: number): number[] {

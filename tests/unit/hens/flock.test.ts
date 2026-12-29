@@ -19,6 +19,7 @@ import {
   SHY_DISTANCE,
   YARD,
 } from '../../../src/logic/hens/rules';
+import { drawnHen } from '../../../src/logic/hens/gait';
 import { walk, walkTowards, type Spot } from '../../../src/logic/hens/steering';
 
 function seeded(seed: number): () => number {
@@ -51,19 +52,20 @@ it.each([5, MOST_HENS])('%i hens start apart, inside the fence, out of reach', (
 
 const FRAME = 1 / 30;
 const MOST_REVERSALS_IN_A_SECOND = 8;
+const MOST_TWITCHES_A_MINUTE = 20;
 const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8];
-type Farmer = (time: number, hens: readonly FlockHen[], at: Spot) => Spot;
+type Farmer = (time: number, hens: readonly FlockHen[], at: Spot, frame: number) => Spot;
 
 const still: Farmer = () => FARMER_START;
 const circling: Farmer = (time) => ({ x: 3 * Math.sin(time / 2), z: 5 * Math.cos(time / 2) });
-const afterTheShyHen: Farmer = (_, hens, at) =>
+const afterTheShyHen: Farmer = (_, hens, at, frame) =>
   walkTowards(
     at,
     hens.find((hen) => hen.kind === 'shy')!,
-    FRAME,
+    frame,
   );
-const afterEachHen: Farmer = (time, hens, at) =>
-  walkTowards(at, hens[Math.floor(time / 6) % hens.length]!, FRAME, hens);
+const afterEachHen: Farmer = (time, hens, at, frame) =>
+  walkTowards(at, hens[Math.floor(time / 6) % hens.length]!, frame, hens);
 const FARMERS = [still, circling, afterTheShyHen, afterEachHen];
 
 function lone(hen: Partial<FlockHen>): FlockHen {
@@ -71,7 +73,7 @@ function lone(hen: Partial<FlockHen>): FlockHen {
   return { ...standing, walked: 0, left: 10, due: 10, held: 0, ...hen };
 }
 
-function watch(count: number, seed: number, walking: Farmer) {
+function watch(count: number, seed: number, walking: Farmer, frame = FRAME) {
   const random = seeded(seed);
   let hens = startingFlock(count, random);
   let farmer = FARMER_START;
@@ -80,26 +82,26 @@ function watch(count: number, seed: number, walking: Farmer) {
   const pecked = hens.map(() => 0);
   const reversed: number[][] = hens.map(() => []);
   const worst = { crowded: 0, unpecked: 0, outside: 0, speed: 0, reversals: 0 };
-  for (let time = FRAME; time <= 60; time += FRAME) {
-    farmer = walking(time, hens, farmer);
-    const next = stepFlock(hens, farmer, FRAME, random);
+  for (let time = frame; time <= 60; time += frame) {
+    farmer = walking(time, hens, farmer, frame);
+    const next = stepFlock(hens, farmer, frame, random);
     for (const [at, hen] of next.entries()) {
       const moved = apart(hen, hens[at]!);
       if (Math.cos(hen.heading - hens[at]!.heading) < 0) reversed[at]!.push(time);
       reversed[at] = reversed[at]!.filter((when) => when > time - 1);
       worst.reversals = Math.max(worst.reversals, reversed[at]!.length);
-      worst.speed = Math.max(worst.speed, moved / FRAME / HEN_SPEEDS[hen.kind]);
+      worst.speed = Math.max(worst.speed, moved / frame / HEN_SPEEDS[hen.kind]);
       worst.outside = Math.max(
         worst.outside,
         Math.abs(hen.x) - (YARD.width - HEN_LENGTH) / 2,
         Math.abs(hen.z) - (YARD.length - HEN_LENGTH) / 2,
       );
-      pecking[at] = hen.mode === 'peck' && moved === 0 ? pecking[at]! + FRAME : 0;
+      pecking[at] = hen.mode === 'peck' && moved === 0 ? pecking[at]! + frame : 0;
       if (pecking[at]! >= 0.4) pecked[at] = time;
       worst.unpecked = Math.max(worst.unpecked, time - pecked[at]!);
       for (const other of next.slice(at + 1)) {
         const pair = `${hen.id}-${other.id}`;
-        const lasted = apart(hen, other) < KEEP_APART ? (crowded.get(pair) ?? 0) + FRAME : 0;
+        const lasted = apart(hen, other) < KEEP_APART ? (crowded.get(pair) ?? 0) + frame : 0;
         crowded.set(pair, lasted);
         worst.crowded = Math.max(worst.crowded, lasted);
       }
@@ -209,6 +211,79 @@ const run = (hens: FlockHen[], farmer: Spot, frames: number) => {
   }
   return seen;
 };
+
+function drawnTwitches(rate: number, seed: number, seconds: number) {
+  const random = seeded(seed);
+  let hens = startingFlock(MOST_HENS, random);
+  let drawn = hens.map((hen) => drawnHen(undefined, hen, 0));
+  const turns = hens.map(() => ({ way: 0, angle: 0, since: 0, big: false }));
+  const lastBig = hens.map(() => ({ way: 0, until: -Infinity }));
+  let twitches = 0;
+  for (let time = 1 / rate; time <= seconds; time += 1 / rate) {
+    hens = stepFlock(hens, FARMER_START, 1 / rate, random);
+    drawn = hens.map((hen, at) => {
+      const next = drawnHen(drawn[at], hen, 1 / rate);
+      const swing = next.heading - drawn[at]!.heading;
+      const way = Math.abs(swing) > 1e-4 ? Math.sign(swing) : 0;
+      let turn = turns[at]!;
+      if (way !== turn.way) {
+        if (turn.big) lastBig[at] = { way: turn.way, until: time - 1 / rate };
+        turn = turns[at] = { way, angle: 0, since: time, big: false };
+      }
+      turn.angle += Math.abs(swing);
+      if (way !== 0 && !turn.big && turn.angle > Math.PI / 3) {
+        turn.big = true;
+        if (lastBig[at]!.way === -way && turn.since - lastBig[at]!.until <= 0.3) twitches++;
+      }
+      return next;
+    });
+  }
+  return (twitches * 60) / seconds;
+}
+
+describe('a flock of thirty as drawn', () => {
+  it.each([30, 60, 120])('seldom turns a hen round and back at %i frames per second', (rate) => {
+    expect(drawnTwitches(rate, 1, 60)).toBeLessThan(MOST_TWITCHES_A_MINUTE);
+  });
+});
+
+describe('a crowded flock', () => {
+  it.each([
+    [4, 89],
+    [60, 55],
+    [120, 14],
+    [120, 57],
+    [120, 25],
+  ])('stays apart and calm at %i frames per second, seed %i', (rate, seed) => {
+    const { worst } = watch(MOST_HENS, seed, afterEachHen, 1 / rate);
+    expect(worst.crowded).toBeLessThan(CROWDED_SECONDS_LIMIT);
+    expect(worst.reversals).toBeLessThanOrEqual(MOST_REVERSALS_IN_A_SECOND);
+  });
+});
+
+describe('a walking hen with a hen ahead', () => {
+  const resting = { mode: 'peck', left: 10 } as const;
+  const walker = () => lone({ heading: Math.PI / 2 });
+
+  it('turns aside, not round', () => {
+    const hens = [walker(), lone({ ...resting, id: 1, x: 0.85 })];
+    const [first] = run(hens, { x: 4, z: 6 }, 1).at(-1)!;
+    const turn = Math.cos(first!.heading - Math.PI / 2);
+    expect(turn).toBeLessThan(0.9);
+    expect(turn).toBeGreaterThan(-0.1);
+  });
+
+  it('stands, facing as she did, when every way on is taken', () => {
+    const hens = [
+      walker(),
+      lone({ ...resting, id: 1, x: 0.8 }),
+      lone({ ...resting, id: 2, z: 0.8 }),
+      lone({ ...resting, id: 3, z: -0.8 }),
+    ];
+    const [first] = run(hens, { x: 4, z: 6 }, 1).at(-1)!;
+    expect(first).toMatchObject({ mode: 'stand', heading: Math.PI / 2, x: 0, z: 0 });
+  });
+});
 
 describe('a hen and a standing farmer', () => {
   it('walks round him, not into him', () => {

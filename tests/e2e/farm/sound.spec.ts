@@ -243,6 +243,32 @@ test('a win in an older tab does not lower the level kept', async ({ page }) => 
   expect(problems).toEqual([]);
 });
 
+for (const elsewhere of [false, true]) {
+  const choice = elsewhere ? 'on' : 'off';
+  test(`a win here is heard as sound turned ${choice} in another tab says`, async ({ page }) => {
+    test.slow();
+    const problems = watchForProblems(page);
+    await openWithSounds(page);
+    if (elsewhere) await page.keyboard.press('m');
+    await expect.poll(() => soundOn(page)).toBe(!elsewhere);
+    await page.evaluate(
+      ([key, sound]) => localStorage.setItem(key!, `{"level":1,"bests":{},"sound":${sound}}`),
+      [SAVE_KEY, String(elsewhere)],
+    );
+    for (const { id } of (await state(page)).hens) await pickByKeys(page, id);
+    await expect.poll(() => named(page)).toBe('Won');
+    await expect.poll(() => soundOn(page)).toBe(elsewhere);
+    const { started } = await heard(page);
+    await expect(async () => {
+      await page.keyboard.press('Space');
+      expect((await state(page)).level).toBe(2);
+    }).toPass();
+    await walkUpAndTap(page);
+    expect((await heard(page)).started).toBe(started + Number(elsewhere));
+    expect(problems).toEqual([]);
+  });
+}
+
 test('sound turned off stays off when storage refuses to save', async ({ page }) => {
   const problems = watchForProblems(page);
   await page.addInitScript((key) => {

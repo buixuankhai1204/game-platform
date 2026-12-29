@@ -88,10 +88,9 @@ function aroundFarmer(hen: Spot, farmer: Spot, heading: number): number {
 
 function urge(hen: FlockHen, others: readonly FlockHen[], farmer: Spot): number | undefined {
   const hungry = hen.due <= 0;
-  const room = hen.mode === 'walk' && !hungry ? TURN_AWAY_DISTANCE : KEEP_APART;
-  const near = others.filter((other) => other.id !== hen.id && apart(hen, other) < room);
-  const crowded = near.some((other) => apart(hen, other) < KEEP_APART);
-  const pushes = near.map((other) => push(hen, other, room));
+  const near = others.filter((other) => other.id !== hen.id && apart(hen, other) < KEEP_APART);
+  const crowded = near.length > 0;
+  const pushes = near.map((other) => push(hen, other, KEEP_APART));
   if (!crowded && !hungry) {
     pushes.push(push(hen, farmer, hen.kind === 'shy' ? SHY_DISTANCE : KEEP_APART));
   }
@@ -103,6 +102,35 @@ function urge(hen: FlockHen, others: readonly FlockHen[], farmer: Spot): number 
   if (Math.abs(hen.z) > EDGE.z - FENCE_ROOM && z * hen.z > 0) z = 0;
   return Math.hypot(x, z) > length / 10 ? aroundFarmer(hen, farmer, Math.atan2(x, z)) : undefined;
 }
+
+const SIDEWAYS = [1, 2, 3].flatMap((part) => [(part * Math.PI) / 6, (-part * Math.PI) / 6]);
+const LOOK_AHEAD = 0.3;
+const PART_EARLY = 0.05;
+
+function clear(hen: FlockHen, others: readonly FlockHen[], heading: number): boolean {
+  const ahead = {
+    x: hen.x + Math.sin(heading) * LOOK_AHEAD,
+    z: hen.z + Math.cos(heading) * LOOK_AHEAD,
+  };
+  if (Math.abs(ahead.x) > EDGE.x || Math.abs(ahead.z) > EDGE.z) return false;
+  return others.every((other) => {
+    const gap = apart(ahead, other);
+    return other.id === hen.id || gap >= TURN_AWAY_DISTANCE || gap >= apart(hen, other);
+  });
+}
+
+function clearWay(hen: FlockHen, others: readonly FlockHen[], wanted: number): number | undefined {
+  const turn = [0, ...SIDEWAYS].find((each) => clear(hen, others, wanted + each));
+  return turn === undefined ? undefined : wanted + turn;
+}
+
+function detoured(hen: FlockHen, others: readonly FlockHen[], random: () => number): FlockHen {
+  const heading = clearWay(hen, others, hen.heading);
+  if (heading === undefined) return begun(hen, 'stand', random);
+  return heading === hen.heading ? hen : { ...hen, heading, held: HEADING_HELD_SECONDS };
+}
+
+const freshlyChosen = (hen: FlockHen) => hen.held > HEADING_HELD_SECONDS - HEADING_KEPT_SECONDS;
 
 function walkedTo(hen: FlockHen, to: Spot, heading: number): FlockHen {
   return { ...hen, x: to.x, z: to.z, heading, walked: hen.walked + apart(hen, to) };
@@ -121,16 +149,53 @@ function moved(hen: FlockHen, farmer: Spot, seconds: number): FlockHen {
   return way ? walkedTo(hen, way.to, way.heading) : hen;
 }
 
-function lived(hen: FlockHen, farmer: Spot, seconds: number, random: () => number): FlockHen {
+const ESCAPES = [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7, 8].map(
+  (part) => (part * Math.PI) / 8,
+);
+
+function parted(
+  hen: FlockHen,
+  others: readonly FlockHen[],
+  farmer: Spot,
+  seconds: number,
+): FlockHen | undefined {
+  const crowding = others.filter(
+    (other) => other.id !== hen.id && apart(hen, other) < KEEP_APART + PART_EARLY,
+  );
+  if (crowding.length === 0 || freshlyChosen(hen)) return undefined;
+  const room = (at: Spot) => Math.min(...crowding.map((other) => apart(at, other)));
+  const distance = HEN_SPEEDS[hen.kind] * seconds;
+  const ways = ESCAPES.map((turn) => {
+    const x = hen.x + Math.sin(hen.heading + turn) * distance;
+    const to = fencedHen({ x, z: hen.z + Math.cos(hen.heading + turn) * distance });
+    const open = !crowdsFarmer(farmer, hen, to) && room(to) > room(hen);
+    return { to, open, heading: hen.heading + turn };
+  }).filter((way) => way.open);
+  const nearest = ways[0];
+  if (!nearest || nearest.heading === hen.heading) return undefined;
+  if (Math.cos(nearest.heading - hen.heading) >= 0)
+    return walkedTo(hen, nearest.to, nearest.heading);
+  if (hen.held > 0) return hen;
+  return { ...walkedTo(hen, nearest.to, nearest.heading), held: HEADING_HELD_SECONDS };
+}
+
+function lived(
+  hen: FlockHen,
+  others: readonly FlockHen[],
+  farmer: Spot,
+  seconds: number,
+  random: () => number,
+): FlockHen {
   const spent = Math.min(seconds, hen.left);
-  const walking = hen.mode === 'walk' ? moved(hen, farmer, spent) : hen;
+  const walking =
+    hen.mode === 'walk' ? (parted(hen, others, farmer, spent) ?? moved(hen, farmer, spent)) : hen;
   const after = { ...walking, left: hen.left - spent };
   if (after.left > 0) return after;
   const mode = NEXT_MODE[hen.mode];
   const heading = mode === 'walk' ? random() * 2 * Math.PI : after.heading;
   const due = hen.mode === 'peck' ? secondsUntilPeckIsDue(random) : after.due;
   const next = { ...after, mode, heading, due, left: modeSeconds(hen.kind, mode, random) };
-  return seconds > spent ? lived(next, farmer, seconds - spent, random) : next;
+  return seconds > spent ? lived(next, others, farmer, seconds - spent, random) : next;
 }
 
 function begun(hen: FlockHen, mode: Mode, random: () => number): FlockHen {
@@ -152,13 +217,17 @@ function steered(
   farmer: Spot,
   random: () => number,
 ): FlockHen {
-  const fresh = hen.held > HEADING_HELD_SECONDS - HEADING_KEPT_SECONDS;
-  if (hen.mode === 'walk' && hen.held > 0 && (fresh || !closing(hen, others))) return hen;
-  const heading = urge(hen, others, farmer);
-  if (heading !== undefined) {
+  if (hen.mode === 'walk' && hen.held > 0 && (freshlyChosen(hen) || !closing(hen, others)))
+    return hen;
+  const urged = urge(hen, others, farmer);
+  if (urged !== undefined) {
+    const crowded = others.some((other) => other.id !== hen.id && apart(hen, other) < KEEP_APART);
+    const heading = crowded ? urged : clearWay(hen, others, urged);
+    if (heading === undefined) return begun(hen, 'stand', random);
     return { ...begun(hen, 'walk', random), heading, held: HEADING_HELD_SECONDS };
   }
-  return hen.due <= 0 ? begun(hen, 'peck', random) : hen;
+  if (hen.due <= 0) return begun(hen, 'peck', random);
+  return hen.mode === 'walk' ? detoured(hen, others, random) : hen;
 }
 
 export function stepFlock(
@@ -172,7 +241,9 @@ export function stepFlock(
     hens.forEach((hen, at) => {
       const ready = steered(hen, hens, farmer, random);
       const aged = { ...ready, due: ready.due - step, held: ready.held - step };
-      hens[at] = lived(aged, farmer, step, random);
+      const after = lived(aged, hens, farmer, step, random);
+      const setsOut = ready.mode !== 'walk' && after.mode === 'walk';
+      hens[at] = setsOut ? detoured(after, hens, random) : after;
     });
   }
   return hens;

@@ -1,7 +1,8 @@
 import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
+import { startingFlock } from '../../../src/logic/hens/flock';
 import { CAMERA_FOV_DEGREES, frame, keptClear } from '../../../src/logic/hens/framing';
-import { FARMER_ROOM, YARD } from '../../../src/logic/hens/rules';
+import { FARMER_ROOM, MOST_HENS, YARD } from '../../../src/logic/hens/rules';
 import {
   FARMER_HALF_WIDTH,
   steps,
@@ -12,6 +13,16 @@ import {
 } from '../../../src/logic/hens/steering';
 
 const middle = { x: 0, z: 0 };
+
+function seeded(seed: number): () => number {
+  let state = seed;
+  return () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
 
 describe('the farmer', () => {
   it.each([4, 30, 120])('walks 3 metres in a second at %i frames per second', (rate) => {
@@ -88,6 +99,33 @@ describe('a hen in the way', () => {
     }
     const along = (at: Spot) => at.x * direction.x + at.z * direction.z;
     expect(along(seen.at(-1)!)).toBeGreaterThan(along(hen) + 1);
+  });
+
+  it('does not send him back and forth with a finger beside a walking hen', () => {
+    let at = { x: -1, z: 0 };
+    let last = { x: 0, z: 0 };
+    let turnedBack = 0;
+    for (let frame = 1; frame <= 120; frame++) {
+      const hens = [{ x: 0, z: -0.6 + (0.5 * frame) / 60 }];
+      const next = walkTowards(at, { x: 0.2, z: -0.3 }, 1 / 60, hens);
+      const step = { x: next.x - at.x, z: next.z - at.z };
+      if (step.x * last.x + step.z * last.z < 0) turnedBack++;
+      if (Math.hypot(step.x, step.z) > 0) last = step;
+      at = next;
+    }
+    expect(turnedBack).toBeLessThan(3);
+  });
+
+  it('takes him the same way among standing hens at 30 and at 120 frames per second', () => {
+    const random = seeded(307);
+    const hens = startingFlock(MOST_HENS, random);
+    const direction = { x: Math.sin(random() * 7), z: Math.cos(random() * 7) };
+    const [slow, fast] = [30, 120].map((rate) => {
+      let at = middle;
+      for (let frame = 0; frame < rate * 2; frame++) at = walk(at, direction, 1 / rate, hens);
+      return at;
+    });
+    expect(apart(slow!, fast!)).toBeLessThan(0.2);
   });
 
   it('does not hold him when he is already against her and walks away', () => {

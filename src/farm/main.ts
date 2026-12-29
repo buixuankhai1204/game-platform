@@ -111,10 +111,11 @@ function open(container: HTMLElement) {
   let save = readSave(storage);
   const sounds = createSounds();
   sounds.setMuted(!save.sound);
-  const keep = (change: Partial<Save>) => {
-    save = changeSave(storage, save, change);
+  const adopt = (next: Save) => {
+    save = next;
     sounds.setMuted(!save.sound);
   };
+  const keep = (change: Partial<Save>) => adopt(changeSave(storage, save, change));
   for (const type of ['keydown', 'pointerup']) {
     window.addEventListener(type, () => sounds.unlock(), true);
   }
@@ -150,7 +151,7 @@ function open(container: HTMLElement) {
       const { bests } = readSave(storage, save);
       const kept = keepBest(bests, next.level, timer.milliseconds);
       newBest = kept.isNew;
-      save = keepWin(storage, save, levelReached(next), kept.bests);
+      adopt(keepWin(storage, save, levelReached(next), kept.bests));
     }
     if (event.type === 'restart' && next !== game) keep({ level: next.level });
     if ((next.name === 'paused') !== (game.name === 'paused')) input.forget();
