@@ -263,7 +263,7 @@ test('a gust travels over the grass and bends no tuft out of its place', async (
   const outOfPlace = blown.flat().filter(({ root, reach, stands }) => {
     return Math.hypot(stands.x - root.x, stands.z - root.z) > reach + 1e-5;
   });
-  expect(outOfPlace).toEqual([]);
+  expect(outOfPlace.length).toBe(0);
 });
 
 test.describe('pictures', () => {
