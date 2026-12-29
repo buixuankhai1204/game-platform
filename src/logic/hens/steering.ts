@@ -81,6 +81,7 @@ function wayRound(from: Spot, to: Spot, goal: Spot, hens: readonly Spot[], progr
     if (at && apart(at, goal) < left) [best, left] = [at, apart(at, goal)];
   }
   if (best) return best;
+  if (apart(goal, inTheWay) < FARMER_ROOM) return from;
   const out = offTheFence(from, goal, inTheWay, Math.hypot(x, z));
   return (out && settled(out)) ?? from;
 }

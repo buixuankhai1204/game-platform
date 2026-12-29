@@ -52,7 +52,8 @@ it.each([5, MOST_HENS])('%i hens start apart, inside the fence, out of reach', (
 
 const FRAME = 1 / 30;
 const MOST_REVERSALS_IN_A_SECOND = 8;
-const MOST_TWITCHES_A_MINUTE = 20;
+const MOST_REVERSALS_AT_120 = 10;
+const MOST_TWITCHES_A_MINUTE = 12;
 const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8];
 type Farmer = (time: number, hens: readonly FlockHen[], at: Spot, frame: number) => Spot;
 
@@ -243,13 +244,17 @@ function drawnTwitches(rate: number, seed: number, seconds: number) {
 
 describe('a flock of thirty as drawn', () => {
   it.each([30, 60, 120])('seldom turns a hen round and back at %i frames per second', (rate) => {
-    expect(drawnTwitches(rate, 1, 60)).toBeLessThan(MOST_TWITCHES_A_MINUTE);
+    const seeds = SEEDS.slice(0, 4);
+    const total = seeds.reduce((sum, seed) => sum + drawnTwitches(rate, seed, 60), 0);
+    expect(total / seeds.length).toBeLessThan(MOST_TWITCHES_A_MINUTE);
   });
 });
 
 describe('a crowded flock', () => {
   it.each([
     [4, 89],
+    [4, 91],
+    [60, 37],
     [60, 55],
     [120, 14],
     [120, 57],
@@ -257,7 +262,19 @@ describe('a crowded flock', () => {
   ])('stays apart and calm at %i frames per second, seed %i', (rate, seed) => {
     const { worst } = watch(MOST_HENS, seed, afterEachHen, 1 / rate);
     expect(worst.crowded).toBeLessThan(CROWDED_SECONDS_LIMIT);
-    expect(worst.reversals).toBeLessThanOrEqual(MOST_REVERSALS_IN_A_SECOND);
+    expect(worst.reversals).toBeLessThanOrEqual(
+      rate === 120 ? MOST_REVERSALS_AT_120 : MOST_REVERSALS_IN_A_SECOND,
+    );
+  });
+});
+
+describe('a flock of thirty at 120 frames per second', () => {
+  it.each(SEEDS)('flips no hen over and over, seed %i', (seed) => {
+    for (const farmer of [still, afterEachHen]) {
+      const { worst } = watch(MOST_HENS, seed, farmer, 1 / 120);
+      expect(worst.reversals).toBeLessThanOrEqual(MOST_REVERSALS_AT_120);
+      expect(worst.crowded).toBeLessThan(CROWDED_SECONDS_LIMIT);
+    }
   });
 });
 

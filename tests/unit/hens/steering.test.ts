@@ -116,6 +116,15 @@ describe('a hen in the way', () => {
     expect(turnedBack).toBeLessThan(3);
   });
 
+  it('does not send him back and forth with a finger beside a hen at the fence', () => {
+    const hen = { x: 0, z: -6.5 };
+    const seen = path({ x: 0.05, z: -6 }, [hen], (at) =>
+      walkTowards(at, { x: -0.1, z: -6.75 }, STEP, [hen]),
+    );
+    const backed = seen.slice(1).filter((at, frame) => at.z > seen[frame]!.z);
+    expect(backed).toEqual([]);
+  });
+
   it('takes him the same way among standing hens at 30 and at 120 frames per second', () => {
     const random = seeded(307);
     const hens = startingFlock(MOST_HENS, random);
