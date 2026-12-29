@@ -8,39 +8,43 @@ export interface Glow {
 export interface Light {
   sky: Sky;
   sun: Glow;
+  shade: number;
   skyShare: number;
   haze: Glow;
   exposure: number;
   lantern: Glow;
 }
 
-const LANTERN_COLOUR = 0xffb45e;
+const LANTERN_COLOUR = 0xffb84e;
 const UNLIT = { colour: LANTERN_COLOUR, strength: 0 };
 
 const LIGHTS: readonly Light[] = [
   {
     sky: 'day',
     sun: { colour: 0xffe4bd, strength: 4.6 },
-    skyShare: 1.15,
+    shade: 0.66,
+    skyShare: 1.4,
     haze: { colour: 0xffffff, strength: 0 },
-    exposure: 1.15,
+    exposure: 1.17,
     lantern: UNLIT,
   },
   {
     sky: 'evening',
-    sun: { colour: 0xff9a4d, strength: 3.8 },
-    skyShare: 0.65,
-    haze: { colour: 0xffb48a, strength: 0.35 },
-    exposure: 1.1,
+    sun: { colour: 0xff9638, strength: 5.4 },
+    shade: 0.5,
+    skyShare: 0.2,
+    haze: { colour: 0x70a8b0, strength: 3.3 },
+    exposure: 1.12,
     lantern: UNLIT,
   },
   {
     sky: 'night',
-    sun: { colour: 0x8fb2ff, strength: 2.4 },
-    skyShare: 0.22,
-    haze: { colour: 0x5f82d6, strength: 1.2 },
-    exposure: 1.1,
-    lantern: { colour: LANTERN_COLOUR, strength: 5 },
+    sun: { colour: 0x86b4ff, strength: 3 },
+    shade: 0.7,
+    skyShare: 0.2,
+    haze: { colour: 0x5383f0, strength: 2.8 },
+    exposure: 1.2,
+    lantern: { colour: LANTERN_COLOUR, strength: 3.4 },
   },
 ];
 

@@ -434,6 +434,7 @@ export function createScenery(renderer: WebGLRenderer, scene: Scene): Scenery {
         lamp.color.set(colour);
         lamp.intensity = strength;
       }
+      sun.shadow.intensity = next.shade;
       scene.environmentIntensity = next.skyShare;
       renderer.toneMappingExposure = next.exposure;
     },
