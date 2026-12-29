@@ -17,7 +17,8 @@ import {
 
 const PHONE = { width: 375, height: 667 };
 const SIDEWAYS = { width: 667, height: 375 };
-const WINDOWS = [PHONE, SIDEWAYS, { width: 768, height: 1024 }, { width: 1440, height: 900 }];
+const WIDE = { width: 1440, height: 900 };
+const WINDOWS = [PHONE, SIDEWAYS, { width: 768, height: 1024 }, WIDE];
 const HAND_ROOM = 0.1;
 const STEP_SECONDS = 0.3;
 const DRAWN_WITHIN_MS = 120_000;
@@ -113,6 +114,7 @@ test.describe('pictures', () => {
     [PHONE, 2, 'child-throw-evening', 'child-dust-evening'],
     [PHONE, 3, 'child-throw-night', 'child-dust-night'],
     [SIDEWAYS, 1, 'child-throw-sideways', 'child-dust-sideways'],
+    [WIDE, 1, 'child-throw-wide', 'child-dust-wide'],
   ] as const) {
     test(`pictures ${throwing}`, async ({ page }) => {
       test.setTimeout(240_000);
