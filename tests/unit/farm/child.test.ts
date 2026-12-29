@@ -4,8 +4,8 @@ import {
   PerspectiveCamera,
   Scene,
   SkinnedMesh,
+  Vector2,
   Vector3,
-  type Vector2,
   type WebGLRenderer,
 } from 'three';
 import { expect, it } from 'vitest';
@@ -168,29 +168,54 @@ function cameraAway(metres: number) {
   return camera;
 }
 
-it('widens the spot under the stone as the stone is drawn wider', () => {
+function drawnStone() {
   const part = createStone();
-  const [, underStone, , stone] = part.object.children as Mesh[];
-  const drawn = (height: number) => {
-    part.show(thrown(2.6), 'lighter');
-    const renderer = { getSize: (size: Vector2) => size.set(height, height) };
+  const [, spot, , stone] = part.object.children as Mesh[];
+  return (seconds: number, width: number, height: number) => {
+    part.show(thrown(seconds), 'lighter');
+    const renderer = { getSize: (size: Vector2) => size.set(width, height) };
     const rest = [new Scene(), cameraAway(20), stone!.geometry, stone!.material, null] as const;
     stone!.onBeforeRender(renderer as unknown as WebGLRenderer, ...(rest as unknown as Rest));
-    return { stone: stone!.scale.x, spot: underStone!.scale.x };
+    return { stone: stone!.scale.x, spot: spot!.scale.x, turned: stone!.rotation.x };
   };
-  const [phone, wall] = [drawn(375), drawn(4000)];
+}
+
+it('widens the spot under the stone as the stone is drawn wider', () => {
+  const drawn = drawnStone();
+  const [phone, wall] = [drawn(2.6, 375, 667), drawn(2.6, 4000, 4000)];
   expect(phone.stone).toBeGreaterThan(wall.stone * 1.5);
   expect(phone.spot / wall.spot).toBeCloseTo(phone.stone / wall.stone);
 });
 
-it('draws the stone wider in a small window only', () => {
-  const camera = cameraAway(20);
-  const place = new Vector3();
-  const width = (height: number) => {
-    const metres = STONE_WIDTH * growthOnScreen(camera, height, place);
-    return (metres * height) / (2 * 20 * Math.tan(Math.PI / 9));
+it('lets the stone grow only once it has left the hand', () => {
+  const drawn = drawnStone();
+  const at = (seconds: number) => drawn(seconds, 667, 375).stone;
+  const full = at(2.6);
+  expect(full).toBeGreaterThan(1.5);
+  expect([at(1), at(2.05)]).toEqual([1, 1]);
+  expect(at(2.3)).toBeGreaterThan(1);
+  expect(at(2.3)).toBeLessThan(full);
+  expect(at(2.5)).toBeCloseTo(full);
+});
+
+it('turns the stone in the air only', () => {
+  const drawn = drawnStone();
+  const [carried, held, early, late, landed, lying] = [0.5, 1.5, 2.1, 2.5, 2.7, 3].map(
+    (seconds) => drawn(seconds, 375, 667).turned,
+  );
+  expect(held).toBe(carried);
+  expect(late).not.toBeCloseTo(early!, 1);
+  expect(lying).toBe(landed);
+});
+
+it('draws the stone at its least width, more on a desk than on a phone', () => {
+  const metresHigh = 2 * 20 * Math.tan(Math.PI / 9);
+  const wide = (width: number, height: number) => {
+    const growth = growthOnScreen(cameraAway(20), new Vector2(width, height), new Vector3());
+    return { growth, pixels: (STONE_WIDTH * growth * height) / metresHigh };
   };
-  expect(width(375)).toBeCloseTo(STONE_LEAST_PX);
-  expect(width(4000)).toBeGreaterThan(STONE_LEAST_PX * 2);
-  expect(growthOnScreen(camera, 4000, place)).toBe(1);
+  expect(wide(375, 667).pixels).toBeCloseTo(STONE_LEAST_PX.phone);
+  expect(wide(667, 375).pixels).toBeCloseTo(STONE_LEAST_PX.phone);
+  expect(wide(1440, 900).pixels).toBeCloseTo(STONE_LEAST_PX.desk);
+  expect(wide(4000, 4000).growth).toBe(1);
 });

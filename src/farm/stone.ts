@@ -17,7 +17,8 @@ import { grain } from './hen-model';
 import { createSpot, flatSquare, softCircle } from './spots';
 import type { SurprisePart } from './surprises';
 
-export const STONE_LEAST_PX = 9;
+export const STONE_LEAST_PX = { phone: 9, desk: 13 };
+const SMALLER_SIDE = { phone: 450, desk: 900 };
 
 const { stands, throws, lands } = STONE_SECONDS;
 const GROWS = { from: throws + 0.1, until: throws + 0.45 };
@@ -81,11 +82,13 @@ function roughStone() {
   return geometry;
 }
 
-export function growthOnScreen(camera: PerspectiveCamera, windowHeight: number, at: Vector3) {
+export function growthOnScreen(camera: PerspectiveCamera, window: Vector2, at: Vector3) {
   const depth = -ONTO_VIEW.copy(at).applyMatrix4(camera.matrixWorldInverse).z;
-  const pixelsWide =
-    (STONE_WIDTH * camera.projectionMatrix.elements[5]! * windowHeight) / 2 / depth;
-  return Math.max(STONE_LEAST_PX / pixelsWide, 1);
+  const pixelsWide = (STONE_WIDTH * camera.projectionMatrix.elements[5]! * window.y) / 2 / depth;
+  const { phone, desk } = STONE_LEAST_PX;
+  const smaller = Math.min(window.x, window.y);
+  const least = phone + (desk - phone) * share(smaller, SMALLER_SIDE.phone, SMALLER_SIDE.desk);
+  return Math.max(least / pixelsWide, 1);
 }
 
 export function createStone(): SurprisePart {
@@ -109,7 +112,7 @@ export function createStone(): SurprisePart {
   let left = 1;
   stone.onBeforeRender = (renderer, _scene, camera) => {
     if (!(camera instanceof PerspectiveCamera)) return;
-    const most = growthOnScreen(camera, renderer.getSize(window).y, place);
+    const most = growthOnScreen(camera, renderer.getSize(window), place);
     const size = (1 + (most - 1) * grown) * left;
     stone.scale.setScalar(size);
     stone.position.y = Math.max(place.y, (STONE_WIDTH / 2) * size);
@@ -146,7 +149,7 @@ export function createStone(): SurprisePart {
       left = 1 - share(seconds, SHRINKS.from, SHRINKS.until);
       stone.visible = left > 0;
       stone.position.copy(place);
-      const turned = (Math.min(seconds, lands) - throws) * TUMBLE;
+      const turned = share(seconds, throws, lands) * (lands - throws) * TUMBLE;
       stone.rotation.set(turned, turned * 0.4, 0);
       dust.show(place, seconds - lands);
       underChild.visible = picture === 'lighter';
