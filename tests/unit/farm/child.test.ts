@@ -190,12 +190,14 @@ it('widens the spot under the stone as the stone is drawn wider', () => {
 it('lets the stone grow only once it has left the hand', () => {
   const drawn = drawnStone();
   const at = (seconds: number) => drawn(seconds, 667, 375).stone;
-  const full = at(2.6);
-  expect(full).toBeGreaterThan(1.5);
+  const full = (seconds: number) => {
+    const { x, y, z } = whereabouts(thrown(seconds)).stone!;
+    return growthOnScreen(cameraAway(20), new Vector2(667, 375), new Vector3(x, y, z));
+  };
   expect([at(1), at(2.05)]).toEqual([1, 1]);
-  expect(at(2.3)).toBeGreaterThan(1);
-  expect(at(2.3)).toBeLessThan(full);
-  expect(at(2.5)).toBeCloseTo(full);
+  expect(at(2.3)).toBeGreaterThan(1.5);
+  expect(at(2.3)).toBeLessThan(full(2.3) - 0.5);
+  expect(at(2.5)).toBeCloseTo(full(2.5));
 });
 
 it('turns the stone in the air only', () => {
