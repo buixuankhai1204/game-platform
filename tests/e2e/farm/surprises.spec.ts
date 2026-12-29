@@ -195,10 +195,34 @@ const keepLevel = (page: Page, level: number) =>
     [SAVE_KEY, JSON.stringify({ level })],
   );
 
+const keepDrawing = (page: Page) =>
+  page.addInitScript(() => {
+    const drawing = Object.getOwnPropertyDescriptors(WebGL2RenderingContext.prototype);
+    Object.assign(window, { drawing });
+  });
+
+const swapDrawing = (page: Page) =>
+  page.evaluate(() => {
+    const kept = window as unknown as { drawing: PropertyDescriptorMap };
+    const { prototype } = WebGL2RenderingContext;
+    const now = Object.getOwnPropertyDescriptors(prototype);
+    Object.defineProperties(prototype, kept.drawing);
+    kept.drawing = now;
+  });
+
+async function pictureOf(page: Page, name: string) {
+  if (!process.env.EVIDENCE_DIR) return;
+  await swapDrawing(page);
+  await nextFrames(page);
+  await evidence(page, name);
+  await swapDrawing(page);
+}
+
 async function openByChance(page: Page, level: number) {
   await keepLevel(page, level);
   await ownFrameClock(page);
-  if (!process.env.EVIDENCE_DIR) await skipDrawing(page);
+  await keepDrawing(page);
+  await skipDrawing(page);
   await page.setViewportSize(PHONE);
   await page.goto(`/?quality=${process.env.EVIDENCE_DIR ? 'full' : 'lighter'}`);
   await loaded(page);
@@ -298,7 +322,7 @@ test('a round lost during a throw moves no hen, and the stone still lands', asyn
   test.slow();
   const problems = watchForProblems(page);
   const lost = await loseDuringThrow(page);
-  await evidence(page, 'lost-during-throw');
+  await pictureOf(page, 'lost-during-throw');
   await frameTakes(page, FAST_MS);
   await slowDownAt(page, STONE_SECONDS.lands + 0.1);
   const landed = await state(page);
