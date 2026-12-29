@@ -57,13 +57,41 @@ it('lets no part of a plant move further than its height allows', () => {
 });
 
 it('gives every plant its bend and place, and every shadow the bend of its plant', () => {
-  for (const mesh of drawn(createNature())) {
-    expect(mesh.geometry.getAttribute('bend')).toBeDefined();
-    expect(mesh.geometry.getAttribute('rooted')).toBeDefined();
-    if (mesh.castShadow) {
-      expect(mesh.customDepthMaterial?.customProgramCacheKey()).toBe('sway');
-    }
+  const meshes = drawn(createNature());
+  for (const { geometry } of meshes) {
+    expect(geometry.getAttribute('bend')).toBeDefined();
+    expect(geometry.getAttribute('rooted')).toBeDefined();
   }
+  const casting = meshes.filter((mesh) => mesh.castShadow);
+  expect(casting.length).toBeGreaterThan(0);
+  for (const { customDepthMaterial } of casting) {
+    expect(customDepthMaterial?.customProgramCacheKey()).toBe('sway');
+  }
+});
+
+it('hands the wind to everything it draws, shadows too', () => {
+  const nature = createNature();
+  const shaders = drawn(nature).flatMap(({ material, customDepthMaterial }) => [
+    compiled(material as Material, ShaderLib.lambert),
+    ...(customDepthMaterial ? [compiled(customDepthMaterial, ShaderLib.depth)] : []),
+  ]);
+  nature.blow({ seconds: 12, gust: 0.5 });
+  for (const { uniforms } of shaders) {
+    expect(uniforms.windSeconds!.value).toBe(12);
+    expect(uniforms.gustSeconds!.value).toBe(0.5);
+  }
+});
+
+it('draws half of the tufts in the lighter picture and all of them again in the full one', () => {
+  const nature = createNature();
+  const tufts = () =>
+    drawn(nature).reduce((sum, mesh) => sum + (mesh instanceof InstancedMesh ? mesh.count : 0), 0);
+  const { tuftsOutside, tuftsInside } = plantGarden();
+  const all = tuftsOutside.length + tuftsInside.length;
+  nature.picture('lighter');
+  expect(tufts()).toBe(all / 2);
+  nature.picture('full');
+  expect(tufts()).toBe(all);
 });
 
 it('keeps every still plant inside the size it was given', () => {
