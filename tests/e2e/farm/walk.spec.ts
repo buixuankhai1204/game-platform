@@ -1,8 +1,18 @@
 import { expect, test, type Page } from '@playwright/test';
-import { FARMER_ROOM, YARD } from '../../../src/logic/hens/rules';
+import { FARMER_ROOM, FARMER_SPEED, YARD } from '../../../src/logic/hens/rules';
 import { FARMER_HALF_WIDTH } from '../../../src/logic/hens/steering';
 import { watchForProblems } from '../support';
-import { evidence, frames, nextFrames, open, skipDrawing, state, type FarmState } from './support';
+import {
+  evidence,
+  frames,
+  hideTab,
+  nextFrames,
+  open,
+  ownFrameClock,
+  skipDrawing,
+  state,
+  type FarmState,
+} from './support';
 
 const PHONE = { width: 375, height: 667 };
 const WIDE = { width: 1440, height: 900 };
@@ -97,6 +107,125 @@ test('a key held when the window loses focus walks no further', async ({ page })
   await expect.poll(async () => (await farmer(page)).screen.x).toBeGreaterThan(start.screen.x);
   await page.evaluate(() => window.dispatchEvent(new Event('blur')));
   await expectStill(page);
+});
+
+const openWithoutDrawing = async (page: Page) => {
+  await ownFrameClock(page);
+  await skipDrawing(page);
+  await page.setViewportSize(PHONE);
+  await open(page);
+};
+
+const startAgain = async (page: Page) => {
+  await page.keyboard.press('p');
+  await page.getByRole('button', { name: 'Start from level 1' }).click();
+  await nextFrames(page);
+};
+
+const SHORT_WALK_METRES = 0.2;
+
+async function walkedSince(page: Page, start: FarmState['farmer']) {
+  await expect
+    .poll(async () => {
+      const { x, z } = await farmer(page);
+      return Math.hypot(x - start.x, z - start.z);
+    })
+    .toBeGreaterThan(SHORT_WALK_METRES);
+  const { farmer: now, milliseconds } = await state(page);
+  return {
+    across: Math.round(now.screen.x - start.screen.x),
+    down: Math.round(now.screen.y - start.screen.y),
+    speed: Math.hypot(now.x - start.x, now.z - start.z) / (milliseconds / 1000),
+  };
+}
+
+const LETTER_WALKS = [
+  { codes: ['KeyW'], across: 0, down: -1 },
+  { codes: ['KeyA'], across: -1, down: 0 },
+  { codes: ['KeyS'], across: 0, down: 1 },
+  { codes: ['KeyD'], across: 1, down: 0 },
+  { codes: ['KeyW', 'KeyD'], across: 1, down: -1 },
+  { codes: ['KeyS', 'KeyA'], across: -1, down: 1 },
+];
+
+test('W, A, S and D walk him on the screen as the arrows do, upright and sideways', async ({
+  page,
+}) => {
+  const problems = watchForProblems(page);
+  await openWithoutDrawing(page);
+  for (const size of [PHONE, { width: 667, height: 375 }]) {
+    await page.setViewportSize(size);
+    await expect.poll(async () => (await state(page)).width).toBe(size.width);
+    for (const { codes, across, down } of LETTER_WALKS) {
+      await startAgain(page);
+      const start = await farmer(page);
+      for (const code of codes) await page.keyboard.down(code);
+      const walked = await walkedSince(page, start);
+      for (const code of codes) await page.keyboard.up(code);
+      const way = { across: Math.sign(walked.across), down: Math.sign(walked.down) };
+      expect(way, codes.join('+')).toEqual({ across, down });
+      expect(walked.speed).toBeCloseTo(FARMER_SPEED);
+    }
+  }
+  await startAgain(page);
+  const start = await farmer(page);
+  await page.evaluate(() => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW', key: 'z' }));
+  });
+  expect((await walkedSince(page, start)).down).toBeLessThan(0);
+  expect(problems).toEqual([]);
+});
+
+async function expectWalkingLeft(page: Page) {
+  await nextFrames(page);
+  const before = await farmer(page);
+  await expect.poll(async () => (await farmer(page)).screen.x).toBeLessThan(before.screen.x);
+}
+
+test('held keys count one by one, not with modifiers, and are forgotten', async ({ page }) => {
+  const problems = watchForProblems(page);
+  await openWithoutDrawing(page);
+  await nextFrames(page);
+  const start = await farmer(page);
+  await page.evaluate(() => {
+    for (const modifier of ['ctrlKey', 'altKey', 'metaKey']) {
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyA', [modifier]: true }));
+    }
+  });
+  await expectStill(page);
+  expect(await farmer(page)).toEqual(start);
+
+  await page.keyboard.down('ArrowLeft');
+  await page.keyboard.down('KeyA');
+  await page.keyboard.up('ArrowLeft');
+  await expectWalkingLeft(page);
+  await page.keyboard.down('ArrowLeft');
+  await page.keyboard.up('KeyA');
+  await expectWalkingLeft(page);
+  await page.keyboard.up('ArrowLeft');
+  await expectStill(page);
+
+  const forgetters = [
+    async () => {
+      await page.keyboard.press('p');
+      await page.keyboard.press('p');
+    },
+    async () => {
+      await hideTab(page, true);
+      await hideTab(page, false);
+      await page.keyboard.press('p');
+    },
+    () => page.evaluate(() => window.dispatchEvent(new Event('blur'))),
+  ];
+  for (const forgetHeldKeys of forgetters) {
+    await startAgain(page);
+    await page.keyboard.down('KeyA');
+    await expectWalkingLeft(page);
+    await forgetHeldKeys();
+    await expectStill(page);
+    await page.keyboard.up('KeyA');
+  }
+  expect(problems).toEqual([]);
 });
 
 const watchCloseness = (page: Page) =>
