@@ -38,3 +38,7 @@ jobs:
           PR_BODY: ${{ github.event.pull_request.body }}
           PR_HEAD: ${{ github.head_ref }}
           PR_DRAFT: ${{ github.event.pull_request.draft }}
+      - if: startsWith(github.head_ref, 'epic/') && !github.event.pull_request.draft
+        run: python3 scripts/evidence.py check --epic "${PR_HEAD#epic/}"
+        env:
+          PR_HEAD: ${{ github.head_ref }}

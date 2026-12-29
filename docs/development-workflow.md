@@ -46,7 +46,8 @@ reads `src/scenes/` only.
 | a level loads and can be won, assets are credited | `npm run check:assets` |
 | the scene diagram matches the code | `npm run check:scenes` |
 | a PR description is complete | `scripts/check-pr-body.py`, run by `merge-task.py`, and in CI for PRs into `main` |
-| no merge with an open finding, stale check or missing screenshot | `scripts/merge-task.py` |
+| no merge with an open finding or stale check | `scripts/merge-task.py` |
+| every declared screenshot is there before an epic goes into `main` | `scripts/evidence.py`, in `/epic-run` and CI |
 | CI is green before a merge into `main`; task PRs into an epic branch do not wait for it | `scripts/merge-task.py`, `ci.yml` |
 | who may merge | `scripts/pr-risk.py`, read from `origin/main` so a PR cannot lower its own risk |
 

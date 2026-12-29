@@ -18,10 +18,6 @@
 |---|---|
 | <criterion> | <test name or screenshot> |
 
-## Evidence
-
-<Each Evidence name with its image, or "none" and why.>
-
 ## Verification
 
 | Check | Result |
