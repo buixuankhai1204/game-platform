@@ -101,15 +101,28 @@ export const skipDrawing = (page: Page) =>
 export const holdDrawing = (page: Page) =>
   page.addInitScript(() => {
     Object.assign(window, { drawing: false });
+    const gl = WebGL2RenderingContext.prototype;
+    const { bindFramebuffer, readPixels } = gl;
+    let offScreen = false;
+    let loading = true;
+    gl.bindFramebuffer = function (where, target) {
+      if (where !== this.READ_FRAMEBUFFER) offScreen = loading && target !== null;
+      bindFramebuffer.call(this, where, target);
+    };
+    gl.readPixels = function (...given: unknown[]) {
+      loading = offScreen = false;
+      readPixels.apply(this, given as Parameters<typeof readPixels>);
+    };
     for (const draw of [
       'drawArrays',
       'drawElements',
       'drawArraysInstanced',
       'drawElementsInstanced',
     ] as const) {
-      const real = WebGL2RenderingContext.prototype[draw] as (...given: number[]) => void;
-      WebGL2RenderingContext.prototype[draw] = function (this: unknown, ...given: number[]) {
-        if ((window as unknown as { drawing: boolean }).drawing) real.apply(this, given);
+      const real = gl[draw] as (...given: number[]) => void;
+      gl[draw] = function (this: unknown, ...given: number[]) {
+        const { drawing } = window as unknown as { drawing: boolean };
+        if (drawing || offScreen) real.apply(this, given);
       };
     }
   });
