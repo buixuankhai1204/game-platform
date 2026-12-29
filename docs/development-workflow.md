@@ -40,14 +40,15 @@ reads `src/scenes/` only.
 | Rule | Enforced by |
 |---|---|
 | no push to `main`, force-push or admin merge | deny rules in `.claude/settings.json` |
-| lint, format, types, assets and scenes pass before a commit | `hooks/pre-commit-check.py`, then CI |
+| lint, format, types, assets and scenes pass before a commit | `hooks/pre-commit-check.py`, the verifier, then CI before `main` |
 | common removed Phaser 3 calls | `hooks/phaser-v3-check.sh`; the full list is in Phaser's skills |
 | rules stay out of scenes and views | ESLint: `src/logic` cannot import Phaser, Three.js, `src/scenes/` or `src/farm/` |
 | a level loads and can be won, assets are credited | `npm run check:assets` |
 | the scene diagram matches the code | `npm run check:scenes` |
-| a PR description is complete | `scripts/check-pr-body.py`, in CI for `issue/`, `task/`, `epic/` |
-| no merge with an open finding, stale check or missing screenshot | `scripts/merge-task.py` |
-| no merge onto a red epic branch, except its fix with `--fixes-base` | `scripts/merge-task.py` |
+| a PR description is complete | `scripts/check-pr-body.py`, run by `merge-task.py`, and in CI for PRs into `main` |
+| no merge with an open finding or stale check | `scripts/merge-task.py` |
+| every declared screenshot is there before an epic goes into `main` | `scripts/evidence.py`, in `/epic-run` and CI |
+| CI is green before a merge into `main`; task PRs into an epic branch do not wait for it | `scripts/merge-task.py`, `ci.yml` |
 | who may merge | `scripts/pr-risk.py`, read from `origin/main` so a PR cannot lower its own risk |
 
 An epic runs as much side by side as it safely can. A task that waits for another still starts on the files

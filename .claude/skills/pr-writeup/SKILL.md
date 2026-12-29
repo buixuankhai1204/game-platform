@@ -12,8 +12,8 @@ something is in none of them, say it is unknown.
 - **What changed** is what a player or developer will notice, not file names.
 - **Flow diagram**: Mermaid of the changed flow, or "No runtime flow changes."
 - **Verification**: exact commands with counts. Anything not run is named with the reason.
-- **Evidence**: screenshots for anything a player sees. Commit them under
-  `docs/epics/<id>/evidence/` and link them at the head commit.
+- **Evidence**: only for an epic going into `main`: a screenshot of everything a player sees, committed under
+  `docs/epics/<id>/evidence/` and linked at the head commit. A task PR needs none.
 - Plain words, no praise, no template text left. End with this session's attribution line.
 
 Templates: `templates/issue-pr.md` (`issue/`), `task-pr.md` (`task/`), `epic-pr.md` (`epic/`). Other

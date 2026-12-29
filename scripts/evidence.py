@@ -10,18 +10,27 @@ MAGIC = {".png": b"\x89PNG", ".jpg": b"\xff\xd8\xff"}
 
 def declared(tasks_md, task):
     section = re.search(rf"(?ms)^## {re.escape(task)}\b.*?(?=^## |\Z)", tasks_md)
-    line = section and re.search(r"(?m)^- \*\*Evidence:\*\*(.*)$", section.group(0))
+    line = section and re.search(r"(?ms)^- \*\*Evidence:\*\*(.*?)(?=^- |^#|^$|\Z)", section.group(0))
     if not line:
         return None
     return [n for n in re.findall(r"`([^`]+)`", line.group(1)) if n != "none"]
 
 
-def problems(folder, names):
+def task_ids(tasks_md):
+    return re.findall(r"(?m)^## (T\d+[a-z]?)\b", tasks_md)
+
+
+def pictures(folder):
+    return sorted(p.stem for p in folder.glob("*") if p.suffix in MAGIC)
+
+
+def problems(folders, names):
     found = []
     for name in names:
-        image = next((folder / f"{name}{ext}" for ext in MAGIC if (folder / f"{name}{ext}").is_file()), None)
+        places = (folder / f"{name}{ext}" for folder in folders for ext in MAGIC)
+        image = next((place for place in places if place.is_file()), None)
         if not image:
-            found.append(f"{name}: no screenshot in {folder}")
+            found.append(f"{name}: no screenshot in {folders[0]}")
         elif not image.read_bytes().startswith(MAGIC[image.suffix]):
             found.append(f"{name}: not a {image.suffix} image")
         elif image.stat().st_size > MAX_BYTES:
@@ -30,20 +39,28 @@ def problems(folder, names):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Check that a task's declared screenshots exist.")
+    parser = argparse.ArgumentParser(description="Check the declared screenshots of a whole epic, or of one task.")
     parser.add_argument("command", choices=["check"])
     parser.add_argument("--epic", required=True)
-    parser.add_argument("--task", required=True)
+    parser.add_argument("--task", help="one task; without it, every task of the epic")
+    parser.add_argument("--present", action="store_true", help="check only the pictures that are there, as during a task")
     parser.add_argument("--root", default=".")
     args = parser.parse_args()
     base = Path(args.root) / "docs/epics" / args.epic
-    names = declared((base / "tasks.md").read_text(encoding="utf-8"), args.task)
-    if names is None:
-        sys.exit(f"{args.task} has no Evidence line in tasks.md")
-    found = problems(base / "evidence" / args.task, names)
+    tasks_md = (base / "tasks.md").read_text(encoding="utf-8")
+    found = []
+    for task in [args.task] if args.task else task_ids(tasks_md):
+        folder = base / "evidence" / task
+        names = pictures(folder) if args.present else declared(tasks_md, task)
+        if names is None:
+            found.append(f"{task} has no Evidence line in tasks.md")
+            continue
+        missing = problems([folder] if args.present else [base / "evidence", folder], names)
+        found += [f"{task}: {problem}" for problem in missing]
+        if not missing:
+            print(f"{task}: {len(names)} screenshots present")
     if found:
         sys.exit("\n".join(found))
-    print(f"{args.task}: {len(names)} screenshots present")
 
 
 if __name__ == "__main__":

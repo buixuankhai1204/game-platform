@@ -61,7 +61,7 @@ def placeholders(body):
 
 def declares_evidence(head):
     parts = head.split("/")
-    if len(parts) < 2 or parts[0] not in ("epic", "task"):
+    if len(parts) < 2 or parts[0] != "epic":
         return False
     tasks = Path("docs/epics") / parts[1] / "tasks.md"
     return tasks.is_file() and "**Evidence:**" in tasks.read_text(encoding="utf-8")
@@ -107,7 +107,7 @@ def main():
         print("Approve the spec with /epic-run <epic id> in Claude Code instead of marking this PR ready or")
         print("merging it: the agents build the epic on this branch and merge the PR when it is done.")
         return 1
-    if kind in ("task", "epic") and declares_evidence(head):
+    if kind == "epic" and declares_evidence(head):
         required = [*required, "Evidence"]
     for h in required:
         if h.lower() not in present:
