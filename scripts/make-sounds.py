@@ -46,6 +46,30 @@ def wood(seconds, pitch):
     return samples
 
 
+def thud(seconds, noise):
+    samples, phase, low = [], 0.0, 0.0
+    count = int(seconds * RATE)
+    for i in range(count):
+        time = i / RATE
+        phase += 2 * math.pi * (95 + 190 * math.exp(-time * 28)) / RATE
+        low += 0.16 * (noise.uniform(-1, 1) - low)
+        body = math.sin(phase) * math.exp(-time * 20) + 1.6 * low * math.exp(-time * 45)
+        samples.append(min(1, time / 0.003) * min(1, (count - i) / (0.02 * RATE)) * body)
+    return samples
+
+
+def wind(seconds, calm, strong, noise):
+    samples, low, band = [], 0.0, 0.0
+    count = int(seconds * RATE)
+    for i in range(count):
+        swell = math.sin(math.pi * (i / count) ** 0.8) ** 2
+        cutoff = 2 * math.sin(math.pi * (calm + (strong - calm) * swell) / RATE)
+        low += cutoff * band
+        band += cutoff * (noise.uniform(-1, 1) - low - 0.45 * band)
+        samples.append(swell * (0.5 * band + low))
+    return samples
+
+
 def mix(seconds, peak, parts):
     total = [0.0] * int(seconds * RATE)
     for start, loudness, samples in parts:
@@ -79,7 +103,30 @@ def lose():
     ])
 
 
-SOUNDS = {"pick": pick, "win": win, "lose": lose}
+def stone():
+    noise = random.Random(4)
+    return mix(0.84, 0.7, [
+        (0.0, 1.0, thud(0.26, noise)),
+        (0.2, 0.6, voice(0.1, (520, 800, 450), 0.35, 0.6, noise)),
+        (0.34, 0.75, voice(0.12, (600, 930, 480), 0.4, 0.6, noise)),
+        (0.45, 0.5, voice(0.1, (480, 740, 420), 0.35, 0.6, noise)),
+        (0.58, 0.8, voice(0.24, (620, 980, 430), 0.45, 0.7, noise)),
+    ])
+
+
+def gust():
+    return mix(0.9, 0.6, [(0.0, 1.0, wind(0.9, 260, 800, random.Random(5)))])
+
+
+def bird():
+    noise = random.Random(6)
+    return mix(0.84, 0.6, [
+        (0.0, 0.7, voice(0.2, (1900, 2350, 2000), 0.35, 0.12, noise)),
+        (0.24, 1.0, voice(0.58, (2000, 2400, 1750), 0.45, 0.15, noise)),
+    ])
+
+
+SOUNDS = {"pick": pick, "win": win, "lose": lose, "stone": stone, "gust": gust, "bird": bird}
 
 
 def write(path, samples):
