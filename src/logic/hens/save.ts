@@ -68,10 +68,20 @@ export function writeSave(store: () => Store, save: Save): boolean {
   }
 }
 
-export function changeSave(store: () => Store, held: Save, change: Partial<Save>): Save {
+function latest(store: () => Store, held: Save): Save {
   const stored = readSave(store, held);
+  return writeSave(store, stored) ? stored : { ...held, bests: stored.bests };
+}
+
+export function changeSave(store: () => Store, held: Save, change: Partial<Save>): Save {
+  const stored = latest(store, held);
   const bests = fasterBests(stored.bests, change.bests ?? {});
   const save = { ...stored, ...change, bests };
   writeSave(store, save);
   return save;
+}
+
+export function keepWin(store: () => Store, held: Save, reached: number, bests: Bests): Save {
+  const level = Math.max(latest(store, held).level, reached);
+  return changeSave(store, held, { level, bests });
 }

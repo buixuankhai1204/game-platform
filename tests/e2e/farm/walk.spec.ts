@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
-import { YARD } from '../../../src/logic/hens/rules';
+import { FARMER_ROOM, YARD } from '../../../src/logic/hens/rules';
 import { FARMER_HALF_WIDTH } from '../../../src/logic/hens/steering';
 import { watchForProblems } from '../support';
-import { evidence, open, state } from './support';
+import { evidence, frames, nextFrames, open, skipDrawing, state, type FarmState } from './support';
 
 const PHONE = { width: 375, height: 667 };
 const WIDE = { width: 1440, height: 900 };
@@ -15,19 +15,32 @@ const offBy = (page: Page, to: { x: number; y: number }) => async () => {
 };
 
 async function expectStill(page: Page) {
-  const frames = () =>
-    page.evaluate(
-      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
-    );
-  await frames();
+  await nextFrames(page);
   const before = await farmer(page);
-  await frames();
+  await nextFrames(page);
   expect(await farmer(page)).toEqual(before);
 }
 
-for (const [size, name, length] of [
-  [PHONE, 'walk-375', YARD.length],
-  [WIDE, 'walk-wide', YARD.width],
+const BEFORE_ANY_HEN_PX = 10;
+
+const watchFirstStretch = (page: Page, fromY: number) =>
+  page.evaluate((below) => {
+    new MutationObserver((_, observer) => {
+      const { farmer }: FarmState = JSON.parse(document.body.dataset.state!);
+      if (farmer.screen.y >= below) return;
+      Object.assign(window, { early: farmer.screen });
+      observer.disconnect();
+    }).observe(document.body, { attributeFilter: ['data-state'] });
+  }, fromY - BEFORE_ANY_HEN_PX);
+
+const firstStretch = async (page: Page) => {
+  const seen = await page.waitForFunction(() => (window as unknown as { early?: object }).early);
+  return (await seen.jsonValue()) as { x: number; y: number };
+};
+
+for (const [size, name, axis, length] of [
+  [PHONE, 'walk-375', 'z', YARD.length],
+  [WIDE, 'walk-wide', 'x', YARD.width],
 ] as const) {
   test(`the up arrow walks up the screen to the fence, ${name}`, async ({ page }) => {
     const problems = watchForProblems(page);
@@ -35,14 +48,15 @@ for (const [size, name, length] of [
     await open(page);
     const { farmer: start, hens } = await state(page);
     expect(hens).toHaveLength(5);
+    await watchFirstStretch(page, start.screen.y);
     await page.keyboard.down('ArrowUp');
-    await expect.poll(async () => (await farmer(page)).screen.y).toBeLessThan(start.screen.y - 30);
+    const early = await firstStretch(page);
+    expect(Math.abs(early.x - start.screen.x)).toBeLessThan(1);
     await evidence(page, name);
     await expect
-      .poll(async () => Math.hypot((await farmer(page)).x, (await farmer(page)).z))
-      .toBeCloseTo(length / 2 - FARMER_HALF_WIDTH);
+      .poll(async () => (await farmer(page))[axis])
+      .toBeCloseTo(FARMER_HALF_WIDTH - length / 2);
     await expectStill(page);
-    expect(Math.abs((await farmer(page)).screen.x - start.screen.x)).toBeLessThan(1);
     expect(problems).toEqual([]);
   });
 }
@@ -83,4 +97,76 @@ test('a key held when the window loses focus walks no further', async ({ page })
   await expect.poll(async () => (await farmer(page)).screen.x).toBeGreaterThan(start.screen.x);
   await page.evaluate(() => window.dispatchEvent(new Event('blur')));
   await expectStill(page);
+});
+
+const watchCloseness = (page: Page) =>
+  page.evaluate(() => {
+    const seen = { closest: Infinity };
+    Object.assign(window, { seen });
+    new MutationObserver(() => {
+      const { farmer, hens }: FarmState = JSON.parse(document.body.dataset.state!);
+      for (const hen of hens) {
+        seen.closest = Math.min(seen.closest, Math.hypot(hen.x - farmer.x, hen.z - farmer.z));
+      }
+    }).observe(document.body, { attributeFilter: ['data-state'] });
+  });
+
+const closest = (page: Page) =>
+  page.evaluate(() => (window as unknown as { seen: { closest: number } }).seen.closest);
+
+const away = async (page: Page, id: number) => {
+  const { farmer, hens } = await state(page);
+  return Math.hypot(hens[id]!.x - farmer.x, hens[id]!.z - farmer.z);
+};
+
+const TOUCHING = FARMER_ROOM + 0.15;
+const PUSHED_FRAMES = 20;
+const HENS_WALKED_AT = [0, 1];
+
+const walkAt = (page: Page, id: number) =>
+  page.waitForFunction(
+    ({ id, touching, frames }) => {
+      const { side, farmer, hens }: FarmState = JSON.parse(document.body.dataset.state!);
+      const x = hens[id]!.x - farmer.x;
+      const z = hens[id]!.z - farmer.z;
+      const held = window as unknown as { pushed?: number };
+      held.pushed = (held.pushed ?? 0) + (Math.hypot(x, z) < touching ? 1 : 0);
+      const done = held.pushed >= frames;
+      if (done) held.pushed = 0;
+      const wanted =
+        side === 'short'
+          ? { ArrowLeft: -x, ArrowRight: x, ArrowUp: -z, ArrowDown: z }
+          : { ArrowLeft: z, ArrowRight: -z, ArrowUp: -x, ArrowDown: x };
+      for (const [code, distance] of Object.entries(wanted)) {
+        const type = !done && distance > 0.1 ? 'keydown' : 'keyup';
+        window.dispatchEvent(new KeyboardEvent(type, { code }));
+      }
+      return done;
+    },
+    { id, touching: TOUCHING, frames: PUSHED_FRAMES },
+  );
+
+test('walking at a hen by key or by finger, the farmer never stands in her', async ({ page }) => {
+  test.slow();
+  const problems = watchForProblems(page);
+  await page.setViewportSize(PHONE);
+  if (!process.env.EVIDENCE_DIR) await skipDrawing(page);
+  await open(page, process.env.EVIDENCE_DIR ? 'full' : 'lighter');
+  await watchCloseness(page);
+  for (const id of HENS_WALKED_AT) await walkAt(page, id);
+  await evidence(page, 'round-a-hen');
+
+  await page.mouse.move(0, PHONE.height - 1);
+  await page.mouse.down();
+  for (const id of HENS_WALKED_AT) {
+    await expect(async () => {
+      const { screen } = (await state(page)).hens[id]!;
+      await page.mouse.move(screen.x, screen.y);
+      expect(await away(page, id)).toBeLessThan(TOUCHING);
+    }).toPass({ intervals: [50] });
+    await frames(page, PUSHED_FRAMES / 2);
+  }
+  await page.mouse.up();
+  expect(await closest(page)).toBeGreaterThanOrEqual(FARMER_ROOM - 1e-9);
+  expect(problems).toEqual([]);
 });

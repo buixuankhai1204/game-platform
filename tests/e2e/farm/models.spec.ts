@@ -31,7 +31,7 @@ async function closeUp(page: Page, name: string, { screen }: Placed, width = 200
 
 const holdDrawing = (page: Page) =>
   page.addInitScript(() => {
-    Object.assign(window, { drawing: true });
+    Object.assign(window, { drawing: false });
     for (const draw of [
       'drawArrays',
       'drawElements',
@@ -71,6 +71,7 @@ test.describe('close up', () => {
       Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     });
     await ownFrameClock(page);
+    await page.addInitScript(() => Object.assign(window, { frameMs: 0 }));
     await holdDrawing(page);
     await open(page, 'full');
     const side = await page.evaluate(

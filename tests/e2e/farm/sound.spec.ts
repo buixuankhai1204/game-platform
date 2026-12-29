@@ -10,6 +10,7 @@ import {
   loaded,
   open,
   ownFrameClock,
+  pickByKeys,
   skipDrawing,
   state,
   walkByKeys,
@@ -122,8 +123,8 @@ test('a first pick is heard and throws feathers that are soon gone', async ({ pa
   expect((await state(page)).feathers).toBe(0);
   expect(await heard(page)).toMatchObject({ started: 1, stopped: 1 });
 
-  await walkUpTo(page, 1);
   await page.waitForTimeout(PICK_GAP_SECONDS * 1000);
+  await walkUpTo(page, 1);
   await frameTakes(page, STILL_MS);
   await pickRinged(page);
   await page.keyboard.press('p');
@@ -224,6 +225,67 @@ test('an older tab changes only what it must in the saved game', async ({ page }
   await page.getByRole('button', { name: 'Start from level 1' }).click();
   await expect.poll(() => soundOn(page)).toBe(true);
   expect(await kept(page)).toEqual({ level: 1, bests: {}, sound: true });
+  expect(problems).toEqual([]);
+});
+
+test('a win in an older tab does not lower the level kept', async ({ page }) => {
+  test.slow();
+  const problems = watchForProblems(page);
+  await skipDrawing(page);
+  await open(page);
+  await page.evaluate(
+    (key) => localStorage.setItem(key, '{"level":9,"bests":{},"sound":true}'),
+    SAVE_KEY,
+  );
+  for (const { id } of (await state(page)).hens) await pickByKeys(page, id);
+  await expect.poll(() => named(page)).toBe('Won');
+  expect((await kept(page)).level).toBe(9);
+  expect(problems).toEqual([]);
+});
+
+for (const elsewhere of [false, true]) {
+  const choice = elsewhere ? 'on' : 'off';
+  test(`a win here is heard as sound turned ${choice} in another tab says`, async ({ page }) => {
+    test.slow();
+    const problems = watchForProblems(page);
+    await openWithSounds(page);
+    if (elsewhere) await page.keyboard.press('m');
+    await expect.poll(() => soundOn(page)).toBe(!elsewhere);
+    await page.evaluate(
+      ([key, sound]) => localStorage.setItem(key!, `{"level":1,"bests":{},"sound":${sound}}`),
+      [SAVE_KEY, String(elsewhere)],
+    );
+    for (const { id } of (await state(page)).hens) await pickByKeys(page, id);
+    await expect.poll(() => named(page)).toBe('Won');
+    await expect.poll(() => soundOn(page)).toBe(elsewhere);
+    const { started } = await heard(page);
+    await expect(async () => {
+      await page.keyboard.press('Space');
+      expect((await state(page)).level).toBe(2);
+    }).toPass();
+    await walkUpAndTap(page);
+    expect((await heard(page)).started).toBe(started + Number(elsewhere));
+    expect(problems).toEqual([]);
+  });
+}
+
+test('sound turned off stays off when storage refuses to save', async ({ page }) => {
+  const problems = watchForProblems(page);
+  await page.addInitScript((key) => {
+    localStorage.setItem(key, '{"level":2,"bests":{},"sound":true}');
+    Storage.prototype.setItem = () => {
+      throw new Error('QuotaExceededError');
+    };
+  }, SAVE_KEY);
+  await skipDrawing(page);
+  await open(page);
+  await page.keyboard.press('m');
+  await expect.poll(() => soundOn(page)).toBe(false);
+  await page.keyboard.press('p');
+  await page.getByRole('button', { name: 'Start from level 1' }).click();
+  await expect.poll(() => named(page)).toBe('Playing');
+  await frames(page, 3);
+  expect(await soundOn(page)).toBe(false);
   expect(problems).toEqual([]);
 });
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   changeSave,
+  keepWin,
   readSave,
   SAVE_KEY,
   writeSave,
@@ -109,5 +110,28 @@ describe('what is kept', () => {
       expect(readSave(store)).toEqual({ level: 1, bests: {}, sound: true });
       expect(writeSave(store, { level: 2, bests: {}, sound: true })).toBe(false);
     }
+  });
+
+  it('keeps the higher level when a slower tab wins', () => {
+    const store = memory('{"level":9,"bests":{"1":500}}');
+    const held = { level: 1, bests: {}, sound: true };
+    expect(keepWin(store, held, 2, { 1: 900 })).toEqual({ ...held, level: 9, bests: { 1: 500 } });
+    expect(readSave(store).level).toBe(9);
+    expect(keepWin(store, held, 10, {}).level).toBe(10);
+  });
+
+  it('still starts again from level 1 below the level kept', () => {
+    const store = memory('{"level":9}');
+    changeSave(store, { level: 9, bests: {}, sound: true }, { level: 1 });
+    expect(readSave(store).level).toBe(1);
+  });
+
+  it('lets this tab win over storage that reads but refuses writes', () => {
+    const full = (): Store => ({ getItem: () => '{"level":9,"sound":true}', setItem: refuse });
+    let held = readSave(full);
+    held = changeSave(full, held, { sound: false });
+    held = changeSave(full, held, { level: 1 });
+    expect(held).toMatchObject({ level: 1, sound: false });
+    expect(keepWin(full, held, 2, {})).toMatchObject({ level: 2, sound: false });
   });
 });
