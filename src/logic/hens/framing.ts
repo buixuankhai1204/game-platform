@@ -29,6 +29,7 @@ const NEAREST = 7;
 const FARTHEST = 200;
 const LARGEST_SHIFT = 3;
 const HALVINGS = 40;
+const STEP_BACK = { from: 480, whole: 720, times: 1.2 };
 
 const AXES = {
   short: { right: { x: 1, z: 0 }, back: { x: 0, z: 1 } },
@@ -58,6 +59,12 @@ const isWide = (width: number, height: number) => width > height;
 
 export function keptClear(width: number, height: number): number {
   return isWide(width, height) ? HUD_BAR_PX : HUD_BAR_PX + HUD_STRIP_PX;
+}
+
+function stepBack(width: number, height: number): number {
+  const { from, whole, times } = STEP_BACK;
+  const share = (Math.min(width, height) - from) / (whole - from);
+  return 1 + (times - 1) * Math.max(0, Math.min(1, share));
 }
 
 export function frame(width: number, height: number, barHeight: number): Framing {
@@ -92,11 +99,12 @@ export function frame(width: number, height: number, barHeight: number): Framing
       return top + bottom > limit.top + limit.bottom;
     });
 
-  const distance = halve(NEAREST, FARTHEST, (candidate) => {
+  const closest = halve(NEAREST, FARTHEST, (candidate) => {
     const { x, top, bottom } = bounds(candidate, centred(candidate));
     return x <= limit.x && top - bottom <= limit.top - limit.bottom;
   });
 
+  const distance = closest * stepBack(width, height);
   const shift = centred(distance);
   const target = { x: back.x * shift, y: 0, z: back.z * shift };
   const along = distance * Math.cos(ELEVATION);

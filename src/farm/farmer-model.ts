@@ -1,16 +1,21 @@
 import {
   Color,
   CylinderGeometry,
+  Euler,
   Group,
   LatheGeometry,
   Mesh,
   MeshStandardMaterial,
+  PointLight,
+  Quaternion,
   SRGBColorSpace,
+  TorusGeometry,
   Vector2,
   type BufferGeometry,
   type Texture,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import type { Light } from '../logic/hens/daylight';
 import { bend, farmerPose } from '../logic/hens/gait';
 import { ball, grain, loft, paint, pattern, type Ring } from './hen-model';
 
@@ -36,6 +41,14 @@ const BAND = new Color(0x8e2f22);
 const THIGH = 0.39;
 const SHIN = 0.39;
 const ANKLE = 0.08;
+const ARMS_OUT = 0.14;
+
+const IRON = new Color(0x3a3029);
+const LANTERN_LIGHT = { reach: 4, decay: 0.7, height: 0.12, ahead: 0.12 };
+const GLASS_BRIGHTNESS = 2.4;
+const HAND = { y: -0.29, z: 0.01 };
+const LANTERN_ARM = { out: 0.42, share: 0.45, bent: -0.5 };
+const LANTERN_SWING = { along: 0.7, across: 0.25 };
 
 const check = (u: number, v: number) => {
   const dark = (Math.floor(u * 4) % 2) + (Math.floor(v * 4) % 2);
@@ -205,11 +218,46 @@ export function createFarmer() {
     );
     elbow.position.y = -0.25;
     shoulder.position.set(side * 0.205, 0.39, 0);
-    shoulder.rotation.z = side * 0.14;
+    shoulder.rotation.z = side * ARMS_OUT;
     shoulder.add(elbow);
     torso.add(shoulder);
     return { shoulder, elbow };
   });
+
+  const glowing = cloth.clone();
+  glowing.color.set(0x000000);
+  glowing.emissiveIntensity = GLASS_BRIGHTNESS;
+  const glass = mesh([ball([0, -0.19, 0], [0.066, 0.088, 0.066], WHITE)], glowing);
+  const iron = (width: number, height: number, y: number) =>
+    paint(new CylinderGeometry(width * 0.85, width, height, 12).translate(0, y, 0), IRON);
+  const hoop = (radius: number, thickness: number) =>
+    paint(new TorusGeometry(radius, thickness, 5, 14), IRON);
+  const frame = mesh([
+    iron(0.072, 0.03, -0.275),
+    iron(0.038, 0.035, -0.095),
+    hoop(0.066, 0.005)
+      .rotateX(Math.PI / 2)
+      .translate(0, -0.125, 0),
+    hoop(0.045, 0.006).translate(0, -0.035, 0),
+    ...[0, 1, 2, 3].map((corner) =>
+      paint(
+        new CylinderGeometry(0.005, 0.005, 0.15, 5)
+          .translate(0.067, -0.2, 0)
+          .rotateY((corner * Math.PI) / 2 + Math.PI / 4),
+        IRON,
+      ),
+    ),
+  ]);
+  const lantern = new Group().add(glass, frame);
+  lantern.visible = false;
+  const lanternLight = new PointLight(0xffffff, 0, LANTERN_LIGHT.reach, LANTERN_LIGHT.decay);
+  lanternLight.position.set(0, LANTERN_LIGHT.height, LANTERN_LIGHT.ahead);
+  const hanging = new Group().add(lantern, lanternLight);
+  hanging.position.set(0, HAND.y, HAND.z);
+  arms[0]!.elbow.add(hanging);
+  const held = new Quaternion();
+  const swinging = new Quaternion();
+  const swing = new Euler();
 
   const legs = [1, -1].map((side) => {
     const thigh = new Group().add(mesh([limb(THIGH, 0.076, 0.062, DENIM)]));
@@ -250,6 +298,12 @@ export function createFarmer() {
   const object = new Group().add(hips);
   return {
     object,
+    light({ lantern: { colour, strength } }: Light) {
+      lanternLight.color.set(colour);
+      lanternLight.intensity = strength;
+      glowing.emissive.set(colour);
+      lantern.visible = strength > 0;
+    },
     show({ x, z, heading, walked, effort }: FarmerLook) {
       const pose = farmerPose(walked, effort);
       object.position.set(x, 0, z);
@@ -265,9 +319,17 @@ export function createFarmer() {
         boot.rotation.x = -hip - knee + lift * 2;
       });
       arms.forEach(({ shoulder, elbow }, i) => {
-        shoulder.rotation.x = pose.arms[i]!;
-        elbow.rotation.x = -0.15 - effort * 0.9;
+        const carrying = lantern.visible && i === 0;
+        const { out, share, bent } = LANTERN_ARM;
+        shoulder.rotation.x = pose.arms[i]! * (carrying ? share : 1);
+        shoulder.rotation.z = carrying ? out : (i === 0 ? 1 : -1) * ARMS_OUT;
+        elbow.rotation.x = carrying ? bent : -0.15 - effort * 0.9;
       });
+      const { shoulder, elbow } = arms[0]!;
+      held.copy(torso.quaternion).multiply(shoulder.quaternion).multiply(elbow.quaternion);
+      const step = pose.arms[0]!;
+      swing.set(step * LANTERN_SWING.along, 0, step * LANTERN_SWING.across);
+      hanging.quaternion.copy(held.invert()).multiply(swinging.setFromEuler(swing));
     },
   };
 }

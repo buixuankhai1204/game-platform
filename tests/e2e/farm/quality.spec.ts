@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
+import { SAVE_KEY } from '../../../src/logic/hens/save';
+import { plantGarden } from '../../../src/logic/hens/planting';
 import { HEN_SPEED_LIMIT } from '../../../src/logic/hens/rules';
 import { watchForProblems } from '../support';
 import {
@@ -16,6 +18,7 @@ import {
 } from './support';
 
 const SLOW_FRAME_MS = 100;
+const LEVEL_UNLIKE_THE_GARDEN = 4;
 
 test.use({ viewport: { width: 375, height: 667 }, deviceScaleFactor: 2, hasTouch: true });
 test.beforeEach(({ page }) => ownFrameClock(page));
@@ -138,6 +141,10 @@ test('the lighter picture alone draws a soft spot under each hen and the farmer'
   page,
 }) => {
   await skipDrawing(page);
+  await page.addInitScript(
+    ([key, kept]) => localStorage.setItem(key!, kept!),
+    [SAVE_KEY, JSON.stringify({ level: LEVEL_UNLIKE_THE_GARDEN })],
+  );
   await page.addInitScript(() => {
     const spots = new Set<number>();
     Object.assign(window, { spots });
@@ -152,13 +159,17 @@ test('the lighter picture alone draws a soft spot under each hen and the farmer'
   };
   await page.goto('/');
   await loaded(page);
-  expect(await drawnSpots()).toEqual([]);
-  const underAll = [(await state(page)).hens.length + 1];
+  const underAll = (await state(page)).hens.length + 1;
+  const { trees, bushes } = plantGarden();
+  for (const plants of [trees.length, bushes.length, trees.length + bushes.length]) {
+    expect(underAll).not.toBe(plants);
+  }
+  expect(await drawnSpots()).not.toContain(underAll);
   await frameTakes(page, SLOW_FRAME_MS);
   await expect.poll(async () => (await state(page)).quality, { timeout: 30_000 }).toBe('lighter');
-  expect(await drawnSpots()).toEqual(underAll);
+  expect(await drawnSpots()).toContain(underAll);
   await open(page);
-  expect(await drawnSpots()).toEqual(underAll);
+  expect(await drawnSpots()).toContain(underAll);
 });
 
 test('the lighter picture is ready before play and smooths its edges', async ({ page }) => {

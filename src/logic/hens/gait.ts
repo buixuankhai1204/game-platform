@@ -18,9 +18,16 @@ export interface DrawnHen extends Walker {
   vz: number;
   aim: number;
   told: number;
+  turned: number;
   calm: number;
   pecking: number | undefined;
   dip: number;
+}
+
+interface ShownHen extends Spot {
+  heading: number;
+  mode: Mode;
+  fright?: { blocked: boolean } | undefined;
 }
 
 export interface Foot {
@@ -37,6 +44,9 @@ const EFFORT_SECONDS = 0.12;
 const SMOOTH_SECONDS = 0.1;
 const SLOWEST_WALK = 0.25;
 const HEN_TURN = 10;
+const FRIGHTENED_TURN = 20;
+const TURNED_AT_ONCE = (120 * Math.PI) / 180;
+const TURNED_PER_SECOND = (290 * Math.PI) / 180;
 const FARMER_TURN = 14;
 const SMALL_TURN = 0.3;
 const CALM_SECONDS = 0.3;
@@ -47,7 +57,8 @@ const HEAD_REACH = HEAD_HOLD * HEN_STRIDE.cycle * 0.25;
 const cycled = (value: number) => ((value % 1) + 1) % 1;
 const eased = (t: number) => t * t * (3 - 2 * t);
 const clamped = (value: number, most = 1) => Math.min(Math.max(value, -most), most);
-const swung = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
+export const swung = (from: number, to: number) =>
+  Math.atan2(Math.sin(to - from), Math.cos(to - from));
 const faded = (effort: number, moving: boolean, seconds: number) =>
   Math.min(Math.max(effort + (moving ? seconds : -seconds) / EFFORT_SECONDS, 0), 1);
 
@@ -93,12 +104,12 @@ export function henPose(walked: number, effort: number, dip: number, sincePick?:
 
 export function drawnHen(
   last: DrawnHen | undefined,
-  { x, z, heading, mode }: Spot & { heading: number; mode: Mode },
+  { x, z, heading, mode, fright }: ShownHen,
   seconds: number,
 ): DrawnHen {
   if (!last) {
     const pecking = mode === 'peck' ? 0 : undefined;
-    const still = { walked: 0, effort: 0, vx: 0, vz: 0, calm: 0, dip: 0 };
+    const still = { walked: 0, effort: 0, vx: 0, vz: 0, calm: 0, dip: 0, turned: 0 };
     return { x, z, heading, aim: heading, told: heading, pecking, ...still };
   }
   if (seconds <= 0) return last;
@@ -109,8 +120,12 @@ export function drawnHen(
   const moving = mode === 'walk' && speed > SLOWEST_WALK;
   const jumped = Math.abs(swung(last.told, heading)) > SMALL_TURN;
   const calm = jumped ? 0 : last.calm + seconds;
-  const trusted = calm >= CALM_SECONDS || (jumped && last.calm >= CALM_SECONDS);
+  const settled = calm >= CALM_SECONDS || (jumped && last.calm >= CALM_SECONDS);
+  const trusted = fright ? !fright.blocked : settled;
   const aim = trusted ? heading : last.aim;
+  const turned = Math.max(last.turned - TURNED_PER_SECOND * seconds, 0);
+  const fastest = (fright ? FRIGHTENED_TURN : HEN_TURN) * seconds;
+  const turn = clamped(swung(last.heading, aim), Math.min(fastest, TURNED_AT_ONCE - turned));
   const pecking =
     mode !== 'peck' ? undefined : last.pecking === undefined ? 0 : last.pecking + seconds;
   return {
@@ -122,7 +137,8 @@ export function drawnHen(
     told: heading,
     calm,
     pecking,
-    heading: last.heading + clamped(swung(last.heading, aim), HEN_TURN * seconds),
+    turned: turned + Math.abs(turn),
+    heading: last.heading + turn,
     walked: last.walked + (moving ? speed * seconds : 0),
     effort: faded(last.effort, moving, seconds),
     dip: Math.max(peckDip(pecking), last.dip - seconds / UNPECK_SECONDS),

@@ -1,8 +1,21 @@
-import { Box3, InstancedMesh, Matrix4, Mesh, Vector3 } from 'three';
+import {
+  Box3,
+  Color,
+  InstancedMesh,
+  Light,
+  Matrix4,
+  Mesh,
+  Object3D,
+  PointLight,
+  Quaternion,
+  Vector3,
+} from 'three';
 import { expect, it } from 'vitest';
 import { createFarmer } from '../../../src/farm/farmer-model';
 import { createHenFlock, type HenLook } from '../../../src/farm/hen-model';
-import { FARMER_HEIGHT, HEN_LENGTH, MOST_HENS } from '../../../src/logic/hens/rules';
+import { shadowed } from '../../../src/farm/scenery';
+import { lightOf } from '../../../src/logic/hens/daylight';
+import { FARMER_HEIGHT, FARMER_ROOM, HEN_LENGTH, MOST_HENS } from '../../../src/logic/hens/rules';
 
 const hen = (x: number): HenLook => ({
   x,
@@ -60,6 +73,97 @@ it('stands the farmer on the ground, taller than a hen', () => {
   let meshes = 0;
   farmer.object.traverse((part) => (meshes += part instanceof Mesh ? 1 : 0));
   expect(meshes).toBeLessThan(25);
+});
+
+it('lights and puts away the lantern without adding, removing or hiding a light', () => {
+  const farmer = createFarmer();
+  const light = (strength: number) => ({
+    sky: 'night' as const,
+    sun: { colour: 0xffffff, strength: 1 },
+    shade: 1,
+    skyShare: 1,
+    haze: { colour: 0xffffff, strength: 0 },
+    ground: { colour: 0xffffff, strength: 1 },
+    exposure: 1,
+    lantern: { colour: 0xffb45e, strength },
+  });
+  const seen = () => {
+    const parts: Object3D[] = [];
+    farmer.object.traverseVisible((part) => parts.push(part));
+    return {
+      strengths: parts.filter((part) => part instanceof Light).map(({ intensity }) => intensity),
+      meshes: parts.filter((part) => part instanceof Mesh).length,
+    };
+  };
+  const before = seen();
+  expect(before.strengths).toEqual([0]);
+  farmer.light(light(5));
+  expect(seen()).toEqual({ strengths: [5], meshes: before.meshes + 2 });
+  farmer.light(light(0));
+  expect(seen()).toEqual(before);
+});
+
+const HEN_HEIGHT = 0.45;
+
+function nightFarmer() {
+  const farmer = createFarmer();
+  farmer.light(lightOf(3));
+  let light!: PointLight;
+  farmer.object.traverse((part) => {
+    if (part instanceof PointLight) light = part;
+  });
+  return {
+    light,
+    show(walked: number, effort: number) {
+      farmer.show({ x: 0, z: 0, heading: 0, walked, effort });
+      farmer.object.updateMatrixWorld(true);
+    },
+  };
+}
+
+it('hangs the lantern upright and swings it to and fro with the steps', () => {
+  const { light, show } = nightFarmer();
+  const leans = (walked: number, effort: number) => {
+    show(walked, effort);
+    const turned = light.parent!.getWorldQuaternion(new Quaternion());
+    return Math.asin(new Vector3(0, 1, 0).applyQuaternion(turned).z);
+  };
+  expect(leans(0, 0)).toBeCloseTo(0);
+  const walking = Array.from({ length: 40 }, (_, i) => leans(i * 0.1, 1));
+  expect(Math.max(...walking)).toBeGreaterThan(0.1);
+  expect(Math.min(...walking)).toBeLessThan(-0.1);
+  expect(Math.max(...walking.map(Math.abs))).toBeLessThan(0.6);
+});
+
+it('lights the ground about 3 metres round, and no hen more than the sun of the day', () => {
+  const { light, show } = nightFarmer();
+  show(0, 0);
+  const lamp = light.getWorldPosition(new Vector3());
+  const greenAt = (metres: number, height: number) => {
+    const away = Math.hypot(metres, lamp.y - height);
+    const fading = Math.max(1 - (away / light.distance) ** 4, 0) ** 2;
+    return light.intensity * light.color.g * away ** -light.decay * fading;
+  };
+  const night = lightOf(3).sun;
+  expect(greenAt(2.8, 0)).toBeGreaterThan(0.1 * night.strength);
+  expect(greenAt(4, 0)).toBe(0);
+  const [day, dark] = [lightOf(1), lightOf(3)];
+  const nearest = FARMER_ROOM - Math.hypot(lamp.x, lamp.z);
+  expect(nearest).toBeGreaterThan(0);
+  expect(greenAt(nearest, HEN_HEIGHT) * dark.exposure).toBeLessThan(
+    day.sun.strength * new Color(day.sun.colour).g * day.exposure,
+  );
+});
+
+it('gives every part of the farmer a shadow, but none to the light of the lantern', () => {
+  const { object } = createFarmer();
+  shadowed(object);
+  const casting = { meshes: new Set<boolean>(), lights: new Set<boolean>() };
+  object.traverse((part) => {
+    if (part instanceof Mesh) casting.meshes.add(part.castShadow && part.receiveShadow);
+    if (part instanceof Light) casting.lights.add(part.castShadow);
+  });
+  expect(casting).toEqual({ meshes: new Set([true]), lights: new Set([false]) });
 });
 
 const triangles = ({ geometry }: Mesh) =>

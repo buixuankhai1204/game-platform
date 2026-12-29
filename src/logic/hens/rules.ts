@@ -30,6 +30,11 @@ export const CROWDED_SECONDS_LIMIT = 1;
 export const PECK_AT_LEAST_EVERY_SECONDS = 15;
 export const PECK_DUE_SECONDS = [7, 11] as const;
 
+export const FRIGHT_SPEED = 2.6;
+export const FRIGHT_SECONDS = [1, 2] as const;
+export const FRIGHT_TURN_SECONDS = 0.4;
+export const FRIGHT_TURN = (40 * Math.PI) / 180;
+
 export const REACH = 1.2;
 export const TOUCH_REACH_PX = 28;
 export const PICK_GAP_SECONDS = 0.6;

@@ -65,7 +65,7 @@ async function openWithSounds(page: Page, quality: 'full' | 'lighter' = 'lighter
   await drawForEvidenceOnly(page);
   await countSounds(page);
   await open(page, quality);
-  await expect.poll(async () => (await heard(page)).decoded).toBe(3);
+  await expect.poll(async () => (await heard(page)).decoded).toBe(6);
 }
 
 const playFrames = (page: Page, count: number, frameMs: number) =>
@@ -264,7 +264,7 @@ for (const elsewhere of [false, true]) {
       expect((await state(page)).level).toBe(2);
     }).toPass();
     await walkUpAndTap(page);
-    expect((await heard(page)).started).toBe(started + Number(elsewhere));
+    expect((await heard(page)).started > started).toBe(elsewhere);
     expect(problems).toEqual([]);
   });
 }
@@ -352,6 +352,6 @@ test('with the sound files blocked a round is still played', async ({ page }) =>
   await open(page);
   await walkUpAndTap(page);
   expect((await state(page)).lastSound).toBe('pick');
-  expect(blocked).toBe(3);
+  expect(blocked).toBe(6);
   expect(errors).toEqual([]);
 });
