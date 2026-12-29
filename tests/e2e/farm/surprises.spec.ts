@@ -303,14 +303,11 @@ test('the round after one lost during a throw starts with no stone', async ({ pa
   expect((await state(page)).surprise!.stone).toBeDefined();
   await page.keyboard.press('Space');
   await expect.poll(async () => (await state(page)).name).toBe('Playing');
+  const fresh = { level: 2, surprise: null, running: [], milliseconds: 0 };
+  expect(await state(page)).toMatchObject(fresh);
   await frameTakes(page, FAST_MS);
   await frames(page, 50);
-  expect(await state(page)).toMatchObject({
-    level: 2,
-    surprise: null,
-    running: [],
-    milliseconds: 0,
-  });
+  expect(await state(page)).toMatchObject(fresh);
   expect(problems).toEqual([]);
 });
 
