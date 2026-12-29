@@ -42,6 +42,13 @@ const until = (page: Page, seconds: number) =>
     { polling: 'raf' },
   );
 
+const someRun = (page: Page) =>
+  page.waitForFunction(
+    () => (JSON.parse(document.body.dataset.state!) as FarmState).running.length > 0,
+    undefined,
+    { polling: 'raf' },
+  );
+
 const watchThrow = (page: Page) =>
   page.evaluate(() => {
     const seen: SeenSurprise[] = [];
@@ -67,7 +74,7 @@ for (const size of [...WINDOWS, WIDE]) {
     await nextFrames(page);
     expect((await state(page)).surprise).toBeNull();
     await startTimer(page);
-    await expect.poll(async () => (await state(page)).running.length).toBeGreaterThan(0);
+    await someRun(page);
     await until(page, 3);
     const throwing = await seenThrow(page);
     expect(throwing.every(({ kind }) => kind === 'stone')).toBe(true);
@@ -168,7 +175,19 @@ test('a new round clears a stone in flight and waits for its own timer', async (
   expect(problems).toEqual([]);
 });
 
-const FAST_MS = 100;
+const FAST_MS = 50;
+const SLOW_MS = 2;
+
+const slowDownAt = (page: Page, seconds: number) =>
+  page.waitForFunction(
+    ({ from, frameMs }) => {
+      const { surprise }: FarmState = JSON.parse(document.body.dataset.state!);
+      if (surprise === null || surprise.seconds < from) return false;
+      return Object.assign(window, { frameMs });
+    },
+    { from: seconds, frameMs: SLOW_MS },
+    { polling: 'raf' },
+  );
 
 const keepLevel = (page: Page, level: number) =>
   page.addInitScript(
@@ -190,12 +209,13 @@ test('level 2 brings a stone by chance, 4 to 9 seconds after the timer', async (
   await openByChance(page, 2);
   await startTimer(page);
   await frameTakes(page, FAST_MS);
-  await until(page, 0);
+  await slowDownAt(page, 0);
   const { milliseconds, surprise } = await state(page);
   const startedAt = milliseconds / 1000 - surprise!.seconds;
   expect(startedAt).toBeGreaterThan(3.99);
   expect(startedAt).toBeLessThan(9.01);
-  await expect.poll(async () => (await state(page)).running.length).toBeGreaterThan(0);
+  await frameTakes(page, FAST_MS);
+  await someRun(page);
   expect(problems).toEqual([]);
 });
 
@@ -215,9 +235,7 @@ for (const [how, pause, resume] of [
     await openByChance(page, 2);
     await startTimer(page);
     await frameTakes(page, FAST_MS);
-    await until(page, 1);
-    await frameTakes(page, 16);
-    await until(page, STONE_SECONDS.throws + 0.1);
+    await slowDownAt(page, STONE_SECONDS.throws + 0.1);
     await pause(page);
     await expect.poll(async () => (await state(page)).name).toBe('Paused');
     const frozen = await state(page);
@@ -225,9 +243,8 @@ for (const [how, pause, resume] of [
     await frameTakes(page, FAST_MS);
     await frames(page, 10);
     expect(await state(page)).toEqual(frozen);
-    await frameTakes(page, 16);
     await resume(page);
-    await expect.poll(async () => (await state(page)).running.length).toBeGreaterThan(0);
+    await someRun(page);
     expect(problems).toEqual([]);
   });
 }
@@ -238,9 +255,8 @@ async function loseDuringThrow(page: Page) {
   await page.keyboard.press('Space');
   await expect.poll(async () => (await state(page)).picked).toEqual([0]);
   await page.waitForTimeout(PICK_GAP_SECONDS * 1000 + 50);
-  await frameTakes(page, 50);
   await page.evaluate(
-    (throws) =>
+    ({ throws, fast, slow }) =>
       new Promise<void>((done) => {
         const key = (type: string, code: string) =>
           window.dispatchEvent(new KeyboardEvent(type, { code }));
@@ -249,7 +265,7 @@ async function loseDuringThrow(page: Page) {
             document.body.dataset.state!,
           );
           const flies = surprise?.stone !== undefined && running.length === 0;
-          Object.assign(window, { frameMs: flies ? 2 : 50 });
+          Object.assign(window, { frameMs: flies ? slow : fast });
           const over = name !== 'Playing';
           const her = hens[0]!;
           const x = her.x - farmer.x;
@@ -268,7 +284,7 @@ async function loseDuringThrow(page: Page) {
         });
         observer.observe(document.body, { attributeFilter: ['data-state'] });
       }),
-    STONE_SECONDS.throws,
+    { throws: STONE_SECONDS.throws, fast: FAST_MS, slow: SLOW_MS },
   );
   const lost = await state(page);
   expect(lost.name).toBe('Lost');
@@ -283,11 +299,12 @@ test('a round lost during a throw moves no hen, and the stone still lands', asyn
   const problems = watchForProblems(page);
   const lost = await loseDuringThrow(page);
   await evidence(page, 'lost-during-throw');
-  await frameTakes(page, 16);
-  await until(page, STONE_SECONDS.lands + 0.1);
+  await frameTakes(page, FAST_MS);
+  await slowDownAt(page, STONE_SECONDS.lands + 0.1);
   const landed = await state(page);
   expect(landed.surprise!.stone!.y).toBeLessThan(0.1);
   expect(landed.running).toEqual([]);
+  await frameTakes(page, FAST_MS);
   await expect.poll(async () => (await state(page)).surprise).toBeNull();
   const after = await state(page);
   expect(standing(after)).toEqual(standing(lost));
