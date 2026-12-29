@@ -4,6 +4,7 @@ import { SAVE_KEY } from '../../../src/logic/hens/save';
 import { watchForProblems } from '../support';
 import {
   evidence,
+  frames,
   frameTakes,
   loaded,
   nextFrames,
@@ -12,11 +13,13 @@ import {
   pickByKeys,
   skipDrawing,
   state,
+  walkByKeys,
   type FarmState,
 } from './support';
 
 const PHONE = { width: 375, height: 667 };
 const WIDE = { width: 1440, height: 900 };
+const RING_PX = 30;
 
 const startAt = (page: Page, level: number) =>
   page.addInitScript(
@@ -97,6 +100,55 @@ test('a reload keeps the night and starting from level 1 brings back the day', a
   await expect.poll(async () => (await state(page)).level).toBe(1);
   await nextFrames(page);
   expect(await watched(page)).toEqual({ lights: ['3 night lit', '1 day unlit'], linked });
+  expect(problems).toEqual([]);
+});
+
+const pureWhiteNear = async (page: Page, { x, y }: { x: number; y: number }) => {
+  const clip = { x: x - RING_PX, y: y - RING_PX, width: 2 * RING_PX, height: 2 * RING_PX };
+  const picture = (await page.screenshot({ clip })).toString('base64');
+  return page.evaluate(async (base64) => {
+    const file = await (await fetch(`data:image/png;base64,${base64}`)).blob();
+    const bitmap = await createImageBitmap(file);
+    const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')!;
+    context.drawImage(bitmap, 0, 0);
+    const { data } = context.getImageData(0, 0, bitmap.width, bitmap.height);
+    let count = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i]! + data[i + 1]! + data[i + 2]! === 3 * 255) count++;
+    }
+    return count;
+  }, picture);
+};
+
+test('the night does not dim the ring round a hen', async ({ page }) => {
+  test.slow();
+  const problems = watchForProblems(page);
+  await ownFrameClock(page);
+  await startAt(page, 3);
+  await page.addInitScript(() => {
+    const { drawElementsInstanced, drawElements, drawArrays } = WebGL2RenderingContext.prototype;
+    const drawAgain = () =>
+      Object.assign(WebGL2RenderingContext.prototype, {
+        drawElementsInstanced,
+        drawElements,
+        drawArrays,
+      });
+    Object.assign(window, { drawAgain });
+  });
+  await skipDrawing(page);
+  await page.setViewportSize(PHONE);
+  await open(page);
+  await expect(async () => {
+    await frameTakes(page, 16);
+    await walkByKeys(page, 0);
+    await frameTakes(page, 0);
+    await frames(page, 1);
+    expect((await state(page)).rings.white).toBe(0);
+  }).toPass();
+  await page.evaluate(() => (window as unknown as { drawAgain: () => void }).drawAgain());
+  await nextFrames(page);
+  const { screen } = (await state(page)).hens[0]!;
+  expect(await pureWhiteNear(page, screen)).toBeGreaterThan(20);
   expect(problems).toEqual([]);
 });
 

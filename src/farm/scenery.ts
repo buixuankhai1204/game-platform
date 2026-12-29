@@ -285,6 +285,14 @@ function sunLight(): DirectionalLight {
   return sun;
 }
 
+export function shadowed(...objects: Object3D[]) {
+  for (const object of objects) {
+    object.traverse((part) => {
+      if (part instanceof Mesh) part.castShadow = part.receiveShadow = true;
+    });
+  }
+}
+
 export function createScenery(renderer: WebGLRenderer, scene: Scene): Scenery {
   renderer.toneMapping = NeutralToneMapping;
   renderer.shadowMap.enabled = true;
@@ -392,13 +400,6 @@ export function createScenery(renderer: WebGLRenderer, scene: Scene): Scenery {
       renderer.toneMappingExposure = next.exposure;
     },
     shadows: () => renderer.shadowMap.enabled && sun.castShadow,
-    shadowed(...objects) {
-      for (const object of objects) {
-        object.traverse((part) => {
-          part.castShadow = true;
-          part.receiveShadow = true;
-        });
-      }
-    },
+    shadowed,
   };
 }

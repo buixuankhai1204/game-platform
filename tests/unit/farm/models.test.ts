@@ -2,6 +2,7 @@ import { Box3, InstancedMesh, Light, Matrix4, Mesh, Object3D, Vector3 } from 'th
 import { expect, it } from 'vitest';
 import { createFarmer } from '../../../src/farm/farmer-model';
 import { createHenFlock, type HenLook } from '../../../src/farm/hen-model';
+import { shadowed } from '../../../src/farm/scenery';
 import { FARMER_HEIGHT, HEN_LENGTH, MOST_HENS } from '../../../src/logic/hens/rules';
 
 const hen = (x: number): HenLook => ({
@@ -86,6 +87,17 @@ it('lights and puts away the lantern without adding, removing or hiding a light'
   expect(seen()).toEqual({ strengths: [5], meshes: before.meshes + 1 });
   farmer.light(light(0));
   expect(seen()).toEqual(before);
+});
+
+it('gives every part of the farmer a shadow, but none to the light of the lantern', () => {
+  const { object } = createFarmer();
+  shadowed(object);
+  const casting = { meshes: new Set<boolean>(), lights: new Set<boolean>() };
+  object.traverse((part) => {
+    if (part instanceof Mesh) casting.meshes.add(part.castShadow && part.receiveShadow);
+    if (part instanceof Light) casting.lights.add(part.castShadow);
+  });
+  expect(casting).toEqual({ meshes: new Set([true]), lights: new Set([false]) });
 });
 
 const triangles = ({ geometry }: Mesh) =>
