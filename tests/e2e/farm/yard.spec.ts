@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { SMALLEST_FAR_HEN_PX } from '../../../src/logic/hens/rules';
 import { watchForProblems } from '../support';
-import { evidence, open, skipDrawing, state } from './support';
+import { drawNow, evidence, holdDrawing, open, skipDrawing, state } from './support';
 
 const PHONE = { width: 375, height: 667 };
 const TABLET = { width: 768, height: 1024 };
@@ -30,6 +30,7 @@ for (const size of [PHONE, { width: 667, height: 375 }, TABLET, WIDE]) {
   test(`the whole yard shows at ${size.width} by ${size.height}`, async ({ page }) => {
     const problems = watchForProblems(page);
     await page.setViewportSize(size);
+    if (!process.env.EVIDENCE_DIR) await skipDrawing(page);
     await open(page);
     await expectWholeYard(page, size);
     if (size.width === 375 || size.height === 375) {
@@ -67,17 +68,21 @@ for (const quality of ['full', 'lighter'] as const) {
   test(`the trodden patch is warm brown earth in the ${quality} picture`, async ({ page }) => {
     const problems = watchForProblems(page);
     await page.setViewportSize(PHONE);
+    await page.clock.install();
+    await holdDrawing(page);
     await open(page, quality);
+    await page.clock.pauseAt(Date.now() + 60_000);
+    await drawNow(page, 20);
     const [red, green, blue] = await middleColour(page);
     expect(red! / green!).toBeGreaterThan(1.15);
     expect(green! / blue!).toBeGreaterThan(1.2);
     if (quality === 'full' && process.env.EVIDENCE_DIR) {
-      await expect
-        .poll(
-          async () => (await state(page)).hens.filter(({ x, z }) => Math.hypot(x, z) < 2.2).length,
-          { timeout: 25_000, intervals: [100] },
-        )
-        .toBeGreaterThan(0);
+      await expect(async () => {
+        await page.clock.runFor(200);
+        const { hens } = await state(page);
+        expect(hens.some(({ x, z }) => Math.hypot(x, z) < 2.2)).toBe(true);
+      }).toPass({ timeout: 25_000, intervals: [10] });
+      await drawNow(page, 20);
       await evidence(page, 'earth-375');
     }
     expect(problems).toEqual([]);
@@ -87,6 +92,7 @@ for (const quality of ['full', 'lighter'] as const) {
 test('the whole yard still shows after the window turns', async ({ page }) => {
   const problems = watchForProblems(page);
   await page.setViewportSize(PHONE);
+  await skipDrawing(page);
   await open(page);
   for (const size of [WIDE, PHONE]) {
     await page.setViewportSize(size);

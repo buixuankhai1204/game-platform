@@ -346,7 +346,9 @@ a unit test takes at most a second: split it by seed, count of hens and kind of 
   - [ ] contrast between hen and ground is at least 1.3 to 1 for the hens R6 names, in both pictures, by day,
         in the evening and at night; the PR lists the measured numbers
   - [ ] the places measured include a tree's shade near the far fence in a wide window and near the left fence in an
-        upright one, by day too: with T7b's plain cones they fell to between 1.0 and 1.3
+        upright one, by day too: with T7b's plain cones they fell to between 1.0 and 1.3;
+        T9's trees bring the day to 1.3 in nine of ten places, the evening stays at 1.05 to 1.24 in most and the
+        night at 1.25 to 1.29 in some, so the light of the evening and the darkness of shadows must give the rest
   - [ ] evening, night and day are told apart at a glance in a screenshot 375 px wide
 - **Verify:** `npm run check`, `npm run test:e2e`
 - **Evidence:** `day-375`, `day-wide`, `evening-375`, `evening-wide`, `night-375`, `night-wide`, `night-lighter-375`, `night-30-hens`,
