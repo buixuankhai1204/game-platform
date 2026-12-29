@@ -1,3 +1,4 @@
+import { lightOf } from '../logic/hens/daylight';
 import {
   FARMER_START,
   frighten,
@@ -156,6 +157,7 @@ function open(container: HTMLElement) {
   let hens = startingFlock(game.round.hens, Math.random);
   const surprisesAt = (level: number) => startSurprises({ level, asked, random: Math.random });
   let surprises = surprisesAt(game.level);
+  view.light(lightOf(game.level));
   let last: number | undefined;
 
   const dispatch = (event: GameEvent) => {
@@ -171,6 +173,7 @@ function open(container: HTMLElement) {
       farmer = FARMER_START;
       hens = startingFlock(next.round.hens, Math.random);
       surprises = surprisesAt(next.level);
+      view.light(lightOf(next.level));
       view.reset();
       timer = NEW_TIMER;
       newBest = false;
@@ -238,6 +241,8 @@ function open(container: HTMLElement) {
       lastSound: sounds.last(),
       ...clock,
       ...measure(view, container, farmer, hens),
+      sky: view.lit().sky,
+      lantern: view.lit().lantern.strength > 0,
       surprise: surpriseSeen(view, surprises.going),
       running: hens.filter(isFrightened).map((hen) => hen.id),
     }));
