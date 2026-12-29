@@ -2,6 +2,7 @@ name: CI
 
 on:
   pull_request:
+    branches: [main]
     types: [opened, edited, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
@@ -15,6 +16,7 @@ concurrency:
 
 jobs:
   check:
+    if: github.event_name == 'push' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -36,3 +38,7 @@ jobs:
           PR_BODY: ${{ github.event.pull_request.body }}
           PR_HEAD: ${{ github.head_ref }}
           PR_DRAFT: ${{ github.event.pull_request.draft }}
+      - if: startsWith(github.head_ref, 'epic/') && !github.event.pull_request.draft
+        run: python3 scripts/evidence.py check --epic "${PR_HEAD#epic/}"
+        env:
+          PR_HEAD: ${{ github.head_ref }}
