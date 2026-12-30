@@ -12,7 +12,8 @@ import type { MenuActions } from './parts';
 import { createSettings } from './settings';
 
 const CONTROLS = 'button, input, label';
-const REACHED_BY_ARROWS = ':is(button, input):not(:disabled)';
+const UNCHOSEN = "[type='radio']:not(:checked)";
+const REACHED_BY_ARROWS = `:is(button, input):not(:disabled, ${UNCHOSEN})`;
 const NEAR_CONTROL_PX = 12;
 const STEPS: Record<string, number> = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 };
 const SIDEWAYS = ['ArrowLeft', 'ArrowRight'];
@@ -59,6 +60,19 @@ export function createMenus(root: HTMLElement, actions: MenuActions) {
     ...(shown?.element.querySelectorAll<HTMLElement>(REACHED_BY_ARROWS) ?? []),
   ];
 
+  let landed: PointerEvent | null = null;
+  let lifted: PointerEvent | null = null;
+  const forgetFinger = () => (landed = lifted = null);
+  window.addEventListener(
+    'pointerdown',
+    (event) => {
+      forgetFinger();
+      landed = event;
+    },
+    true,
+  );
+  window.addEventListener('pointerup', (event) => (lifted = event), true);
+
   const doublePresses = ignoreDoublePresses();
   const pressedWhileHeld = (event: KeyboardEvent) =>
     event.repeat && (event.key === 'Enter' || event.key === ' ');
@@ -87,17 +101,17 @@ export function createMenus(root: HTMLElement, actions: MenuActions) {
     if (!isCard() || event.button !== 0 || within(event, CONTROLS)) return;
     if (!controls().some((control) => isNear(event, control))) actions.goOn(event.timeStamp / 1000);
   });
-  let lifted: PointerEvent | null = null;
-  window.addEventListener('pointerup', (event) => (lifted = event), true);
   const missesExactButton = (event: MouseEvent) => {
     const button = event.target instanceof Element && event.target.closest('[data-exact]');
-    return button && event.detail > 0 && lifted !== null && !isNear(lifted, button, 0);
+    if (!button || event.detail === 0) return false;
+    return [landed, lifted].every((finger) => finger && !isNear(finger, button, 0));
   };
   root.addEventListener(
     'click',
     (event) => {
       if (missesExactButton(event)) event.stopPropagation();
       else if (within(event, 'button')) actions.pressed();
+      forgetFinger();
     },
     true,
   );

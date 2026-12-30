@@ -263,6 +263,43 @@ test('a double tap or a double key works one button, and a later press the next'
   expect(problems).toEqual([]);
 });
 
+test('an exact button takes a finger that lands or lifts on it, and no near miss', async ({
+  page,
+}) => {
+  const problems = watchForProblems(page);
+  await open(page);
+  await walkUpAndTap(page);
+  const { picked } = await state(page);
+  await pause(page);
+  const touch = await page.context().newCDPSession(page);
+  const { x, y, width, height } = (await button(page, 'Home').boundingBox())!;
+  const roll = async (from: number, to: number) => {
+    const at = (below: number) => [
+      { x: x + width / 2, y: y + height + below, radiusX: 20, radiusY: 20 },
+    ];
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(from) });
+    if (to !== from) {
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(to) });
+    }
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+  await roll(3, 3);
+  await nextFrames(page);
+  expect(await state(page)).toMatchObject({ name: 'Paused', picked });
+  await button(page, 'Home').evaluate((one) =>
+    one.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })),
+  );
+  await expectNamed(page, 'Home');
+
+  await playButton(page).press('Enter');
+  await expectNamed(page, 'Playing');
+  await pause(page);
+  await wait(page, DOUBLE_PRESS_SECONDS);
+  await roll(-1, 2);
+  await expectNamed(page, 'Home');
+  expect(problems).toEqual([]);
+});
+
 test('settings return the focus to their button where a click gives none', async ({ page }) => {
   const problems = watchForProblems(page);
   await page.goto('/?quality=lighter&surprise=none');

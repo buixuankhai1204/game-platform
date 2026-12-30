@@ -1,11 +1,17 @@
 import { expect, test, type Page } from '@playwright/test';
 import { keptClear } from '../../../src/logic/hens/framing';
 import { SAVE_KEY } from '../../../src/logic/hens/save';
-import { PICK_GAP_SECONDS, ROUND_OVER_WAIT_SECONDS } from '../../../src/logic/hens/rules';
+import {
+  MODE_SECONDS,
+  PICK_GAP_SECONDS,
+  ROUND_OVER_WAIT_SECONDS,
+} from '../../../src/logic/hens/rules';
 import { STONE_SECONDS } from '../../../src/logic/hens/surprises';
 import { STARTLED_FEATHERS } from '../../../src/farm/feathers';
+import { MANNERS, type Temper } from '../../../src/logic/hens/tempers';
 import { watchForProblems } from '../support';
 import {
+  keepCalmHens,
   evidence,
   frames,
   frameTakes,
@@ -15,6 +21,7 @@ import {
   open,
   ownFrameClock,
   pickByKeys,
+  placeByChance,
   placeNextHens,
   skipDrawing,
   state,
@@ -199,10 +206,10 @@ const slowDownAt = (page: Page, seconds: number) =>
     { polling: 'raf' },
   );
 
-const keepLevel = (page: Page, level: number) =>
+const keepLevel = (page: Page, level: number, hens?: Temper) =>
   page.addInitScript(
     ([key, kept]) => localStorage.setItem(key!, kept!),
-    [SAVE_KEY, JSON.stringify({ level })],
+    [SAVE_KEY, JSON.stringify({ level, hens })],
   );
 
 const keepDrawing = (page: Page) =>
@@ -228,8 +235,8 @@ async function pictureOf(page: Page, name: string) {
   await swapDrawing(page);
 }
 
-async function prepareLevel2(page: Page) {
-  await keepLevel(page, 2);
+async function prepareLevel2(page: Page, hens?: Temper) {
+  await keepLevel(page, 2, hens);
   await ownFrameClock(page);
   await keepDrawing(page);
   await skipDrawing(page);
@@ -245,6 +252,7 @@ test('level 2 brings a surprise by chance, 4 to 9 seconds after the timer', asyn
   test.slow();
   const problems = watchForProblems(page);
   await prepareLevel2(page);
+  await keepCalmHens(page);
   await page.goto('/?quality=lighter');
   await loaded(page);
   await startTimer(page);
@@ -321,6 +329,50 @@ test('a stone throws feathers and leaves all hens uneasy, but not in a new round
   await startAgain(page);
   await expect.poll(async () => (await state(page)).name).toBe('Playing');
   for (const { uneasy } of (await state(page)).hens) expect(uneasy).toBeUndefined();
+  expect(problems).toEqual([]);
+});
+
+test('a wild flock is wild again 8 seconds after a stone', async ({ page }) => {
+  test.slow();
+  const problems = watchForProblems(page);
+  await prepareLevel2(page, 'wild');
+  await page.goto('/?quality=lighter');
+  await loaded(page);
+  await placeNextHens(page, []);
+  await startTimer(page);
+  await frameTakes(page, FAST_MS);
+  await slowDownAt(page, 0);
+  await placeByChance(page);
+  expect((await state(page)).surprise!.kind).toBe('stone');
+  await frameTakes(page, FAST_MS);
+  await slowDownAt(page, STONE_SECONDS.lands);
+  const landed = await state(page);
+  for (const { uneasy } of landed.hens) expect(uneasy).toBeGreaterThan(7.5);
+  await frameTakes(page, FAST_MS);
+  await passes(page, landed, 8.2);
+  await frameTakes(page, SLOW_MS);
+  const { hensAre, hens, running } = await state(page);
+  expect({ hensAre, running }).toEqual({ hensAre: 'wild', running: [] });
+  expect(hens.filter(({ uneasy }) => uneasy !== undefined)).toEqual([]);
+  const paces = hens.flatMap(({ pace }) => pace ?? []);
+  const [slowest, fastest] = MANNERS.wild.onTheWay!.pace;
+  expect(paces.length).toBeGreaterThan(0);
+  expect(Math.min(...paces)).toBeGreaterThanOrEqual(slowest);
+  expect(Math.max(...paces)).toBeLessThanOrEqual(fastest);
+  expect(problems).toEqual([]);
+});
+
+test('wild hens stand no longer after a gust than wild hens do', async ({ page }) => {
+  const problems = watchForProblems(page);
+  await prepareLevel2(page, 'wild');
+  await open(page, 'lighter', 'gust');
+  await startTimer(page);
+  await frameTakes(page, FAST_MS);
+  await slowDownAt(page, 1);
+  const { hens, running } = await state(page);
+  expect(running).toHaveLength(hens.length);
+  const longest = MODE_SECONDS.wanderer.stand[1] * MANNERS.wild.stopsLast;
+  for (const { left } of hens) expect(left).toBeLessThanOrEqual(longest);
   expect(problems).toEqual([]);
 });
 

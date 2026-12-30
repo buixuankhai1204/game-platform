@@ -369,6 +369,14 @@ const settled = (hen: FlockHen): FlockHen =>
     ? hen
     : { ...hen, uneasy: undefined, pace: undefined, turnIn: undefined };
 
+export function shortenWalks(flock: readonly FlockHen[], random: () => number): FlockHen[] {
+  return flock.map((hen) => {
+    if (hen.mode !== 'walk') return hen;
+    const left = Math.min(hen.left, modeSeconds(hen.kind, 'walk', random));
+    return { ...hen, left, pace: undefined };
+  });
+}
+
 export function frighten(
   flock: readonly FlockHen[],
   scare: Scare,

@@ -3,6 +3,7 @@ import {
   FARMER_START,
   frighten,
   isFrightened,
+  shortenWalks,
   startingFlock,
   stepFlock,
   type FlockHen,
@@ -15,11 +16,12 @@ import {
   HEN_SPEED_LIMIT,
   KEEP_APART,
   KIND_MIX,
+  MODE_SECONDS,
   PECK_AT_LEAST_EVERY_SECONDS,
   YARD,
 } from '../../../src/logic/hens/rules';
 import { walkTowards, type Spot } from '../../../src/logic/hens/steering';
-import type { Temper } from '../../../src/logic/hens/tempers';
+import { MANNERS, type Temper } from '../../../src/logic/hens/tempers';
 
 function seeded(seed: number): () => number {
   let state = seed;
@@ -311,4 +313,34 @@ describe.each(['lively', 'wild'] as const)('a %s hen', (temper) => {
       expect(apart(hens[0]!, hens[1]!)).toBeGreaterThanOrEqual(KEEP_APART);
     }
   });
+});
+
+it('leaves a flock where it is and its walks no longer than calm ones when the temper changes', () => {
+  const longestCalmWalk = Math.max(...KIND_MIX.map((kind) => MODE_SECONDS[kind].walk[1]));
+  let longest = 0;
+  for (const seed of SEEDS) {
+    const wild = [...played('wild', 6, seed, 10)].at(-1)!.hens;
+    longest = Math.max(longest, ...wild.map(({ left }) => left));
+    const shortened = shortenWalks(wild, seeded(seed));
+    for (const hen of shortened) {
+      const { x, z, mode, left } = wild[hen.id]!;
+      expect(hen).toMatchObject({ x, z, mode });
+      expect(hen.left).toBeLessThanOrEqual(Math.min(left, longestCalmWalk));
+    }
+    for (const temper of TEMPERS) {
+      for (const hen of stepFlock(shortened, FAR_AWAY, 1 / RATE, seeded(seed), temper)) {
+        expect(apart(hen, wild[hen.id]!)).toBeLessThanOrEqual(HEN_SPEED_LIMIT / RATE);
+      }
+    }
+  }
+  expect(longest).toBeGreaterThan(longestCalmWalk);
+});
+
+it('gives a wild walk a lively pace as soon as the choice is lively', () => {
+  const [slowest, fastest] = MANNERS.lively.onTheWay!.pace;
+  const wild = lone({ pace: MANNERS.wild.onTheWay!.pace[1], turnIn: 1, left: 9 });
+  const shortened = shortenWalks([wild], seeded(1));
+  const [lively] = stepFlock(shortened, FAR_AWAY, 1 / RATE, seeded(1), 'lively');
+  expect(lively!.pace).toBeGreaterThanOrEqual(slowest);
+  expect(lively!.pace).toBeLessThanOrEqual(fastest);
 });
