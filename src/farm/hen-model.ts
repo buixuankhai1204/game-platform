@@ -29,6 +29,7 @@ export interface HenLook {
   effort: number;
   dip: number;
   sincePick?: number;
+  alarm?: number;
 }
 
 export function paint(geometry: BufferGeometry, color: Color | Paint, uvs = false) {
@@ -195,6 +196,8 @@ function tailFeather(side: number, rise: number, reach: number) {
   );
 }
 
+const SHOULDER = new Vector3(0.14, 0.45, 0.1);
+
 function wing(side: number) {
   const layer = (out: number, drop: number, reach: number) =>
     loft(
@@ -208,7 +211,11 @@ function wing(side: number) {
       [3, 9],
       10,
     );
-  return [layer(0, 0, 0.23), layer(0.014, 0.035, 0.19)];
+  return mergeGeometries([layer(0, 0, 0.23), layer(0.014, 0.035, 0.19)]).translate(
+    -side * SHOULDER.x,
+    -SHOULDER.y,
+    -SHOULDER.z,
+  );
 }
 
 const bodyShape = () =>
@@ -227,8 +234,6 @@ const bodyShape = () =>
       [4, 3.6],
       20,
     ),
-    ...wing(1),
-    ...wing(-1),
     ...[-1, 0, 1].flatMap((side) => [
       tailFeather(side, 0.2 - Math.abs(side) * 0.05, 0.13),
       tailFeather(side * 0.6, 0.12, 0.16),
@@ -335,7 +340,8 @@ export function createHenFlock() {
   const necks = part(neckShape(), 1);
   const legs = part(legShape(), 2);
   const feet = part(footShape(), 2);
-  const meshes = [bodies, necks, legs, feet];
+  const wings = [1, -1].map((side) => ({ side, mesh: part(wing(side), 1) }));
+  const meshes = [bodies, necks, legs, feet, ...wings.map(({ mesh }) => mesh)];
   const root = new Matrix4();
   const body = new Matrix4();
   const limb = new Matrix4();
@@ -343,17 +349,23 @@ export function createHenFlock() {
   const move = (to: Matrix4, x: number, y: number, z: number) =>
     to.multiply(step.makeTranslation(x, y, z));
   const pitch = (to: Matrix4, angle: number) => to.multiply(step.makeRotationX(angle));
+  const spread = (to: Matrix4, back: number, out: number) =>
+    to.multiply(step.makeRotationY(-back)).multiply(step.makeRotationZ(out));
   const stretch = (to: Matrix4, y: number, z: number) => to.multiply(step.makeScale(1, y, z));
 
   return {
     object: new Group().add(...meshes),
     show(hens: readonly HenLook[]) {
-      hens.forEach(({ x, z, heading, walked, effort, dip, sincePick }, i) => {
-        const pose = henPose(walked, effort, dip, sincePick);
+      hens.forEach(({ x, z, heading, walked, effort, dip, sincePick, alarm }, i) => {
+        const pose = henPose(walked, effort, dip, sincePick, alarm);
         root.makeRotationY(heading).setPosition(x, pose.hop, z);
         move(body.copy(root), 0, HIP.y + pose.bob, 0);
         move(pitch(body, pose.tilt), 0, -HIP.y, 0);
         bodies.setMatrixAt(i, body);
+        for (const { side, mesh } of wings) {
+          move(limb.copy(body), side * SHOULDER.x, SHOULDER.y, SHOULDER.z);
+          mesh.setMatrixAt(i, spread(limb, side * pose.wings.back, side * pose.wings.out));
+        }
         move(limb.copy(body), PIVOT.x, PIVOT.y, PIVOT.z + pose.thrust);
         necks.setMatrixAt(i, stretch(pitch(limb, pose.neck), pose.stretch, pose.stretch));
         pose.feet.forEach(({ forward, lift }, side) => {
@@ -366,8 +378,8 @@ export function createHenFlock() {
           feet.setMatrixAt(i * 2 + side, pitch(limb, lift * 8));
         });
       });
-      meshes.forEach((mesh, i) => {
-        mesh.count = hens.length * (i < 2 ? 1 : 2);
+      meshes.forEach((mesh) => {
+        mesh.count = hens.length * (mesh === legs || mesh === feet ? 2 : 1);
         mesh.instanceMatrix.needsUpdate = true;
       });
     },

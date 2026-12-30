@@ -23,6 +23,7 @@ export interface DrawnHen extends Walker {
   calm: number;
   pecking: number | undefined;
   dip: number;
+  alarm: number;
 }
 
 interface ShownHen extends Spot {
@@ -54,6 +55,11 @@ const FARMER_TURN = 14;
 const SMALL_TURN = 0.3;
 const CALM_SECONDS = 0.3;
 const UNPECK_SECONDS = 0.1;
+const STEP_PER_TURN = 0.085;
+const ALARM_SECONDS = 0.15;
+const CALMS_DOWN_SECONDS = 0.5;
+const FLUTTER = { share: 0.2, cycle: 2 * HEN_STRIDE.cycle };
+const ALARMED = { tilt: 0.14, neck: 0.6, stretch: 0.14, wings: { out: 0.65, back: 0.36 } };
 const HEAD_HOLD = 0.65;
 const HEAD_REACH = HEAD_HOLD * HEN_STRIDE.cycle * 0.25;
 
@@ -90,7 +96,15 @@ function peckDip(pecking: number | undefined): number {
   return beat < 0.7 ? eased(Math.sin((Math.PI * beat) / 0.7)) : 0;
 }
 
-export function henPose(walked: number, effort: number, dip: number, sincePick?: number) {
+export function henPose(
+  walked: number,
+  effort: number,
+  dip: number,
+  sincePick?: number,
+  alarm = 0,
+) {
+  const alarmed = eased(alarm);
+  const flutter = 1 + FLUTTER.share * Math.sin((2 * Math.PI * walked) / FLUTTER.cycle);
   return {
     feet: [0, 0.5].map((offset) => {
       const { forward, lift } = foot(walked, HEN_STRIDE, offset);
@@ -98,9 +112,13 @@ export function henPose(walked: number, effort: number, dip: number, sincePick?:
     }),
     bob: -0.012 * effort * Math.cos((4 * Math.PI * walked) / HEN_STRIDE.cycle),
     thrust: headThrust(walked) * effort,
-    tilt: 0.6 * dip,
-    neck: 1.1 * dip,
-    stretch: 1 + 0.2 * dip,
+    tilt: 0.6 * dip + ALARMED.tilt * alarmed,
+    neck: 1.1 * dip + ALARMED.neck * alarmed,
+    stretch: 1 + 0.2 * dip + ALARMED.stretch * alarmed,
+    wings: {
+      out: ALARMED.wings.out * alarmed * flutter,
+      back: ALARMED.wings.back * alarmed * flutter,
+    },
     hop: hopHeight(sincePick),
   };
 }
@@ -112,8 +130,8 @@ export function drawnHen(
 ): DrawnHen {
   if (!last) {
     const pecking = mode === 'peck' ? 0 : undefined;
-    const still = { walked: 0, effort: 0, vx: 0, vz: 0, pace: 0, calm: 0, dip: 0, turned: 0 };
-    return { x, z, heading, aim: heading, told: heading, pecking, ...still };
+    const still = { walked: 0, effort: 0, vx: 0, vz: 0, pace: 0, calm: 0, dip: 0 };
+    return { x, z, heading, aim: heading, told: heading, pecking, turned: 0, alarm: 0, ...still };
   }
   if (seconds <= 0) return last;
   const share = 1 - Math.exp(-seconds / SMOOTH_SECONDS);
@@ -151,9 +169,12 @@ export function drawnHen(
     pecking,
     turned: turned + Math.abs(turn),
     heading: last.heading + turn,
-    walked: last.walked + (moving ? speed * seconds : 0),
+    walked: last.walked + (moving ? speed * seconds + Math.abs(turn) * STEP_PER_TURN : 0),
     effort,
     dip: Math.max(peckDip(pecking), last.dip - seconds / UNPECK_SECONDS),
+    alarm: fright
+      ? Math.min(last.alarm + seconds / ALARM_SECONDS, 1)
+      : Math.max(last.alarm - seconds / CALMS_DOWN_SECONDS, 0),
   };
 }
 

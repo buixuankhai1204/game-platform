@@ -214,6 +214,32 @@ describe('a frightened hen as drawn', () => {
     expect(shareRunSideways(count, places[place], rate)).toBeLessThanOrEqual(0.05);
   });
 
+  it('stretches her neck and lifts her wings little by little, and folds them again', () => {
+    const run = { x: 0, heading: 0, mode: 'walk' as const };
+    const frames = [drawnHen(undefined, { ...run, z: 0 }, 0)];
+    for (let frame = 1; frame <= 120; frame++) {
+      const fright = frame <= 60 ? { blocked: false } : undefined;
+      const z = Math.min(frame, 60) * (2.6 / 60);
+      frames.push(drawnHen(frames.at(-1), { ...run, z, fright }, 1 / 60));
+    }
+    const poses = frames.map(({ alarm }) => henPose(0, 1, 0, undefined, alarm));
+    const [calm, afraid] = [poses[0]!, poses[60]!];
+    expect(calm).toEqual(henPose(0, 1, 0));
+    expect(calm.wings).toEqual({ out: 0, back: 0 });
+    for (const [more, less] of [
+      [afraid.neck, calm.neck],
+      [afraid.tilt, calm.tilt],
+      [afraid.wings.out, calm.wings.out],
+    ]) {
+      expect(more).toBeGreaterThan(less! + 0.1);
+    }
+    for (const [at, { neck }] of poses.slice(1).entries()) {
+      expect(Math.abs(neck - poses[at]!.neck)).toBeLessThan(0.15);
+    }
+    expect(poses[75]!.neck).toBeGreaterThan(0.1);
+    expect(poses.at(-1)).toEqual(calm);
+  });
+
   it('turns fast, but not in one frame, and not while no way is free', () => {
     const start = drawnHen(undefined, { x: 0, z: 0, heading: 0, mode: 'walk' }, 0);
     const turned = (blocked: boolean) => {

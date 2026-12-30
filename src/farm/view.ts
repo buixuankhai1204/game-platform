@@ -26,7 +26,7 @@ import type { Marks } from '../logic/hens/picking';
 import type { Spot } from '../logic/hens/steering';
 import { startledByStone, type Surprise } from '../logic/hens/surprises';
 import { createFarmer } from './farmer-model';
-import { createFeathers, STARTLED_FEATHERS } from './feathers';
+import { createFeathers, FLOATING_FEATHERS, STARTLED_FEATHERS } from './feathers';
 import { createHenFlock } from './hen-model';
 import { createNature } from './nature';
 import { createScenery, type Picture } from './scenery';
@@ -180,7 +180,7 @@ export function createView(container: HTMLElement, first: Picture): View | null 
         drawn = new Map(flock.map((hen) => [hen.id, drawnHen(drawn.get(hen.id), hen, unseen)]));
       }
       for (const hen of startledByStone(flockDrawn, flock, surprise)) {
-        feathers.burst(hen, STARTLED_FEATHERS);
+        feathers.burst(hen, STARTLED_FEATHERS, FLOATING_FEATHERS);
       }
       flockDrawn = flock;
       unseen = 0;

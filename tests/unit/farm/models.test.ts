@@ -33,7 +33,9 @@ it('draws 5 and 30 hens as the same number of objects, each in her place', () =>
   const flock = createHenFlock();
   const counts = [5, MOST_HENS, 6].map((count) => {
     flock.show(Array.from({ length: count }, (_, i) => hen(i)));
-    expect(drawn(flock).map((mesh) => mesh.count)).toEqual([count, count, count * 2, count * 2]);
+    expect(drawn(flock).map((mesh) => mesh.count)).toEqual(
+      [1, 1, 2, 2, 1, 1].map((each) => each * count),
+    );
     const matrix = new Matrix4();
     drawn(flock)[0]!.getMatrixAt(count - 1, matrix);
     expect(new Vector3().setFromMatrixPosition(matrix).x).toBeCloseTo(count - 1);
@@ -42,18 +44,37 @@ it('draws 5 and 30 hens as the same number of objects, each in her place', () =>
   expect(new Set(counts).size).toBe(1);
 });
 
-it('builds a hen as long as the rules say, standing on the ground and facing +z', () => {
-  const flock = createHenFlock();
-  flock.show([hen(0)]);
+function shownBox(flock: ReturnType<typeof createHenFlock>, look: HenLook) {
+  flock.show([look]);
   const box = new Box3();
-  const matrix = new Matrix4();
+  const [matrix, point] = [new Matrix4(), new Vector3()];
   for (const mesh of drawn(flock)) {
-    mesh.geometry.computeBoundingBox();
+    const at = mesh.geometry.getAttribute('position');
     for (let i = 0; i < mesh.count; i++) {
       mesh.getMatrixAt(i, matrix);
-      box.union(mesh.geometry.boundingBox!.clone().applyMatrix4(matrix));
+      for (let k = 0; k < at.count; k++) {
+        box.expandByPoint(point.fromBufferAttribute(at, k).applyMatrix4(matrix));
+      }
     }
   }
+  return box;
+}
+
+it('draws a frightened hen broader, lower and longer, with both wings out alike', () => {
+  const flock = createHenFlock();
+  const calm = shownBox(flock, hen(0));
+  const afraid = shownBox(flock, { ...hen(0), alarm: 1 });
+  expect(afraid.max.x).toBeGreaterThan(calm.max.x + 0.05);
+  expect(afraid.min.x).toBeCloseTo(-afraid.max.x);
+  expect(afraid.max.z).toBeGreaterThan(calm.max.z + 0.05);
+  expect(afraid.max.y).toBeLessThan(calm.max.y - 0.05);
+  expect(afraid.min.y).toBeCloseTo(calm.min.y);
+});
+
+it('builds a hen as long as the rules say, standing on the ground and facing +z', () => {
+  const flock = createHenFlock();
+  const box = shownBox(flock, hen(0));
+  const matrix = new Matrix4();
   const size = box.getSize(new Vector3());
   expect(size.z).toBeCloseTo(HEN_LENGTH, 1);
   expect(box.min.y).toBeCloseTo(0, 1);
@@ -170,8 +191,9 @@ const triangles = ({ geometry }: Mesh) =>
   (geometry.index ?? geometry.getAttribute('position')).count / 3;
 
 it('keeps a hen and the farmer light enough to draw thirty hens and him', () => {
-  const [body, neck, leg, foot] = drawn(createHenFlock()).map(triangles);
-  expect(body! + neck! + 2 * (leg! + foot!)).toBeLessThan(6000);
+  const [body, neck, leg, foot, ...wings] = drawn(createHenFlock()).map(triangles);
+  const both = wings.reduce((sum, wing) => sum + wing, 0);
+  expect(body! + neck! + both + 2 * (leg! + foot!)).toBeLessThan(6000);
   let farmer = 0;
   createFarmer().object.traverse((part) => (farmer += part instanceof Mesh ? triangles(part) : 0));
   expect(farmer).toBeLessThan(10_000);
