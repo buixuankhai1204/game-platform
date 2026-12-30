@@ -141,7 +141,7 @@ export function birdAlong(bird: Surprise): number {
     [over, 1],
   ] as const;
   const next = stages.findIndex(([seconds]) => seconds > bird.seconds);
-  if (next < 1) return next === 0 ? 0 : 1;
+  if (next < 1) return 1;
   const [[since, from], [until, to]] = [stages[next - 1]!, stages[next]!];
   return from + ((to - from) * (bird.seconds - since)) / (until - since);
 }
