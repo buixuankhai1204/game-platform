@@ -32,7 +32,7 @@ const soundOn = async (page: Page) => (await state(page)).soundOn;
 const kept = (page: Page) =>
   page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), SAVE_KEY);
 
-const countSounds = (page: Page) =>
+const countEndlessSounds = (page: Page) =>
   page.addInitScript(() => {
     const heard = { decoded: 0, started: 0, stopped: 0 };
     Object.assign(window, { heard });
@@ -45,6 +45,7 @@ const countSounds = (page: Page) =>
     };
     AudioBufferSourceNode.prototype.start = function (...args) {
       heard.started++;
+      this.loop = true;
       start.apply(this, args);
     };
     AudioBufferSourceNode.prototype.stop = function (...args) {
@@ -65,7 +66,7 @@ const drawForEvidenceOnly = async (page: Page) => {
 
 async function openWithSounds(page: Page, quality: 'full' | 'lighter' = 'lighter') {
   await drawForEvidenceOnly(page);
-  await countSounds(page);
+  await countEndlessSounds(page);
   await open(page, quality);
   await expect.poll(async () => (await heard(page)).decoded).toBe(6);
 }
@@ -131,6 +132,7 @@ test('a first pick is heard and throws feathers that are soon gone', async ({ pa
   await pickRinged(page);
   await page.keyboard.press('p');
   await expect.poll(() => named(page)).toBe('Paused');
+  expect(await heard(page)).toMatchObject({ started: 2, stopped: 2 });
   expect((await state(page)).feathers).toBeGreaterThan(0);
   await startAgain(page);
   await expect.poll(() => named(page)).toBe('Playing');
@@ -260,7 +262,12 @@ for (const elsewhere of [false, true]) {
       ([key, sound]) => localStorage.setItem(key!, `{"level":1,"bests":{},"sound":${sound}}`),
       [SAVE_KEY, String(elsewhere)],
     );
-    for (const { id } of (await state(page)).hens) await pickByKeys(page, id);
+    const ids = (await state(page)).hens.map(({ id }) => id);
+    const lastHen = ids.pop()!;
+    for (const id of ids) await pickByKeys(page, id);
+    const overlapping = elsewhere ? 0 : ids.length;
+    expect(await heard(page)).toMatchObject({ started: overlapping, stopped: 0 });
+    await pickByKeys(page, lastHen);
     await expect.poll(() => named(page)).toBe('Won');
     await expect.poll(() => soundOn(page)).toBe(elsewhere);
     const { started } = await heard(page);
