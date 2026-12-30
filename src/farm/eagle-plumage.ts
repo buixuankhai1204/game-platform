@@ -17,19 +17,33 @@ export const vanePlace = (cell: number, side: number, along: number): [number, n
   EDGE + along * (1 - 2 * EDGE),
 ];
 
-const inPainted = (from: number, share: number) =>
-  from + EDGE + MathUtils.clamp(share, 0, 1) * (PAINTED - 2 * EDGE);
+interface Area {
+  from: number;
+  long: number;
+}
+
+const GUTTER = 0.03;
+const WING = { s: { from: 0.54, long: 0.42 }, back: { from: 0.52, long: 0.46 } };
+const BODY = { around: { from: 0.5, long: 0.4 }, along: { from: 0, long: 0.5 } };
+const BODY_SPAN = { from: -0.27, long: 0.58 };
+const PLAIN = { from: 0.9, long: 0.1 };
+
+const placed = ({ from, long }: Area, share: number) =>
+  from + GUTTER + MathUtils.clamp(share, 0, 1) * (long - 2 * GUTTER);
+
+const shareOf = ({ from, long }: Area, place: number) =>
+  MathUtils.clamp((place - from - GUTTER) / (long - 2 * GUTTER), 0, 1);
+
+export const PLAIN_PLACE = [PLAIN.from + PLAIN.long / 2, 0.25] as const;
 
 export const wingPlace = (s: number, back: number): [number, number] => [
-  inPainted(PAINTED, s),
-  inPainted(PAINTED, back),
+  placed(WING.s, s),
+  placed(WING.back, back),
 ];
 
-const BODY = { from: -0.27, long: 0.58 };
-
 export const bodyPlace = (around: number, z: number): [number, number] => [
-  inPainted(PAINTED, around),
-  inPainted(0, (z - BODY.from) / BODY.long),
+  placed(BODY.around, around),
+  placed(BODY.along, (z - BODY_SPAN.from) / BODY_SPAN.long),
 ];
 
 const paint = (hex: number): Paint => {
@@ -104,7 +118,7 @@ function wingPaint(s: number, back: number): Paint {
 
 function bodyPaint(around: number, along: number): Paint {
   const { umber, brown, buff, gold, straw, crown } = PAINTS;
-  const z = BODY.from + along * BODY.long;
+  const z = BODY_SPAN.from + along * BODY_SPAN.long;
   const nape = smoothstep(z, 0.1, 0.17);
   const narrow = z > 0.105;
   const { aside, fromTip, covered, chance, other } = narrow
@@ -143,13 +157,13 @@ function vanePaint(cell: number, side: number, along: number): number {
 }
 
 function texel(u: number, v: number): number[] {
-  const share = (value: number) => (value - EDGE) / (PAINTED - 2 * EDGE);
   if (u >= PAINTED) {
-    const across = share(u - PAINTED);
     const painted =
       v >= PAINTED
-        ? wingPaint(across, Math.max(share(v - PAINTED), 0))
-        : bodyPaint(across, share(v));
+        ? wingPaint(shareOf(WING.s, u), shareOf(WING.back, v))
+        : u >= PLAIN.from && Math.abs(v - PLAIN_PLACE[1]) < PLAIN.long
+          ? [1, 1, 1]
+          : bodyPaint(shareOf(BODY.around, u), shareOf(BODY.along, v));
     return painted.map((tone) => MathUtils.clamp(tone, 0, 1) * 255);
   }
   const cell = Math.floor(u / CELL_WIDTH) * CELL_WIDTH;
@@ -161,5 +175,6 @@ function texel(u: number, v: number): number[] {
 export function plumage() {
   const texture = pattern(SIZE, texel);
   texture.colorSpace = SRGBColorSpace;
+  texture.anisotropy = 4;
   return texture;
 }

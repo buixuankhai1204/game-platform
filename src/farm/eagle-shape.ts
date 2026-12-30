@@ -8,7 +8,7 @@ import {
   MeshStandardMaterial,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { bodyPlace, CELLS, plumage, vanePlace, wingPlace } from './eagle-plumage';
+import { bodyPlace, CELLS, PLAIN_PLACE, plumage, vanePlace, wingPlace } from './eagle-plumage';
 import { grain, loft } from './hen-model';
 
 const { degToRad, lerp, smoothstep } = MathUtils;
@@ -488,6 +488,12 @@ function feathered(shape: BufferGeometry): BufferGeometry {
   return shape;
 }
 
+function plain(shape: BufferGeometry): BufferGeometry {
+  const uv = shape.getAttribute('uv');
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, ...PLAIN_PLACE);
+  return shape;
+}
+
 function bodyShape(): BufferGeometry {
   const { horn, beak, cere } = COLOURS;
   return mergeGeometries([
@@ -511,22 +517,24 @@ function bodyShape(): BufferGeometry {
         18,
       ),
     ),
-    loft(
-      [
-        [0.015, 0.284, 0.024, 0.021],
-        [0.017, 0.3, 0.0195, 0.02],
-        [0.0165, 0.318, 0.015, 0.0165],
-        [0.012, 0.336, 0.0105, 0.012],
-        [0, 0.35, 0.005, 0.0065],
-        [-0.012, 0.351, 0, 0],
-      ],
-      ({ z }) =>
-        cere
-          .clone()
-          .lerp(horn, smoothstep(z, 0.313, 0.318))
-          .lerp(beak, smoothstep(z, 0.32, 0.335)),
-      undefined,
-      8,
+    plain(
+      loft(
+        [
+          [0.015, 0.284, 0.024, 0.021],
+          [0.017, 0.3, 0.0195, 0.02],
+          [0.0165, 0.318, 0.015, 0.0165],
+          [0.012, 0.336, 0.0105, 0.012],
+          [0, 0.35, 0.005, 0.0065],
+          [-0.012, 0.351, 0, 0],
+        ],
+        ({ z }) =>
+          cere
+            .clone()
+            .lerp(horn, smoothstep(z, 0.313, 0.318))
+            .lerp(beak, smoothstep(z, 0.32, 0.335)),
+        undefined,
+        8,
+      ),
     ),
   ]);
 }
@@ -683,7 +691,7 @@ export function createEagleShape() {
   const tail = compiled(tailParts);
   const right = flatShape(wingParts, false);
   const body = bodyShape();
-  const leg = legShape();
+  const leg = plain(legShape());
   const inWing = right.index!.count;
   const shape = mergeGeometries([
     right,
