@@ -5,13 +5,22 @@ export interface Store {
   setItem(key: string, value: string): void;
 }
 
+type Temper = 'calm' | 'lively' | 'wild';
+
 export interface Save {
   level: number;
   bests: Bests;
+  wilderBests: Readonly<Record<Exclude<Temper, 'calm'>, Bests>>;
   sound: boolean;
+  music: number;
+  effects: number;
+  hens: Temper;
 }
 
 export const SAVE_KEY = 'same-hen-twice';
+
+const LOUDEST = 10;
+const TEMPERS: readonly unknown[] = ['calm', 'lively', 'wild'] satisfies Temper[];
 
 function fields(text: string | null): Partial<Record<keyof Save, unknown>> {
   try {
@@ -25,6 +34,14 @@ function isCount(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 1;
 }
 
+function isVolume(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= LOUDEST;
+}
+
+function isTemper(value: unknown): value is Temper {
+  return TEMPERS.includes(value);
+}
+
 function parseBests(value: unknown): Bests {
   const readable = Object.entries(Object(value)).filter(
     ([level, time]) => isCount(Number(level)) && isCount(time),
@@ -32,14 +49,31 @@ function parseBests(value: unknown): Bests {
   return Object.fromEntries(readable) as Bests;
 }
 
-const FRESH: Save = { level: 1, bests: {}, sound: true };
+function parseWilderBests(value: unknown): Save['wilderBests'] {
+  const { lively, wild } = Object(value);
+  return { lively: parseBests(lively), wild: parseBests(wild) };
+}
+
+const FRESH: Save = {
+  level: 1,
+  bests: {},
+  wilderBests: { lively: {}, wild: {} },
+  sound: true,
+  music: 5,
+  effects: 8,
+  hens: 'lively',
+};
 
 function parseSave(text: string | null, held: Save): Save {
-  const { level, bests, sound } = fields(text);
+  const { level, bests, wilderBests, sound, music, effects, hens } = fields(text);
   return {
     level: isCount(level) ? level : held.level,
     bests: fasterBests(held.bests, parseBests(bests)),
+    wilderBests: fasterWilderBests(held.wilderBests, parseWilderBests(wilderBests)),
     sound: typeof sound === 'boolean' ? sound : held.sound,
+    music: isVolume(music) ? music : held.music,
+    effects: isVolume(effects) ? effects : held.effects,
+    hens: isTemper(hens) ? hens : held.hens,
   };
 }
 
@@ -49,6 +83,20 @@ function fasterBests(some: Bests, others: Bests): Bests {
     bests[Number(level)] = Math.min(time, bests[Number(level)] ?? time);
   }
   return bests;
+}
+
+function fasterWilderBests(
+  some: Save['wilderBests'],
+  others: Save['wilderBests'],
+): Save['wilderBests'] {
+  return {
+    lively: fasterBests(some.lively, others.lively),
+    wild: fasterBests(some.wild, others.wild),
+  };
+}
+
+export function bestsOf(save: Save, temper: Temper): Bests {
+  return temper === 'calm' ? save.bests : save.wilderBests[temper];
 }
 
 export function readSave(store: () => Store, held: Save = FRESH): Save {
@@ -70,18 +118,32 @@ export function writeSave(store: () => Store, save: Save): boolean {
 
 function latest(store: () => Store, held: Save): Save {
   const stored = readSave(store, held);
-  return writeSave(store, stored) ? stored : { ...held, bests: stored.bests };
+  const { bests, wilderBests } = stored;
+  return writeSave(store, stored) ? stored : { ...held, bests, wilderBests };
 }
 
 export function changeSave(store: () => Store, held: Save, change: Partial<Save>): Save {
   const stored = latest(store, held);
   const bests = fasterBests(stored.bests, change.bests ?? {});
-  const save = { ...stored, ...change, bests };
+  const wilderBests = fasterWilderBests(
+    stored.wilderBests,
+    change.wilderBests ?? stored.wilderBests,
+  );
+  const save = { ...stored, ...change, bests, wilderBests };
   writeSave(store, save);
   return save;
 }
 
-export function keepWin(store: () => Store, held: Save, reached: number, bests: Bests): Save {
-  const level = Math.max(latest(store, held).level, reached);
-  return changeSave(store, held, { level, bests });
+export function keepWin(
+  store: () => Store,
+  held: Save,
+  reached: number,
+  bests: Bests,
+  temper: Temper = 'calm',
+): Save {
+  const stored = latest(store, held);
+  const level = Math.max(stored.level, reached);
+  const won =
+    temper === 'calm' ? { bests } : { wilderBests: { ...stored.wilderBests, [temper]: bests } };
+  return changeSave(store, held, { level, ...won });
 }
