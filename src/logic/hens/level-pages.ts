@@ -18,3 +18,11 @@ export function levelPage(reached: number, bests: Bests, wanted = Infinity): Lev
   });
   return { page, pages, levels };
 }
+
+export function rowStep(at: number, count: number, columns: number, by: -1 | 1): number | null {
+  const to = at + by * columns;
+  if (to < 0) return null;
+  if (to < count) return to;
+  const lastRow = Math.floor((count - 1) / columns);
+  return Math.floor(at / columns) < lastRow ? count - 1 : null;
+}

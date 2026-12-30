@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { levelPage } from '../../../src/logic/hens/level-pages';
+import { levelPage, rowStep } from '../../../src/logic/hens/level-pages';
 
 const numbers = (reached: number, page?: number) =>
   levelPage(reached, {}, page).levels.map(({ level }) => level);
@@ -38,4 +38,12 @@ describe('levelPage', () => {
       { level: 14, best: undefined },
     ]);
   });
+});
+
+it('steps a row up or down, to the last level of a shorter row, and out of the grid', () => {
+  expect(rowStep(1, 5, 3, 1)).toBe(4);
+  expect(rowStep(4, 5, 3, -1)).toBe(1);
+  expect(rowStep(2, 5, 3, 1)).toBe(4);
+  expect(rowStep(3, 5, 3, 1)).toBeNull();
+  expect(rowStep(1, 5, 3, -1)).toBeNull();
 });

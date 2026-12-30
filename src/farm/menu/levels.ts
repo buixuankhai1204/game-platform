@@ -1,8 +1,10 @@
-import { LEVELS_A_PAGE, levelPage } from '../../logic/hens/level-pages';
-import type { Save } from '../../logic/hens/save';
+import { LEVELS_A_PAGE, levelPage, rowStep } from '../../logic/hens/level-pages';
+import { bestsOf, type Save } from '../../logic/hens/save';
 import { timeText } from '../../logic/hens/timing';
 import './levels.css';
 import { createButton, createPanel, type Menu, type MenuActions } from './parts';
+
+const ROW_STEPS: Record<string, -1 | 1> = { ArrowUp: -1, ArrowDown: 1 };
 
 function write(element: Element, text: string) {
   if (element.textContent !== text) element.textContent = text;
@@ -19,7 +21,7 @@ function createLevel(play: (level: number) => void) {
   return {
     button,
     show(entry: { level: number; best: number | undefined } | undefined) {
-      button.hidden = !entry;
+      button.hidden = button.disabled = !entry;
       if (!entry) return;
       level = entry.level;
       const best = entry.best === undefined ? '' : timeText(entry.best);
@@ -56,11 +58,11 @@ export function createLevels(actions: MenuActions): Menu {
 
   const draw = () => {
     if (!save) return;
-    const shown = levelPage(save.level, save.bests, page);
+    const shown = levelPage(save.level, bestsOf(save, save.hens), page);
     page = shown.page;
     levels.forEach(({ show }, index) => show(shown.levels[index]));
     grid.classList.toggle('paged', shown.pages > 1);
-    turns.hidden = shown.pages === 1;
+    turns.hidden = previous.disabled = next.disabled = shown.pages === 1;
     write(where, `Page ${shown.page} of ${shown.pages}`);
     previous.ariaDisabled = String(shown.page === 1);
     next.ariaDisabled = String(shown.page === shown.pages);
@@ -70,15 +72,29 @@ export function createLevels(actions: MenuActions): Menu {
     draw();
   };
 
+  grid.addEventListener('keydown', (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    const by = ROW_STEPS[event.key];
+    if (!by) return;
+    const shown = levels.map(({ button }) => button).filter(({ hidden }) => !hidden);
+    const at = shown.findIndex((button) => button === event.target);
+    const columns = getComputedStyle(grid).gridTemplateColumns.split(' ').length;
+    const to = rowStep(at, shown.length, columns, by);
+    const past = by < 0 || turns.hidden ? first : previous;
+    (to === null ? past : shown[to]!).focus();
+    event.preventDefault();
+  });
+
   return {
     element,
     first,
     show(_, latest) {
-      const opening = element.hidden;
-      if (!opening && latest === save) return;
-      if (opening) page = undefined;
+      if (latest === save) return;
       save = latest;
       draw();
+    },
+    leave() {
+      page = save = undefined;
     },
   };
 }
