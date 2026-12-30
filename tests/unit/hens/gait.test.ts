@@ -40,6 +40,12 @@ describe('gait', () => {
     expect(frames.at(-1)!.walked).toBeCloseTo(1.2, 1);
   });
 
+  it('steps her feet while she turns', () => {
+    const walked = (heading: number) =>
+      after(1, (time) => ({ z: time, heading: time < 0.5 ? 0 : heading })).at(-1)!.walked;
+    expect(walked(Math.PI / 2) - walked(0)).toBeGreaterThan(0.1);
+  });
+
   it('does not walk the legs of a hen who stays where she is', () => {
     expect(after(1, () => ({})).at(-1)!.walked).toBe(0);
   });
@@ -212,6 +218,49 @@ describe('a frightened hen as drawn', () => {
     [30, 'middle', 60],
   ] as const)('faces the way she runs: %i hens, %s, %i frames per second', (count, place, rate) => {
     expect(shareRunSideways(count, places[place], rate)).toBeLessThanOrEqual(0.05);
+  });
+
+  it('stretches her neck and lifts her wings little by little, and folds them again', () => {
+    const run = { x: 0, heading: 0, mode: 'walk' as const };
+    const frames = [drawnHen(undefined, { ...run, z: 0 }, 0)];
+    for (let frame = 1; frame <= 120; frame++) {
+      const fright = frame <= 60 ? { blocked: false } : undefined;
+      const z = Math.min(frame, 60) * (2.6 / 60);
+      frames.push(drawnHen(frames.at(-1), { ...run, z, fright }, 1 / 60));
+    }
+    const poses = frames.map(({ alarm }) => henPose(0, 1, 0, undefined, alarm));
+    const [calm, afraid] = [poses[0]!, poses[60]!];
+    expect(calm).toEqual(henPose(0, 1, 0));
+    expect(calm.wings).toEqual({ out: 0, back: 0 });
+    for (const [more, less] of [
+      [afraid.neck, calm.neck],
+      [afraid.tilt, calm.tilt],
+      [afraid.wings.out, calm.wings.out],
+    ]) {
+      expect(more).toBeGreaterThan(less! + 0.1);
+    }
+    for (const [at, { neck }] of poses.slice(1).entries()) {
+      expect(Math.abs(neck - poses[at]!.neck)).toBeLessThan(0.15);
+    }
+    expect(poses[75]!.neck).toBeGreaterThan(0.1);
+    expect(poses.at(-1)).toEqual(calm);
+  });
+
+  it('folds her wings for good when she pecks after a run, also when the peck is cut short', () => {
+    const still = { x: 0, z: 0, heading: 0 };
+    let hen = drawnHen(undefined, { ...still, mode: 'stand' }, 0);
+    for (let frame = 0; frame < 30; frame++) {
+      hen = drawnHen(hen, { ...still, mode: 'walk', fright: { blocked: true } }, 1 / 60);
+    }
+    let out = henPose(0, 0, hen.dip, undefined, hen.alarm).wings.out;
+    expect(out).toBeGreaterThan(0.5);
+    for (let frame = 0; frame < 60; frame++) {
+      hen = drawnHen(hen, { ...still, mode: frame < 17 ? 'peck' : 'stand' }, 1 / 60);
+      const next = henPose(0, 0, hen.dip, undefined, hen.alarm).wings.out;
+      expect(next).toBeLessThanOrEqual(out);
+      out = next;
+    }
+    expect(out).toBe(0);
   });
 
   it('turns fast, but not in one frame, and not while no way is free', () => {

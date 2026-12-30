@@ -7,7 +7,7 @@ import {
   ROUND_OVER_WAIT_SECONDS,
 } from '../../../src/logic/hens/rules';
 import { STONE_SECONDS } from '../../../src/logic/hens/surprises';
-import { STARTLED_FEATHERS } from '../../../src/farm/feathers';
+import { FLOATING_FEATHERS, STARTLED_FEATHERS } from '../../../src/farm/feathers';
 import { MANNERS, type Temper } from '../../../src/logic/hens/tempers';
 import { watchForProblems } from '../support';
 import {
@@ -543,7 +543,7 @@ test.describe('pictures', () => {
     await passes(page, landed, 2 - 0.1);
     await frameTakes(page, SLOW_MS);
     const later = await state(page);
-    expect(later.feathers).toBe(0);
+    expect(later.feathers).toBe(landed.running.length * FLOATING_FEATHERS);
     for (const { uneasy } of later.hens) expect(uneasy).toBeGreaterThan(5);
     await evidence(page, 'stone-two-seconds-later');
     expect(problems).toEqual([]);

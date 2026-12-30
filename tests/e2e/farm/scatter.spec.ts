@@ -63,7 +63,7 @@ const watchDrawnHens = (page: Page) =>
     const instanced = (each: Object3D) => (each as InstancedMesh).isInstancedMesh;
     let bodies: InstancedMesh | undefined;
     watched.scene.traverse((each) => {
-      if (each.children.length === 4 && each.children.every(instanced)) {
+      if (each.children.length === 6 && each.children.every(instanced)) {
         bodies = each.children[0] as InstancedMesh;
       }
     });

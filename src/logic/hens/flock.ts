@@ -8,6 +8,7 @@ import {
   type Mode,
   type Span,
 } from './kinds';
+import { clamped, swung } from './gait';
 import {
   FASTEST_WALK,
   FENCE_ROOM,
@@ -56,6 +57,7 @@ interface Fright {
   turns: readonly number[];
   strideLeft: number;
   blocked: boolean;
+  from?: Spot | undefined;
 }
 
 export interface Scare {
@@ -349,6 +351,8 @@ function decided(
 
 const STRIDES_PER_SECOND = 30;
 const STRIDE_SECONDS = 1 / STRIDES_PER_SECOND;
+const WIDEST_FLIGHT = Math.PI / 2;
+const ROOM_TO_FLEE = 1;
 const STRIDES_PER_TURN = Math.round(FRIGHT_TURN_SECONDS * STRIDES_PER_SECOND);
 
 export function isFrightened(hen: FlockHen): boolean {
@@ -391,10 +395,11 @@ export function frighten(
     const hen = { ...upset(each, scare.uneasy, random), wary: each.wary || wary };
     if (isFrightened(hen) || !reaches(hen)) return hen;
     const heading = scare.way ?? Math.atan2(hen.x - scare.from.x, hen.z - scare.from.z);
+    const from = scare.way === undefined ? { x: scare.from.x, z: scare.from.z } : undefined;
     const seconds = within(lasts, random);
     const turns = Array.from({ length: mostTurns }, () => (random() * 2 - 1) * FRIGHT_TURN);
     const strides = Math.round(seconds * STRIDES_PER_SECOND);
-    const fright = { strides, taken: 0, turns, strideLeft: 0, blocked: false };
+    const fright = { strides, taken: 0, turns, strideLeft: 0, blocked: false, from };
     const left = lasting(hen, 'stand', random, mannerOf(hen, temper));
     return { ...hen, mode: 'walk', heading, held: 0, left, fright, bound: undefined };
   });
@@ -425,16 +430,23 @@ function runsFree(
   });
 }
 
+function wantedWay(hen: FlockHen, { from, taken, turns }: Fright): number {
+  if (taken % STRIDES_PER_TURN !== 0) return hen.heading;
+  const turned = hen.heading + (turns[taken / STRIDES_PER_TURN] ?? 0);
+  if (!from) return turned;
+  const away = Math.atan2(hen.x - from.x, hen.z - from.z);
+  const fleeing = away + clamped(swung(away, turned), WIDEST_FLIGHT);
+  return roomAhead(hen, fleeing) < ROOM_TO_FLEE ? hen.heading : fleeing;
+}
+
 function nextStride(hen: FlockHen, others: readonly FlockHen[], farmer: Spot): FlockHen {
   const { fright } = hen;
   if (!fright || fright.strideLeft > NO_TIME) return hen;
-  const { taken, turns } = fright;
-  const turn = taken % STRIDES_PER_TURN === 0 ? (turns[taken / STRIDES_PER_TURN] ?? 0) : 0;
-  const wanted = hen.heading + turn;
-  const escape = ESCAPES.find((each) => runsFree(hen, others, farmer, wanted + each));
-  const blocked = escape === undefined;
-  const stride = { ...fright, taken: taken + 1, strideLeft: STRIDE_SECONDS, blocked };
-  return { ...hen, heading: wanted + (escape ?? 0), fright: stride };
+  const ways = [wantedWay(hen, fright), ...ESCAPES.map((each) => hen.heading + each)];
+  const free = ways.find((way) => runsFree(hen, others, farmer, way));
+  const blocked = free === undefined;
+  const stride = { ...fright, taken: fright.taken + 1, strideLeft: STRIDE_SECONDS, blocked };
+  return { ...hen, heading: free ?? hen.heading, fright: stride };
 }
 
 function ran(hen: FlockHen, seconds: number): FlockHen {

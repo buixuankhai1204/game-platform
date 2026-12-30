@@ -300,7 +300,8 @@ describe('a stone', () => {
       );
       let sinceTurn = 0;
       for (const [at, [hen]] of seen.slice(1).entries()) {
-        sinceTurn = hen!.heading === seen[at]![0]!.heading ? sinceTurn + FRAME : 0;
+        const turns = hen!.heading !== seen[at]![0]!.heading;
+        sinceTurn = turns || outside(hen!) > -1.2 ? 0 : sinceTurn + FRAME;
         expect(sinceTurn).toBeLessThan(0.4 + 1e-9);
       }
       return (seen.length - 1) * FRAME;
@@ -326,6 +327,70 @@ describe('a stone', () => {
       return sum;
     };
     expect(walked(true)).toBeGreaterThanOrEqual(1.5 * walked(false));
+  });
+
+  it('makes hens turn more often than calm ones', () => {
+    const turnsASecond = (stone: boolean) => {
+      let [turns, seconds] = [0, 0];
+      for (let seed = 1; seed <= 40; seed++) {
+        const random = seeded(seed);
+        const flock = [walking({ left: 9, due: 9 })];
+        let hens = stone ? frighten(flock, { ...stoneAt(AWAY), within: 0 }, random) : flock;
+        for (let frame = 0; frame < 8 * 30; frame++) {
+          const [before] = hens;
+          hens = stepFlock(hens, AWAY, FRAME, random);
+          const [hen] = hens;
+          const walks = before!.mode === 'walk' && hen!.mode === 'walk';
+          if (!walks || outside(before!) > -0.5) continue;
+          seconds += FRAME;
+          if (turnBetween(hen!.heading, before!.heading) > 0.1) turns++;
+        }
+      }
+      return turns / seconds;
+    };
+    expect(turnsASecond(true)).toBeGreaterThan(2 * turnsASecond(false));
+  });
+
+  it('seldom lets one of 30 lively hens end nearer to it than she began', () => {
+    let [runners, nearer] = [0, 0];
+    for (let seed = 1; seed <= 25; seed++) {
+      const random = seeded(seed);
+      const flock = startingFlock(30, random);
+      const from = { x: flock[0]!.x + 0.6, z: flock[0]!.z + 0.4 };
+      const start = frighten(flock, stoneAt(from), random, 'lively');
+      let hens = start;
+      const ends = new Map<number, number>();
+      while (hens.some(isFrightened)) {
+        hens = stepFlock(hens, { x: 0, z: 0 }, FRAME, random, 'lively');
+        for (const hen of hens) if (isFrightened(hen)) ends.set(hen.id, apart(hen, from));
+      }
+      runners += ends.size;
+      nearer += start.filter((hen) => ends.get(hen.id)! < apart(hen, from)).length;
+    }
+    expect(runners).toBeGreaterThan(300);
+    expect(nearer / runners).toBeLessThanOrEqual(0.1);
+  });
+
+  it.each([
+    ['a stone', stoneAt({ x: 0, z: -1 })],
+    ['the eagle', { from: { x: 0, z: -1 }, within: 2 }],
+  ])('never turns a hen back to %s but by the fence', (_, scare) => {
+    const alwaysLeft = () => 0.999;
+    const chances = [alwaysLeft, ...Array.from({ length: 60 }, (_, seed) => seeded(seed))];
+    for (const random of chances) {
+      const seen = wholeRun(frighten([resting()], scare, random), AWAY);
+      for (const [at, [hen]] of seen.slice(1).entries()) {
+        const [last] = seen[at]!;
+        if (outside(last!) > -1) break;
+        expect(apart(hen!, scare.from)).toBeGreaterThanOrEqual(apart(last!, scare.from) - 1e-3);
+      }
+    }
+  });
+
+  it('lets a hen beside the fence run on along it, not into it', () => {
+    const [scared] = frighten([resting({ x: 4 })], stoneAt({ x: 0, z: 2 }), () => 0.5);
+    const along = wholeRun([{ ...scared!, heading: 0 }], AWAY).slice(0, 40);
+    expect(Math.max(...along.map(([hen]) => Math.abs(hen!.heading)))).toBeLessThan(1e-9);
   });
 
   it('cuts a stop short, and never makes one longer', () => {
