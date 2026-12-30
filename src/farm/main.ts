@@ -31,6 +31,7 @@ import { windStrength } from '../logic/hens/wind';
 import { fromKeys } from '../logic/movement';
 import { createHud } from './hud';
 import { createInput, type Input } from './input';
+import { createMenus } from './menu/menus';
 import { createSounds } from './sound';
 import { createView, HEN_MIDDLE_HEIGHT, type View } from './view';
 
@@ -110,6 +111,7 @@ const storage = () => localStorage;
 const NAMES = {
   loading: 'Loading',
   loadFailed: 'LoadFailed',
+  home: 'Home',
   playing: 'Playing',
   paused: 'Paused',
   won: 'Won',
@@ -142,15 +144,29 @@ function open(container: HTMLElement) {
     save = next;
     sounds.setMuted(!save.sound);
   };
-  const keep = (change: Partial<Save>) => adopt(changeSave(storage, save, change));
+  const keep = (part: Partial<Save>) => adopt(changeSave(storage, save, part));
+  const change = (part: Partial<Save>) => {
+    keep(part);
+    show();
+  };
   for (const type of ['keydown', 'pointerup']) {
     window.addEventListener(type, () => sounds.unlock(), true);
   }
   const toggleSound = () => {
-    keep({ sound: !save.sound });
+    change({ sound: !save.sound });
     sounds.unlock();
+  };
+  const choose = (event: GameEvent) => {
+    dispatch(event);
     show();
   };
+  const menus = createMenus(element('menu'), {
+    play: (level) => choose({ type: 'play', level }),
+    open: (panel) => choose({ type: 'open', panel }),
+    back: () => choose({ type: 'back' }),
+    change,
+    pressed: () => sounds.unlock(),
+  });
   let game = startLoading(save.level);
   let timer = NEW_TIMER;
   let newBest = false;
@@ -193,7 +209,10 @@ function open(container: HTMLElement) {
     if (event.type === 'restart' && next !== game) keep({ level: next.level });
     if ((next.name === 'paused') !== (game.name === 'paused')) input.forget();
     if (next.name === 'loading' && game.name === 'loadFailed') load();
-    if (next.name === 'playing' && game.name === 'loading') input.unuse();
+    if (next.name === 'playing' && game.name === 'home') {
+      input.forget();
+      input.unuse();
+    }
     game = next;
   };
   const load = () =>
@@ -214,6 +233,7 @@ function open(container: HTMLElement) {
     pause(time) {
       dispatch(game.name === 'paused' ? { type: 'press', time } : { type: 'pause' });
     },
+    escape: () => choose({ type: 'back' }),
     sound: toggleSound,
     space(time) {
       if (game.name !== 'playing') return dispatch({ type: 'press', time });
@@ -231,14 +251,17 @@ function open(container: HTMLElement) {
     },
   });
   const show = () => {
-    const rings = marks(game.round, ringedHen(onGround(farmer), seen())?.id);
+    const near = game.name === 'home' ? null : ringedHen(onGround(farmer), seen());
+    const rings = marks(game.round, near?.id);
     if (game.name !== 'loading' && game.name !== 'loadFailed') {
       view.draw(farmer, hens, rings, surprises.going, wind());
     }
     const clock = { milliseconds: timer.milliseconds, best: save.bests[game.level], newBest };
     hud.show(game, !input.used(), clock, save.sound);
+    menus.show(game, save);
     report(() => ({
       name: NAMES[game.name],
+      panel: game.panel,
       level: game.level,
       picked: game.round.picked,
       rings,
@@ -281,9 +304,9 @@ function open(container: HTMLElement) {
       surprises = stepped.surprises;
       if (stepped.sound) sounds.play(stepped.sound);
       for (const scare of stepped.scares) hens = frighten(hens, scare, Math.random);
-      if (over) continue;
+      if (over && game.name !== 'home') continue;
       timer = runTimer(timer, step);
-      farmer = move(farmer, hens, input, view, step);
+      if (!over) farmer = move(farmer, hens, input, view, step);
       hens = stepFlock(hens, farmer, step, Math.random);
     }
     last = now;

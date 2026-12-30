@@ -7,6 +7,7 @@ import { watchForProblems } from '../support';
 import {
   evidence,
   frameTakes,
+  loaded,
   nextFrames,
   open,
   ownFrameClock,
@@ -97,9 +98,7 @@ test.describe('pictures', () => {
 
   const openDrawn = async (page: Page) => {
     await page.goto('/?quality=full&surprise=stone');
-    await expect
-      .poll(async () => (await state(page)).name, { timeout: DRAWN_WITHIN_MS })
-      .toBe('Playing');
+    await loaded(page, DRAWN_WITHIN_MS);
   };
 
   const drawing = (page: Page, wanted: boolean) =>

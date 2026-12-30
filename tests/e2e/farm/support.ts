@@ -10,6 +10,7 @@ import {
   SMALLEST_TEXT_PX,
   YARD,
 } from '../../../src/logic/hens/rules';
+import type { Panel } from '../../../src/logic/hens/game';
 import type { Sky } from '../../../src/logic/hens/daylight';
 import type { SurpriseKind } from '../../../src/logic/hens/surprises';
 
@@ -30,6 +31,7 @@ export interface SeenSurprise {
 
 export interface FarmState {
   name: string;
+  panel: Panel | null;
   side: 'short' | 'long';
   shadows: boolean;
   feathers: number;
@@ -60,10 +62,16 @@ export async function state(page: Page): Promise<FarmState> {
 
 export const LOADED_WITHIN_MS = 20_000;
 
-export async function loaded(page: Page) {
-  await expect
-    .poll(async () => (await state(page)).name, { timeout: LOADED_WITHIN_MS })
-    .toBe('Playing');
+export const playButton = (page: Page) => page.getByRole('button', { name: /^Play level \d+$/ });
+
+export async function atHome(page: Page, timeout = LOADED_WITHIN_MS) {
+  await expect.poll(async () => (await state(page)).name, { timeout }).toBe('Home');
+}
+
+export async function loaded(page: Page, timeout = LOADED_WITHIN_MS) {
+  await atHome(page, timeout);
+  await playButton(page).press('Enter');
+  await expect.poll(async () => (await state(page)).name, { timeout }).toBe('Playing');
 }
 
 export async function open(
