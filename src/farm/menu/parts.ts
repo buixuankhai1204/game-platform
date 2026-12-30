@@ -21,6 +21,8 @@ export interface Menu {
   leave?(): void;
 }
 
+export const ROW_STEPS: Record<string, -1 | 1> = { ArrowUp: -1, ArrowDown: 1 };
+
 export function createButton(text: string, press: (time: number) => void): HTMLButtonElement {
   const button = document.createElement('button');
   button.type = 'button';

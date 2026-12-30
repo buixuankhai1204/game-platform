@@ -84,7 +84,20 @@
   color: var(--ink);
 }
 
-#home div,
+#menu #home button:first-child,
+.panel > button:last-child {
+  background-image: url('./knot.svg'), url('./grain.svg'), linear-gradient(var(--lit), var(--face));
+  background-position:
+    right 10px center,
+    var(--grain-at, 50%) 0,
+    0 0;
+  background-repeat: no-repeat, repeat, repeat;
+  background-size:
+    34px 14px,
+    240px 100%,
+    auto;
+}
+
 #pause-card div {
   display: flex;
   flex-direction: column;
@@ -107,17 +120,18 @@
 }
 
 #home div {
-  width: min(280px, 100%);
-  align-self: center;
-  align-items: center;
+  width: min(310px, 100%);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 11px;
 }
 
 #menu #home button {
-  width: 80%;
+  padding: 0 6px;
 }
 
 #menu #home button:first-child {
-  width: 100%;
+  grid-column: 1 / -1;
   height: 58px;
   font-size: 22px;
 }
@@ -268,7 +282,7 @@
   }
 
   #home div {
-    gap: 9px;
+    width: min(300px, 46vw);
   }
 
   #menu #home button:first-child {
@@ -315,7 +329,7 @@
   }
 
   #home div {
-    width: 340px;
+    width: 420px;
     gap: 14px;
   }
 

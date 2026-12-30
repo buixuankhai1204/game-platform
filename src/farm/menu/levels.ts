@@ -2,9 +2,7 @@ import { LEVELS_A_PAGE, levelPage, rowStep } from '../../logic/hens/level-pages'
 import { bestsOf, type Save } from '../../logic/hens/save';
 import { timeText } from '../../logic/hens/timing';
 import './levels.css';
-import { createButton, createPanel, type Menu, type MenuActions } from './parts';
-
-const ROW_STEPS: Record<string, -1 | 1> = { ArrowUp: -1, ArrowDown: 1 };
+import { createButton, createPanel, ROW_STEPS, type Menu, type MenuActions } from './parts';
 
 function write(element: Element, text: string) {
   if (element.textContent !== text) element.textContent = text;

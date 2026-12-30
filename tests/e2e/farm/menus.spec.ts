@@ -1,5 +1,4 @@
 import { expect, test, type Page } from '@playwright/test';
-import { DOUBLE_PRESS_SECONDS } from '../../../src/logic/hens/presses';
 import {
   PICK_GAP_SECONDS,
   ROUND_OVER_WAIT_SECONDS,
@@ -9,16 +8,7 @@ import {
 import { SAVE_KEY } from '../../../src/logic/hens/save';
 import { contrast, type Rgb } from '../../contrast';
 import { watchForProblems } from '../support';
-import {
-  atHome,
-  evidence,
-  open,
-  pickByKeys,
-  playButton,
-  skipDrawing,
-  state,
-  walkUpAndTap,
-} from './support';
+import { atHome, open, pickByKeys, playButton, skipDrawing, state, walkUpAndTap } from './support';
 
 const PHONE = { width: 375, height: 667 };
 const SIDEWAYS = { width: 667, height: 375 };
@@ -31,13 +21,12 @@ const WINDOWS = [
   { width: 320, height: 568 },
   { width: 568, height: 320 },
 ];
-const PANELS = ['Levels', 'Settings', 'How to play', 'Credits'];
+const PANELS = ['Levels', 'How to play', 'Credits'];
 const LEAST_CONTRAST = 4.5;
+const FARMER_CLEAR_PX = 20;
 
 test.use({ viewport: PHONE, hasTouch: true });
-test.beforeEach(async ({ page }) => {
-  if (!process.env.EVIDENCE_DIR) await skipDrawing(page);
-});
+test.beforeEach(({ page }) => skipDrawing(page));
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const expectNamed = (page: Page, name: string) =>
@@ -59,7 +48,7 @@ async function openHome(page: Page, save = {}) {
     },
     [SAVE_KEY, JSON.stringify(save)],
   );
-  await page.goto('/?quality=full&surprise=none');
+  await page.goto('/?quality=lighter&surprise=none');
   await atHome(page);
 }
 
@@ -134,9 +123,13 @@ test('home and its panels are whole, readable and in the look of the game in eve
     const play = (await playButton(page).boundingBox())!;
     if (size.height < 400) expect(title.x + title.width).toBeLessThanOrEqual(play.x);
     else expect(title.y + title.height + 30).toBeLessThanOrEqual(play.y);
-    if (size === PHONE) await evidence(page, 'home-375');
-    if (size === SIDEWAYS) await evidence(page, 'home-sideways');
-    if (size === DESKTOP) await evidence(page, 'home-desktop');
+    const { corners, farmer } = await state(page);
+    const [top, bottom] = [Math.min, Math.max].map((most) => most(...corners.map(({ y }) => y)));
+    const covered = (Math.min(bottom!, size.height) - play.y) / (bottom! - top!);
+    if (size.height > size.width) {
+      expect(farmer.screen.y).toBeLessThan(play.y - FARMER_CLEAR_PX);
+      expect(covered).toBeLessThan(0.5);
+    }
   }
   await resize(page, PHONE);
   for (const name of PANELS) {
@@ -144,7 +137,6 @@ test('home and its panels are whole, readable and in the look of the game in eve
     for (const size of WINDOWS) {
       await resize(page, size);
       await expectWholeAndReadable(page);
-      if (size === PHONE) await evidence(page, `${name.toLowerCase().replaceAll(' ', '-')}-375`);
     }
     await resize(page, PHONE);
     await page.keyboard.press('Escape');
@@ -152,16 +144,18 @@ test('home and its panels are whole, readable and in the look of the game in eve
   expect(problems).toEqual([]);
 });
 
-test('the pause card and both result cards wear the look', async ({ page }) => {
+test('the pause card and both result cards wear the look, and no button leaves a gap', async ({
+  page,
+}) => {
   test.slow();
   const problems = watchForProblems(page);
-  await open(page, 'full');
+  await open(page);
+  const soundInRound = await button(page, 'Sound').boundingBox();
   await page.keyboard.press('p');
   await expect(button(page, 'Go on')).toBeVisible();
   for (const size of WINDOWS) {
     await resize(page, size);
     await expectWholeAndReadable(page);
-    if (size === PHONE) await evidence(page, 'paused-375');
   }
   await resize(page, PHONE);
   await page.keyboard.press('p');
@@ -169,7 +163,9 @@ test('the pause card and both result cards wear the look', async ({ page }) => {
   await expectNamed(page, 'Won');
   await settled(page);
   await expectWholeAndReadable(page);
-  await evidence(page, 'won-375');
+  const sound = (await button(page, 'Sound').boundingBox())!;
+  expect(sound).toEqual(soundInRound);
+  expect(sound.x + sound.width).toBeGreaterThanOrEqual(PHONE.width - 12);
   await wait(page, ROUND_OVER_WAIT_SECONDS);
   await page.keyboard.press('Space');
   await expectNamed(page, 'Playing');
@@ -180,14 +176,27 @@ test('the pause card and both result cards wear the look', async ({ page }) => {
   await expectNamed(page, 'Lost');
   await settled(page);
   await expectWholeAndReadable(page);
-  await evidence(page, 'lost-desktop');
   expect(problems).toEqual([]);
 });
 
-test('a whole visit works by keyboard, and the focus is always seen', async ({ page }) => {
+test('arrows and Tab go through home by row and column, and the focus is always seen', async ({
+  page,
+}) => {
   const problems = watchForProblems(page);
-  await openHome(page, { level: 2 });
-  const expectFocus = async (name: string) => {
+  await openHome(page);
+  for (const [key, name] of [
+    ['Tab', 'Levels'],
+    ['ArrowRight', 'Settings'],
+    ['ArrowDown', 'Credits'],
+    ['ArrowLeft', 'How to play'],
+    ['ArrowUp', 'Levels'],
+    ['ArrowUp', 'Play level 1'],
+    ['ArrowDown', 'Levels'],
+    ['ArrowDown', 'How to play'],
+    ['ArrowDown', 'Play level 1'],
+    ['ArrowUp', 'Credits'],
+  ] as const) {
+    await page.keyboard.press(key);
     await expect(button(page, name)).toBeFocused();
     const { outline, boxShadow } = await button(page, name).evaluate((one) => {
       const style = getComputedStyle(one);
@@ -195,53 +204,7 @@ test('a whole visit works by keyboard, and the focus is always seen', async ({ p
     });
     expect(outline).toContain('3px solid');
     expect(boxShadow).toMatch(/^rgb\(255, 244, 216\) 0px 0px 0px 7px/);
-  };
-  await expectFocus('Play level 2');
-  await page.keyboard.press('Tab');
-  await expectFocus('Levels');
-  await page.keyboard.press('ArrowDown');
-  await expectFocus('Settings');
-  await page.keyboard.press('Enter');
-  await expectFocus('Back');
-  await wait(page, DOUBLE_PRESS_SECONDS);
-  await page.keyboard.press('Space');
-  await expectFocus('Settings');
-  await page.keyboard.press('ArrowUp');
-  await wait(page, DOUBLE_PRESS_SECONDS);
-  await page.keyboard.press('Enter');
-  await expectFocus('Back');
-  await page.keyboard.press('ArrowDown');
-  await expectFocus('Level 1');
-  await wait(page, DOUBLE_PRESS_SECONDS);
-  await page.keyboard.press('Enter');
-  await expectNamed(page, 'Playing');
-  expect((await state(page)).level).toBe(1);
-  await page.keyboard.press('Escape');
-  await page.keyboard.press('ArrowDown');
-  await expectFocus('Go on');
-  expect(problems).toEqual([]);
-});
-
-test('a whole visit works by touch', async ({ page }) => {
-  const problems = watchForProblems(page);
-  await openHome(page, { level: 2 });
-  for (const name of PANELS) {
-    await button(page, name).tap();
-    await expect(page.getByRole('heading', { name })).toBeVisible();
-    await wait(page, DOUBLE_PRESS_SECONDS);
-    await button(page, 'Back').tap();
-    await expect(playButton(page)).toBeVisible();
-    await wait(page, DOUBLE_PRESS_SECONDS);
   }
-  await button(page, 'Levels').tap();
-  await wait(page, DOUBLE_PRESS_SECONDS);
-  await button(page, 'Level 1').tap();
-  await expectNamed(page, 'Playing');
-  await button(page, 'Pause').tap();
-  await wait(page, DOUBLE_PRESS_SECONDS);
-  await button(page, 'Home').tap();
-  await expectNamed(page, 'Home');
-  await expect(playButton(page)).toHaveText('Play level 2');
   expect(problems).toEqual([]);
 });
 

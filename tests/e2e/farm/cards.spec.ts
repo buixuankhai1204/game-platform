@@ -306,6 +306,7 @@ async function expectWhole(page: Page, name: string, buttons: number) {
   for (const size of WINDOWS) {
     await page.setViewportSize(size);
     await expect.poll(async () => (await state(page)).width).toBe(size.width);
+    await card.evaluate((one) => Promise.all(one.getAnimations().map(({ finished }) => finished)));
     const outer = (await card.boundingBox())!;
     const parts = await card.locator(':is(h2, p, button)').all();
     expect(await card.getByRole('button').count()).toBe(buttons);
