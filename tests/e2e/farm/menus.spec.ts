@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { DOUBLE_PRESS_SECONDS } from '../../../src/logic/hens/presses';
 import {
   PICK_GAP_SECONDS,
   ROUND_OVER_WAIT_SECONDS,
@@ -339,4 +340,28 @@ test('a new player sees the paper shrink to a single level', async ({ page }) =>
     expect(tile.x + tile.width / 2).toBeCloseTo(paper.x + paper.width / 2, 0);
     expect(paper.width).toBeLessThan(3 * tile.width);
   }
+});
+
+test('a button that sinks under the finger still takes a press on its very edge', async ({
+  page,
+}) => {
+  await openHome(page);
+  const pressEdge = async (name: string, below: number) => {
+    await settled(page);
+    const { x, y, width, height } = (await button(page, name).boundingBox())!;
+    await wait(page, DOUBLE_PRESS_SECONDS);
+    await page.mouse.move(x + width / 2, below < 0 ? y + height + below : y + below);
+    await page.mouse.down();
+    await page.waitForTimeout(100);
+    await page.mouse.up();
+  };
+  await pressEdge('Credits', 1);
+  await expect(page.getByRole('heading', { name: 'Credits' })).toBeVisible();
+  await pressEdge('Back', -1);
+  await playButton(page).press('Enter');
+  await expectNamed(page, 'Playing');
+  await page.keyboard.press('p');
+  await expect(button(page, 'Go on')).toBeVisible();
+  await pressEdge('Home', 1);
+  await expectNamed(page, 'Home');
 });

@@ -51,6 +51,7 @@ const keepLevel = (page: Page, level: number) =>
 async function pause(page: Page) {
   await page.keyboard.press('p');
   await expect(button(page, 'Go on')).toBeVisible();
+  await page.evaluate(() => Promise.all(document.getAnimations().map(({ finished }) => finished)));
 }
 
 async function lose(page: Page) {
