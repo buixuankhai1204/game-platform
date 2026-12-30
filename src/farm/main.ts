@@ -9,6 +9,7 @@ import {
 } from '../logic/hens/flock';
 import {
   advance,
+  escapeMeans,
   levelReached,
   soundAfter,
   startLoading,
@@ -134,7 +135,6 @@ function open(container: HTMLElement) {
   }
   const hud = createHud(element('hud'), loading, element('failed'), {
     pause: () => dispatch({ type: 'pause' }),
-    restart: () => dispatch({ type: 'restart' }),
     sound: () => toggleSound(),
   });
   let save = readSave(storage);
@@ -160,10 +160,17 @@ function open(container: HTMLElement) {
     dispatch(event);
     show();
   };
+  const goHome = (time: number) => {
+    keep({});
+    choose({ type: 'home', level: save.level, time });
+  };
   const menus = createMenus(element('menu'), {
     play: (level) => choose({ type: 'play', level }),
     open: (panel) => choose({ type: 'open', panel }),
     back: () => choose({ type: 'back' }),
+    home: goHome,
+    goOn: (time) => choose({ type: 'press', time }),
+    restart: () => choose({ type: 'restart' }),
     change,
     pressed: () => sounds.unlock(),
   });
@@ -206,13 +213,11 @@ function open(container: HTMLElement) {
       newBest = kept.isNew;
       adopt(keepWin(storage, save, levelReached(next), kept.bests));
     }
-    if (event.type === 'restart' && next !== game) keep({ level: next.level });
-    if ((next.name === 'paused') !== (game.name === 'paused')) input.forget();
+    if (event.type === 'restart' && next !== game) keep({});
     if (next.name === 'loading' && game.name === 'loadFailed') load();
-    if (next.name === 'playing' && game.name === 'home') {
-      input.forget();
-      input.unuse();
-    }
+    const comesFromHome = next.name === 'playing' && game.name === 'home';
+    const pauses = (next.name === 'paused') !== (game.name === 'paused');
+    if (comesFromHome || pauses) input.forget();
     game = next;
   };
   const load = () =>
@@ -233,7 +238,11 @@ function open(container: HTMLElement) {
     pause(time) {
       dispatch(game.name === 'paused' ? { type: 'press', time } : { type: 'pause' });
     },
-    escape: () => choose({ type: 'back' }),
+    escape(time) {
+      const type = escapeMeans(game);
+      if (type === 'home') goHome(time);
+      else choose({ type, time });
+    },
     sound: toggleSound,
     space(time) {
       if (game.name !== 'playing') return dispatch({ type: 'press', time });
@@ -257,8 +266,8 @@ function open(container: HTMLElement) {
       view.draw(farmer, hens, rings, surprises.going, wind());
     }
     const clock = { milliseconds: timer.milliseconds, best: save.bests[game.level], newBest };
-    hud.show(game, !input.used(), clock, save.sound);
-    menus.show(game, save);
+    hud.show(game, !timer.started, clock, save.sound);
+    menus.show(game, save, clock);
     report(() => ({
       name: NAMES[game.name],
       panel: game.panel,

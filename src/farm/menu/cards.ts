@@ -1,0 +1,41 @@
+import { timeText } from '../../logic/hens/timing';
+import { createButton, createSection, createTitle, type Menu, type MenuActions } from './parts';
+
+export function createPauseCard({ goOn, restart, open, home }: MenuActions): Menu {
+  const first = createButton('Go on', goOn);
+  const buttons = document.createElement('div');
+  buttons.append(
+    first,
+    createButton('Start again', restart),
+    createButton('Settings', () => open('settings')),
+    createButton('Home', home),
+  );
+  const element = createSection('Paused', createTitle('h2', 'Paused'), buttons);
+  element.id = 'pause-card';
+  return { element, first, show() {} };
+}
+
+export function createResultCard({ goOn, home }: MenuActions): Menu {
+  const title = createTitle('h2', '');
+  const time = document.createElement('p');
+  const words = document.createElement('div');
+  words.ariaLive = 'polite';
+  words.append(title, time);
+  const first = createButton('', goOn);
+  const element = createSection('Result', words, first, createButton('Home', home));
+  element.id = 'result-card';
+  return {
+    element,
+    first,
+    show({ name, level }, _, { milliseconds, newBest }) {
+      const took = timeText(milliseconds);
+      const won = name === 'won';
+      const texts = [
+        [title, won ? `Level ${level} done!` : 'Same hen twice!'],
+        [time, won ? (newBest ? `${took} · New best!` : took) : `Level ${level} · ${took}`],
+        [first, won ? 'Next level' : 'Try again'],
+      ] as const;
+      for (const [part, text] of texts) if (part.textContent !== text) part.textContent = text;
+    },
+  };
+}

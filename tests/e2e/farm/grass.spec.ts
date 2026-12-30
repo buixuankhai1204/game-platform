@@ -20,6 +20,7 @@ import {
   runSwayShader,
   state,
   walkByKeys,
+  startAgain,
 } from './support';
 
 const PHONE = { width: 375, height: 667 };
@@ -312,7 +313,7 @@ test.describe('pictures', () => {
     await open(page, 'full');
     await page.keyboard.press('p');
     await placeNextHens(page, HEN_IN_THE_GRASS);
-    await page.getByRole('button', { name: 'Start from level 1' }).click();
+    await startAgain(page);
     await placeByChance(page);
     await expect(async () => {
       await walkByKeys(page, 0);

@@ -16,6 +16,7 @@ import {
   state,
   walkByKeys,
   walkUpAndTap,
+  startAgain,
 } from './support';
 
 const STILL_MS = 0;
@@ -131,7 +132,7 @@ test('a first pick is heard and throws feathers that are soon gone', async ({ pa
   await page.keyboard.press('p');
   await expect.poll(() => named(page)).toBe('Paused');
   expect((await state(page)).feathers).toBeGreaterThan(0);
-  await page.getByRole('button', { name: 'Start from level 1' }).click();
+  await startAgain(page);
   await expect.poll(() => named(page)).toBe('Playing');
   expect((await state(page)).feathers).toBe(0);
   expect(problems).toEqual([]);
@@ -219,13 +220,16 @@ test('an older tab changes only what it must in the saved game', async ({ page }
   await keepElsewhere({ level: 3, bests: {}, sound: true });
   await page.keyboard.press('m');
   await expect.poll(() => soundOn(page)).toBe(false);
-  expect(await kept(page)).toMatchObject({ level: 3, bests: {}, sound: false });
+  expect(await kept(page)).toMatchObject({ level: 3, sound: false });
+  expect((await kept(page)).bests).toEqual({});
 
   await keepElsewhere({ level: 3, bests: {}, sound: true });
   await page.keyboard.press('p');
-  await page.getByRole('button', { name: 'Start from level 1' }).click();
+  await startAgain(page);
   await expect.poll(() => soundOn(page)).toBe(true);
-  expect(await kept(page)).toMatchObject({ level: 1, bests: {}, sound: true });
+  expect(await kept(page)).toMatchObject({ level: 3, sound: true });
+  expect((await kept(page)).bests).toEqual({});
+  expect((await state(page)).level).toBe(1);
   expect(problems).toEqual([]);
 });
 
@@ -283,7 +287,7 @@ test('sound turned off stays off when storage refuses to save', async ({ page })
   await page.keyboard.press('m');
   await expect.poll(() => soundOn(page)).toBe(false);
   await page.keyboard.press('p');
-  await page.getByRole('button', { name: 'Start from level 1' }).click();
+  await startAgain(page);
   await expect.poll(() => named(page)).toBe('Playing');
   await frames(page, 3);
   expect(await soundOn(page)).toBe(false);

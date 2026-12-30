@@ -9,6 +9,8 @@ import {
   loaded,
   open,
   ownFrameClock,
+  startAgain,
+  startAgainButton,
   state,
   walkByKeys,
   walkUpAndTap,
@@ -24,7 +26,6 @@ test.beforeEach(async ({ page }) => {
 });
 
 const pauseButton = (page: Page) => page.getByRole('button', { name: 'Pause' });
-const startOver = (page: Page) => page.getByRole('button', { name: 'Start from level 1' });
 const named = async (page: Page) => (await state(page)).name;
 
 async function walkUpTo(page: Page) {
@@ -40,7 +41,7 @@ async function still(page: Page) {
 
 async function expectFrozen(page: Page) {
   await expect.poll(() => named(page)).toBe('Paused');
-  await expect(page.getByText('Paused', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible();
   const before = await still(page);
   await frames(page, 5);
   expect(await still(page)).toEqual(before);
@@ -119,7 +120,9 @@ test('after the pause button and a tap to go on, space picks a hen', async ({ pa
   expect(problems).toEqual([]);
 });
 
-test('start from level 1 works by keyboard focus and by tap', async ({ page }) => {
+test('start again plays the same level and keeps the level reached, by keys and by tap', async ({
+  page,
+}) => {
   test.slow();
   const problems = watchForProblems(page);
   const kept = '{"level":2,"bests":{"1":58300}}';
@@ -127,20 +130,19 @@ test('start from level 1 works by keyboard focus and by tap', async ({ page }) =
   const fresh = async () => {
     await expect.poll(() => named(page)).toBe('Playing');
     const { level, hens, picked } = await state(page);
-    expect([level, hens.length, picked]).toEqual([1, 5, []]);
+    expect([level, hens.length, picked]).toEqual([2, 6, []]);
     expect(
       await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), SAVE_KEY),
-    ).toMatchObject({ level: 1, bests: { 1: 58300 }, sound: true });
+    ).toMatchObject({ level: 2, bests: { 1: 58300 }, sound: true });
   };
 
   await open(page);
   await page.keyboard.press('p');
-  await expect(startOver(page)).toBeVisible();
+  await expect(startAgainButton(page)).toBeVisible();
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
-  await page.keyboard.press('Tab');
-  await expect(startOver(page)).toBeFocused();
-  for (const button of [pauseButton(page), startOver(page)]) {
+  await expect(startAgainButton(page)).toBeFocused();
+  for (const button of [pauseButton(page), startAgainButton(page)]) {
     const { width, height } = (await button.boundingBox())!;
     expect(Math.min(width, height)).toBeGreaterThanOrEqual(SMALLEST_BUTTON_PX);
   }
@@ -150,14 +152,11 @@ test('start from level 1 works by keyboard focus and by tap', async ({ page }) =
   await page.reload();
   await loaded(page);
   await pauseButton(page).tap();
-  await expect(startOver(page)).toBeVisible();
-  const words = (await page.getByText('Tap or space', { exact: true }).boundingBox())!;
-  const { x, y, width } = (await startOver(page).boundingBox())!;
-  expect(y - words.y - words.height).toBeGreaterThanOrEqual(16);
-  await page.touchscreen.tap(x + width / 2, y - 4);
+  const { x, y, width } = (await startAgainButton(page).boundingBox())!;
+  await page.mouse.click(x + width / 2, y - 4);
   await frames(page, 3);
   expect(await state(page)).toMatchObject({ name: 'Paused', level: 2 });
-  await startOver(page).tap();
+  await startAgain(page);
   await fresh();
   expect(problems).toEqual([]);
 });
@@ -178,9 +177,7 @@ test('a second finger pauses while the first one walks', async ({ page }) => {
   expect(problems).toEqual([]);
 });
 
-test('a finger tap just beside the pause button pauses, beside start over it never restarts', async ({
-  page,
-}) => {
+test('a finger tap just beside the pause button pauses', async ({ page }) => {
   const problems = watchForProblems(page);
   await page.addInitScript((key) => localStorage.setItem(key, '{"level":2}'), SAVE_KEY);
   await open(page);
@@ -193,9 +190,5 @@ test('a finger tap just beside the pause button pauses, beside start over it nev
   const pause = (await pauseButton(page).boundingBox())!;
   await tapBeside(pause.x + pause.width / 2, pause.y + pause.height + 12);
   await expectFrozen(page);
-  const restart = (await startOver(page).boundingBox())!;
-  await tapBeside(restart.x + restart.width / 2, restart.y - 12);
-  await frames(page, 3);
-  expect((await state(page)).level).toBe(2);
   expect(problems).toEqual([]);
 });
