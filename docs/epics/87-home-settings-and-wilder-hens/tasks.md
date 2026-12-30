@@ -380,3 +380,6 @@ takes at most a second: split it by seed, count of hens and temper.
   orchestrator decided this; the user is told and can turn it back. No requirement changed.
 - 2026-12-30: D5 says that calm hens keep 0.7 metres after a first scare. Without it 2 of 350 calm runs broke R26.
   No requirement changed.
+- 2026-12-30: T16 narrowly misses its own criterion "wild is no worse than calm hens are today": 7.4 to 7.5% of
+  walking time off the path against 7.1 to 7.3%, before 15.0%. The orchestrator accepts it: the numbers that meet it
+  make hens nod to and fro more often, which a player sees sooner.
