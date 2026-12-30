@@ -17,6 +17,7 @@ import {
   HEADING_HELD_SECONDS,
   HEADING_KEPT_SECONDS,
   HEN_LENGTH,
+  HEN_ROOM,
   HEN_SPEEDS,
   KEEP_APART,
   REACH,
@@ -240,6 +241,25 @@ function parted(
   return { ...walkedTo(hen, nearest.to, nearest.heading), held: HEADING_HELD_SECONDS };
 }
 
+function bumps(hen: FlockHen, to: Spot, others: readonly FlockHen[]): boolean {
+  return others.some((other) => {
+    const gap = apart(to, other);
+    return other.id !== hen.id && gap < HEN_ROOM && gap < apart(hen, other);
+  });
+}
+
+function strolled(
+  hen: FlockHen,
+  others: readonly FlockHen[],
+  farmer: Spot,
+  seconds: number,
+): FlockHen {
+  const aside = parted(hen, others, farmer, seconds);
+  if (aside) return aside;
+  const on = moved(hen, farmer, seconds);
+  return hen.pace !== undefined && bumps(hen, on, others) ? hen : on;
+}
+
 function momentsAhead(hen: FlockHen, seconds: number): number[] {
   if (hen.mode !== 'walk' || hen.turnIn === undefined) return [];
   return [hen.turnIn, hen.due + seconds, hen.held + seconds].filter((moment) => moment > NO_TIME);
@@ -272,8 +292,7 @@ function lived(
 ): FlockHen {
   const hen = changedHerMind(before, others, farmer, seconds, random, manner);
   const spent = Math.min(seconds, hen.left, ...momentsAhead(hen, seconds));
-  const walking =
-    hen.mode === 'walk' ? (parted(hen, others, farmer, spent) ?? moved(hen, farmer, spent)) : hen;
+  const walking = hen.mode === 'walk' ? strolled(hen, others, farmer, spent) : hen;
   const turnIn = hen.turnIn === undefined ? undefined : hen.turnIn - spent;
   const after = { ...walking, left: hen.left - spent, turnIn };
   if (after.left > 0) {
