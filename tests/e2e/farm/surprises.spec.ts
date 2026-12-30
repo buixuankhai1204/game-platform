@@ -25,6 +25,7 @@ import {
   placeNextHens,
   skipDrawing,
   state,
+  stateApartFromMusic,
   type FarmState,
   type Placed,
   type SeenSurprise,
@@ -285,11 +286,11 @@ for (const [how, pause, resume] of [
     await slowDownAt(page, STONE_SECONDS.throws + 0.1);
     await pause(page);
     await expect.poll(async () => (await state(page)).name).toBe('Paused');
-    const frozen = await state(page);
+    const frozen = await stateApartFromMusic(page);
     expect(frozen.surprise!.stone!.y).toBeGreaterThan(0.1);
     await frameTakes(page, FAST_MS);
     await frames(page, 10);
-    expect(await state(page)).toEqual(frozen);
+    expect(await stateApartFromMusic(page)).toEqual(frozen);
     await resume(page);
     await someRun(page);
     expect(problems).toEqual([]);
@@ -320,12 +321,12 @@ test('a stone throws feathers and leaves all hens uneasy, but not in a new round
   await passes(page, landed, 4);
   await page.keyboard.press('p');
   await expect.poll(async () => (await state(page)).name).toBe('Paused');
-  const frozen = await state(page);
+  const frozen = await stateApartFromMusic(page);
   expect(frozen).toMatchObject({ running: [], feathers: 0 });
   for (const { uneasy } of frozen.hens) expect(uneasy).toBeLessThan(4.5);
   for (const { uneasy } of frozen.hens) expect(uneasy).toBeGreaterThan(0);
   await frames(page, 10);
-  expect(await state(page)).toEqual(frozen);
+  expect(await stateApartFromMusic(page)).toEqual(frozen);
   await startAgain(page);
   await expect.poll(async () => (await state(page)).name).toBe('Playing');
   for (const { uneasy } of (await state(page)).hens) expect(uneasy).toBeUndefined();

@@ -66,6 +66,12 @@ export async function state(page: Page): Promise<FarmState> {
   return JSON.parse(json ?? '{}');
 }
 
+export const stateApartFromMusic = async (page: Page) => ({
+  ...(await state(page)),
+  music: null,
+  farmyard: null,
+});
+
 export const LOADED_WITHIN_MS = 20_000;
 
 export const playButton = (page: Page) => page.getByRole('button', { name: /^Play level \d+$/ });

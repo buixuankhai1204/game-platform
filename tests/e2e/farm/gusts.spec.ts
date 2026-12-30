@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { SOUND_NAMES } from '../../../src/farm/sound';
 import { FRIGHT_SECONDS } from '../../../src/logic/hens/rules';
 import { GUST_SECONDS } from '../../../src/logic/hens/wind';
 import { watchForProblems } from '../support';
@@ -9,6 +10,7 @@ import {
   ownFrameClock,
   skipDrawing,
   state,
+  stateApartFromMusic,
   type FarmState,
   type SeenSurprise,
 } from './support';
@@ -47,7 +49,7 @@ const watchPage = (page: Page) =>
       return buffer;
     };
     AudioBufferSourceNode.prototype.start = function (...args) {
-      watched.played++;
+      if (!this.loop && this.context instanceof AudioContext) watched.played++;
       start.apply(this, args);
     };
     const gusts = new Set<WebGLUniformLocation>();
@@ -96,8 +98,11 @@ async function openCrossing(page: Page, kind: Crossing, quality: 'full' | 'light
   await watchPage(page);
   await page.setViewportSize(PHONE);
   await open(page, quality, kind);
-  await expect.poll(async () => (await watched(page)).decoded).toBe(6);
+  await expect.poll(async () => (await watched(page)).decoded).toBe(SOUND_NAMES.length);
   expect((await state(page)).lastSound).toBe('press');
+  await page.evaluate(() => {
+    (window as unknown as { watched: Watched }).watched.played = 0;
+  });
 }
 
 async function crossing(page: Page, kind: Crossing) {
@@ -151,10 +156,10 @@ for (const kind of ['gust', 'bird'] as const) {
     await until(page, 0.5);
     await page.keyboard.press('p');
     await expect.poll(async () => (await state(page)).name).toBe('Paused');
-    const paused = await state(page);
+    const paused = await stateApartFromMusic(page);
     expect(paused.surprise![kind]).toBeDefined();
     await frames(page, 10);
-    expect(await state(page)).toEqual(paused);
+    expect(await stateApartFromMusic(page)).toEqual(paused);
     await page.keyboard.press('p');
     const seen = await crossed;
     const { seconds } = paused.surprise!;
