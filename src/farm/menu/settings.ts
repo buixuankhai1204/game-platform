@@ -107,12 +107,15 @@ export function createSettings(actions: MenuActions): Menu {
     element,
     first,
     show(game, save) {
-      if (!element.hidden && save === shown) return;
+      if (save === shown) return;
       shown = save;
       music.show(save);
       effects.show(save);
       sound.show(save);
       hens.show(save, game.name === 'paused');
+    },
+    leave() {
+      shown = undefined;
     },
   };
 }

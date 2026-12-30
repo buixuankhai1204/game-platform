@@ -182,6 +182,30 @@ test('a paused round keeps its hens and its best, and the next takes the choice'
   expect(problems).toEqual([]);
 });
 
+test('the panel names the next round when opened from a pause, and not at home', async ({
+  page,
+}) => {
+  const problems = watchForProblems(page);
+  const note = page.getByText('from the next round');
+  await openSettings(page);
+  await expect(note).toBeHidden();
+  await button(page, 'Back').tap();
+  await playButton(page).press('Enter');
+  await expect.poll(async () => (await state(page)).name).toBe('Playing');
+  await page.keyboard.press('p');
+  await button(page, 'Settings').press('Enter');
+  await expect(button(page, 'Back')).toBeFocused();
+  await expect(note).toBeVisible();
+
+  await page.keyboard.press('Escape');
+  await button(page, 'Home').press('Enter');
+  await expect(playButton(page)).toBeFocused();
+  await button(page, 'Settings').tap();
+  await expect(button(page, 'Back')).toBeFocused();
+  await expect(note).toBeHidden();
+  expect(problems).toEqual([]);
+});
+
 test('a win counts for the hens of its round, not for those chosen since', async ({ page }) => {
   test.slow();
   const problems = watchForProblems(page);

@@ -21,7 +21,7 @@ import {
   YARD,
 } from '../../../src/logic/hens/rules';
 import { walkTowards, type Spot } from '../../../src/logic/hens/steering';
-import type { Temper } from '../../../src/logic/hens/tempers';
+import { MANNERS, type Temper } from '../../../src/logic/hens/tempers';
 
 function seeded(seed: number): () => number {
   let state = seed;
@@ -334,4 +334,13 @@ it('leaves a flock where it is and its walks no longer than calm ones when the t
     }
   }
   expect(longest).toBeGreaterThan(longestCalmWalk);
+});
+
+it('gives a wild walk a lively pace as soon as the choice is lively', () => {
+  const [slowest, fastest] = MANNERS.lively.onTheWay!.pace;
+  const wild = lone({ pace: MANNERS.wild.onTheWay!.pace[1], turnIn: 1, left: 9 });
+  const shortened = shortenWalks([wild], seeded(1));
+  const [lively] = stepFlock(shortened, FAR_AWAY, 1 / RATE, seeded(1), 'lively');
+  expect(lively!.pace).toBeGreaterThanOrEqual(slowest);
+  expect(lively!.pace).toBeLessThanOrEqual(fastest);
 });
