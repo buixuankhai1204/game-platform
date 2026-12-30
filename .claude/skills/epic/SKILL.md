@@ -24,7 +24,8 @@ Input: `$ARGUMENTS`
 3. **Explore** what the epic touches: `docs/scenes.md`, `src/`, and the skills of the engine in use:
    `phaser` for Phaser games, `three` for Three.js ones. Name that skill in each task.
 4. **Write** `epic.md`, `design.md`, `tasks.md` from `${CLAUDE_SKILL_DIR}/templates/`. Tasks:
-   - one PR, at most about 400 lines, tests included, merges on its own; at most 12;
+   - one PR, at most about 400 lines, tests included, merges on its own; at most 16. Estimate the lines of
+     each file: a rule, its view and its browser tests together are usually two tasks;
    - the first task makes something playable; art and sound replace placeholders later;
    - two tasks in one wave share no file; `src/main.ts`, `PreloadScene.ts`, `src/farm/main.ts` and
      `credits.json` clash most, so register scenes and load keys in one early task;
