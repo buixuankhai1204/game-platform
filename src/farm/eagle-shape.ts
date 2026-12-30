@@ -117,7 +117,7 @@ const COLOURS = {
   primary: new Color(0x47352a),
   tip: new Color(0x271c15),
   tail: new Color(0x68533f),
-  nape: new Color(0xa87840),
+  nape: new Color(0xb08048),
   crown: new Color(0x6b4727),
   beak: new Color(0x25231f),
   cere: new Color(0xd9a520),
@@ -283,7 +283,7 @@ function wingSkin(top: boolean): Sheet<Wing> {
       const color = COLOURS.back.clone().lerp(COLOURS.shoulder, smoothstep(back, 0, 0.4));
       color.lerp(COLOURS.covert, smoothstep(s, 0.05, 0.3) * smoothstep(back, 0.2, 0.9));
       color.lerp(COLOURS.greater, smoothstep(s, 0.68, 0.95));
-      return [mottled(color, s * 5 + back, 0.7), CELL.plumage + 0.02 + s * 0.46, 0.02 + back * 0.5];
+      return [mottled(color, s * 5 + back, 0.5), CELL.plumage + 0.02 + s * 0.46, 0.02 + back * 0.5];
     },
   };
 }
@@ -342,7 +342,7 @@ function wingSheets(): Sheet<Wing>[] {
         color: mottled(
           covert.clone().lerp(greater, lerp(0.35, 1, smoothstep(s, 0.6, 0.9))),
           t,
-          0.7,
+          0.5,
         ),
         tip: mottled(greater, t, 0.7),
         cell: CELL.plain,
@@ -691,22 +691,22 @@ type Track = readonly (readonly [along: number, value: number])[];
 
 const FLIGHT = {
   drawn: [
-    [0.2, 0],
-    [0.3, 0.72],
+    [0.25, 0],
+    [0.32, 0.75],
     [0.39, 1],
     [0.49, -0.75],
     [0.55, -0.9],
     [0.62, -0.15],
-    [0.8, 0],
+    [0.75, 0],
   ],
   raised: [
-    [0.2, 6],
-    [0.3, 12],
+    [0.25, 6],
+    [0.32, 12],
     [0.39, 3],
     [0.49, 16],
     [0.55, 34],
     [0.6, 7],
-    [0.8, 6],
+    [0.75, 6],
   ],
   twist: [
     [0.4, 1],
@@ -715,26 +715,26 @@ const FLIGHT = {
     [0.62, 1],
   ],
   curl: [
-    [0.2, 0.22],
+    [0.25, 0.22],
     [0.33, 0.05],
     [0.42, 0.05],
     [0.5, 0.5],
     [0.62, 0.25],
   ],
   tail: [
-    [0.2, 0.4],
-    [0.3, 0],
+    [0.25, 0.4],
+    [0.33, 0],
     [0.42, 0],
     [0.5, 1],
     [0.56, 0.9],
     [0.66, 0.4],
-    [0.85, 0.35],
+    [0.75, 0.35],
   ],
   tailDown: [
     [0.42, 0],
     [0.5, 22],
     [0.62, 4],
-    [0.8, 0],
+    [0.75, 0],
   ],
   feet: [
     [0.4, 0],
@@ -743,17 +743,17 @@ const FLIGHT = {
     [0.64, 0],
   ],
   tilt: [
-    [0.2, 0],
+    [0.25, 0],
     [0.33, -28],
     [0.41, -22],
     [0.5, 26],
     [0.56, 24],
-    [0.72, 14],
-    [0.86, 0],
+    [0.66, 14],
+    [0.75, 0],
   ],
 } satisfies Record<string, Track>;
 
-const BEATS = { from: 0.55, to: 0.75, count: 2, up: 29, easing: 0.05 };
+const BEATS = { from: 0.54, to: 0.75, count: 2, up: 27, easing: 0.07 };
 
 function tracked(track: Track, along: number): number {
   const next = track.findIndex(([until]) => until > along);
@@ -774,8 +774,8 @@ export function eaglePose(along: number, seconds: number): EaglePose {
   const at = (key: keyof typeof FLIGHT) => tracked(FLIGHT[key], along);
   return {
     drawn: at('drawn') + 0.42 * folding + 0.04 * wave(2.3),
-    raised: at('raised') + up * height + 1.5 * calm * wave(3.1),
-    hand: 4 + (downwards > 0 ? 14 : 30) * downwards + 2.5 * calm * wave(4.3, 1),
+    raised: at('raised') + up * height + 2.5 * calm * wave(3.1),
+    hand: 4 + (downwards > 0 ? 14 : 30) * downwards + 4 * calm * wave(4.3, 1),
     twist: at('twist') - 9 * downwards + 1.5 * wave(2.7, 2),
     curl: at('curl') + 0.3 * downwards + 0.05 * wave(5.1),
     tail: clamp(at('tail') + 0.08 * wave(2.9, 1), 0, 1),
@@ -783,6 +783,6 @@ export function eaglePose(along: number, seconds: number): EaglePose {
     feet: at('feet'),
     tilt: at('tilt') + 3 * downwards,
     bank: (6 * wave(1.9) + 2 * wave(4.1, 1)) * calm,
-    gaze: 16 * wave(2.1, 2) * (1 - smoothstep(along, 0.2, 0.3)) + 4 * wave(3.3),
+    gaze: 16 * wave(2.1, 2) * (1 - smoothstep(along, 0.25, 0.35)) + 4 * wave(3.3),
   };
 }

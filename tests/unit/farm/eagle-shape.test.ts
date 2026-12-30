@@ -8,7 +8,8 @@ import {
 } from '../../../src/farm/eagle-shape';
 
 const FRAME = 1 / 60;
-const FLIGHT_SECONDS = 3.2;
+const LONG_FLIGHT = [1, 1.1, 1.1, 1];
+const SHORT_FLIGHT = [0.05, 0.7, 0.7, 0.05];
 const DROPS = { drawn: 1, tail: 0 };
 const LANDS = { drawn: -1, tail: 1, feet: 1 };
 
@@ -24,18 +25,22 @@ function size(change: Partial<EaglePose> = {}) {
   return new Box3().setFromBufferAttribute(posed(change) as never).getSize(new Vector3());
 }
 
-const flown = (seconds: number) => eaglePose(seconds / FLIGHT_SECONDS, seconds);
+const lasting = (stages: number[]) => stages.reduce((sum, seconds) => sum + seconds, 0);
 
-function farthestMove(from: EaglePose, to: EaglePose) {
-  const before = posed(from).array.slice();
-  const after = posed(to).array;
+function flown(stages: number[], seconds: number) {
+  let left = seconds;
+  const stage = stages.findIndex((lasts) => (left -= lasts) < 0);
+  return eaglePose(stage < 0 ? 1 : (stage + 1 + left / stages[stage]!) / 4, seconds);
+}
+
+const drawn = (now: EaglePose) => posed(now).array.slice();
+
+function farthestMove(before: ArrayLike<number>, after: ArrayLike<number>) {
   let farthest = 0;
   for (let i = 0; i < before.length; i += 3) {
-    const [x, y, z] = [
-      after[i]! - before[i]!,
-      after[i + 1]! - before[i + 1]!,
-      after[i + 2]! - before[i + 2]!,
-    ];
+    const x = after[i]! - before[i]!;
+    const y = after[i + 1]! - before[i + 1]!;
+    const z = after[i + 2]! - before[i + 2]!;
     farthest = Math.max(farthest, x * x + y * y + z * z);
   }
   return Math.sqrt(farthest);
@@ -91,16 +96,25 @@ it('has no feather brighter than its nape', () => {
   expect(Math.max(...wings.map(brightness))).toBeLessThan(Math.max(...nape.map(brightness)));
 });
 
-it('moves from pose to pose without a jump and is never stiff for half a second', () => {
-  for (let seconds = 0; seconds < FLIGHT_SECONDS; seconds += FRAME) {
-    expect(farthestMove(flown(seconds), flown(seconds + FRAME))).toBeLessThan(0.19);
+it.each([
+  ['long', LONG_FLIGHT],
+  ['short', SHORT_FLIGHT],
+])('moves without a jump and is never stiff for half a second on a %s flight', (_, stages) => {
+  const frames = Array.from({ length: Math.floor(lasting(stages) / FRAME) }, (_, i) =>
+    drawn(flown(stages, i * FRAME)),
+  );
+  for (let i = 1; i < frames.length; i++) {
+    expect(farthestMove(frames[i - 1]!, frames[i]!), `frame ${i}`).toBeLessThan(0.21);
   }
-  for (let seconds = 0; seconds < FLIGHT_SECONDS - 0.5; seconds += 0.1) {
-    const moves = [0.15, 0.3, 0.5].map((later) =>
-      farthestMove(flown(seconds), flown(seconds + later)),
-    );
-    expect(Math.max(...moves)).toBeGreaterThan(0.02);
+  for (let i = 0; i + 30 < frames.length; i += 6) {
+    const moves = [10, 20, 30].map((later) => farthestMove(frames[i]!, frames[i + later]!));
+    expect(Math.max(...moves), `half a second from frame ${i}`).toBeGreaterThan(0.02);
   }
+});
+
+it('holds the poses of the way along still in the first and last stage, which can be over at once', () => {
+  expect(eaglePose(0, 1)).toEqual(eaglePose(0.25, 1));
+  expect(eaglePose(0.75, 1)).toEqual(eaglePose(1, 1));
 });
 
 it('draws in to drop, reaches out at the lowest point, then beats its wings and glides', () => {
