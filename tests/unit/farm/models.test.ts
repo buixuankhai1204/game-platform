@@ -71,6 +71,15 @@ it('draws a frightened hen broader, lower and longer, with both wings out alike'
   expect(afraid.min.y).toBeCloseTo(calm.min.y);
 });
 
+it('never puts a hen lower for being frightened while she pecks', () => {
+  const flock = createHenFlock();
+  const tenths = Array.from({ length: 11 }, (_, i) => i / 10);
+  const lowest = (alarm: number) =>
+    Math.min(...tenths.map((dip) => shownBox(flock, { ...hen(0), dip, alarm }).min.y));
+  const pecking = lowest(0);
+  for (const alarm of tenths) expect(lowest(alarm)).toBeGreaterThanOrEqual(pecking - 0.001);
+});
+
 it('builds a hen as long as the rules say, standing on the ground and facing +z', () => {
   const flock = createHenFlock();
   const box = shownBox(flock, hen(0));

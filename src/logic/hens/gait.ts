@@ -103,7 +103,7 @@ export function henPose(
   sincePick?: number,
   alarm = 0,
 ) {
-  const alarmed = eased(alarm);
+  const alarmed = eased(alarm) * (1 - dip);
   const flutter = 1 + FLUTTER.share * Math.sin((2 * Math.PI * walked) / FLUTTER.cycle);
   return {
     feet: [0, 0.5].map((offset) => {
