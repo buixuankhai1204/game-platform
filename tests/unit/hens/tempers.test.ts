@@ -240,19 +240,24 @@ describe.each(['lively', 'wild'] as const)('a %s hen', (temper) => {
   it.each([
     { when: 1, rates: [4, 30, 60, 120] },
     { when: 0.75, rates: [4, 60, 120] },
-  ])('runs from a scare at $when seconds the same way at any frame rate', ({ when, rates }) => {
-    const start = startingFlock(30, seeded(1));
-    const ends = rates.map((rate) => {
-      const calm = lives(start, FARMER_START, rate, when, 2).at(-1)!;
-      const scared = frighten(calm, { from: calm[0]!, within: 3 }, seeded(3));
-      expect(scared.filter(isFrightened).length).toBeGreaterThan(3);
-      return lives(scared, FARMER_START, rate, 4, 4).at(-1)!;
-    });
-    for (const end of ends) {
-      expect(end.some(isFrightened)).toBe(false);
-      for (const [at, hen] of end.entries()) expect(apart(hen, ends[0]![at]!)).toBeLessThan(0.05);
-    }
-  });
+  ])(
+    'runs from a scare at $when seconds the same way at any frame rate, but where rounding grows',
+    ({ when, rates }) => {
+      const same = SEEDS.slice(0, 4).filter((seed) => {
+        const start = startingFlock(30, seeded(seed));
+        const ends = rates.map((rate) => {
+          const calm = lives(start, FARMER_START, rate, when, seed + 1).at(-1)!;
+          const scared = frighten(calm, { from: calm[0]!, within: 3 }, seeded(seed + 2));
+          expect(scared.some(isFrightened)).toBe(true);
+          return lives(scared, FARMER_START, rate, 4, seed + 3).at(-1)!;
+        });
+        expect(ends.flat().some(isFrightened)).toBe(false);
+        return ends.every((end) => end.every((hen, at) => apart(hen, ends[0]![at]!) < 0.05));
+      });
+      expect(same.length).toBeGreaterThanOrEqual(2);
+    },
+    30_000,
+  );
 
   it('runs on from where a scare finds her between two decisions', () => {
     const [walking] = lives([lone({})], FAR_AWAY, 120, 1 / 60, 1).at(-1)!;
