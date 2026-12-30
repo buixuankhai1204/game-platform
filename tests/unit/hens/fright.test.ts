@@ -5,6 +5,7 @@ import {
   startingFlock,
   stepFlock,
   type FlockHen,
+  type Scare,
 } from '../../../src/logic/hens/flock';
 import {
   CROWDED_SECONDS_LIMIT,
@@ -12,11 +13,13 @@ import {
   FRIGHT_SPEED,
   FRIGHT_TURN,
   HEN_LENGTH,
+  HEN_SPEED_LIMIT,
   KEEP_APART,
   PECK_AT_LEAST_EVERY_SECONDS,
   YARD,
 } from '../../../src/logic/hens/rules';
-import type { Spot } from '../../../src/logic/hens/steering';
+import { walkTowards, type Spot } from '../../../src/logic/hens/steering';
+import { MANNERS, UNEASY, type Temper } from '../../../src/logic/hens/tempers';
 
 function seeded(seed: number): () => number {
   let state = seed;
@@ -50,10 +53,11 @@ function advance(
   rate = 30,
   farmer = FAR_CORNER,
   random = seeded(1),
+  temper?: Temper,
 ) {
   let now = [...hens];
   for (let frame = 0; frame < Math.round(seconds * rate); frame++) {
-    now = stepFlock(now, farmer, 1 / rate, random);
+    now = stepFlock(now, farmer, 1 / rate, random, temper);
   }
   return now;
 }
@@ -219,46 +223,284 @@ describe('a run at 4, 30 and 120 frames per second', () => {
   });
 });
 
-function watchScares(count: number, seed: number, rate: number, seconds: number) {
-  const random = seeded(seed);
-  let hens = startingFlock(count, random);
-  const crowded = new Map<string, number>();
-  const pecked = hens.map(() => 0);
-  const worst = { gap: Infinity, crowded: 0, outside: -Infinity, unpecked: 0, unmoved: 0 };
-  for (let frame = 1; frame <= seconds * rate; frame++) {
-    const time = frame / rate;
-    if (frame % (3 * rate) === 0) {
-      const near = hens[Math.floor(random() * count)]!;
-      const from = { x: near.x + random() - 0.5, z: near.z + random() - 0.5 };
-      hens = frighten(hens, { from, within: STONE_REACH }, random);
-      if (!hens.some(isFrightened)) worst.unmoved++;
-    }
-    const farmer = { x: 3 * Math.sin(time / 2), z: 5 * Math.cos(time / 2) };
-    hens = stepFlock(hens, farmer, 1 / rate, random);
+function watcher(count: number, rate: number) {
+  const crowded = new Map<number, number>();
+  const pecked = Array.from({ length: count }, () => 0);
+  const worst = { gap: Infinity, crowded: 0, outside: -Infinity, unpecked: 0, speed: 0 };
+  const see = (before: readonly FlockHen[], hens: readonly FlockHen[], time: number) => {
     for (const [at, hen] of hens.entries()) {
       worst.outside = Math.max(worst.outside, outside(hen));
       if (hen.mode === 'peck') pecked[at] = time;
       worst.unpecked = Math.max(worst.unpecked, time - pecked[at]!);
-      for (const other of hens.slice(at + 1)) {
-        const pair = `${hen.id}-${other.id}`;
-        const gap = apart(hen, other);
+      if (!isFrightened(before[at]!)) {
+        worst.speed = Math.max(worst.speed, apart(hen, before[at]!) * rate);
+      }
+      for (let to = at + 1; to < count; to++) {
+        const pair = at * count + to;
+        const gap = apart(hen, hens[to]!);
         const lasted = gap < KEEP_APART ? (crowded.get(pair) ?? 0) + 1 / rate : 0;
         crowded.set(pair, lasted);
         worst.crowded = Math.max(worst.crowded, lasted);
         worst.gap = Math.min(worst.gap, gap);
       }
     }
-  }
-  return worst;
+  };
+  return { worst, see };
 }
 
-describe.each([6, 15, 30])('a flock of %i with a stone every 3 seconds', (count) => {
+function expectNoMixUp({ worst }: ReturnType<typeof watcher>) {
+  expect(worst.gap).toBeGreaterThanOrEqual(CLOSEST);
+  expect(worst.crowded).toBeLessThan(CROWDED_SECONDS_LIMIT);
+  expect(worst.outside).toBeLessThanOrEqual(1e-9);
+  expect(worst.unpecked).toBeLessThan(PECK_AT_LEAST_EVERY_SECONDS);
+}
+
+describe.each([6, 15, 30])('a flock of %i with a scare every 3 seconds', (count) => {
   it.each(SEEDS)('never mixes two hens up in 60 seconds, seed %i', (seed) => {
-    const worst = watchScares(count, seed, 30, 60);
-    expect(worst.gap).toBeGreaterThanOrEqual(CLOSEST);
-    expect(worst.crowded).toBeLessThan(CROWDED_SECONDS_LIMIT);
-    expect(worst.outside).toBeLessThanOrEqual(1e-9);
-    expect(worst.unpecked).toBeLessThan(PECK_AT_LEAST_EVERY_SECONDS);
-    expect(worst.unmoved).toBe(0);
+    const random = seeded(seed);
+    const watched = watcher(count, 30);
+    let hens = startingFlock(count, random);
+    for (let frame = 1; frame <= 60 * 30; frame++) {
+      const time = frame / 30;
+      if (frame % 90 === 0) {
+        const near = hens[Math.floor(random() * count)]!;
+        const from = { x: near.x + random() - 0.5, z: near.z + random() - 0.5 };
+        hens = frighten(hens, { from, within: STONE_REACH }, random);
+        expect(hens.some(isFrightened)).toBe(true);
+      }
+      const before = hens;
+      const farmer = { x: 3 * Math.sin(time / 2), z: 5 * Math.cos(time / 2) };
+      hens = stepFlock(hens, farmer, FRAME, random);
+      watched.see(before, hens, time);
+    }
+    expectNoMixUp(watched);
   });
+});
+
+const TEMPERS: Temper[] = ['calm', 'lively', 'wild'];
+const RATES = [4, 30, 60, 120];
+const AWAY = { x: 99, z: 99 };
+const stoneAt = (from: Spot): Scare => ({ from, within: 5, seconds: [2, 3.5], uneasy: 8 });
+const GUST: Scare = { from: { x: 0, z: 0 }, within: Infinity, way: Math.PI / 2 };
+const walking = (hen: Partial<FlockHen> = {}) => resting({ mode: 'walk', left: 5, ...hen });
+
+describe('a stone', () => {
+  it('sends hens within 5 metres running and leaves those beyond uneasy only', () => {
+    const hens = [resting({ z: -1.1 }), resting({ id: 1, z: -0.9 })];
+    const scared = frighten(hens, stoneAt({ x: 0, z: 4 }), seeded(1));
+    expect(scared.map(isFrightened)).toEqual([false, true]);
+    expect(scared.map(({ uneasy }) => uneasy)).toEqual([8, 8]);
+  });
+
+  it('makes them run for 2 to 3.5 seconds, turning to the end', () => {
+    const lengths = Array.from({ length: 40 }, (_, seed) => {
+      const seen = wholeRun(
+        frighten([resting({ z: -2 })], stoneAt({ x: 0, z: -3 }), seeded(seed)),
+        AWAY,
+      );
+      let sinceTurn = 0;
+      for (const [at, [hen]] of seen.slice(1).entries()) {
+        sinceTurn = hen!.heading === seen[at]![0]!.heading ? sinceTurn + FRAME : 0;
+        expect(sinceTurn).toBeLessThan(0.4 + 1e-9);
+      }
+      return (seen.length - 1) * FRAME;
+    });
+    expect(Math.min(...lengths)).toBeGreaterThanOrEqual(2 - FRAME);
+    expect(Math.min(...lengths)).toBeLessThan(2.3);
+    expect(Math.max(...lengths)).toBeLessThanOrEqual(3.5 + FRAME);
+    expect(Math.max(...lengths)).toBeGreaterThan(3.2);
+  });
+
+  it('makes hens beyond its reach walk 1.5 times as far as calm ones for 8 seconds', () => {
+    const walked = (stone: boolean) => {
+      let sum = 0;
+      for (let seed = 1; seed <= 40; seed++) {
+        const random = seeded(seed);
+        const hens = advance(startingFlock(6, random), 3, 30, AWAY, random);
+        const scare = stoneAt({ x: 0, z: 6.7 });
+        const far = hens.filter((hen) => apart(hen, scare.from) > scare.within);
+        const start = stone ? frighten(far, scare, random) : far;
+        const end = advance(start, 8, 30, AWAY, random);
+        sum += end.reduce((total, hen, at) => total + hen.walked - start[at]!.walked, 0);
+      }
+      return sum;
+    };
+    expect(walked(true)).toBeGreaterThanOrEqual(1.5 * walked(false));
+  });
+
+  it('cuts a stop short, and never makes one longer', () => {
+    const hens = [resting({ kind: 'dawdler', left: 6 }), resting({ id: 1, x: 2, left: 0.1 })];
+    const [long, short] = frighten(hens, stoneAt({ x: 0, z: 6 }), seeded(1));
+    expect(long!.left).toBeLessThanOrEqual(7 * UNEASY.stopsLast);
+    expect(short!.left).toBe(0.1);
+  });
+});
+
+describe.each(TEMPERS)('an uneasy hen in a %s flock', (temper) => {
+  const upset = (hens: readonly FlockHen[], seed = 1) =>
+    frighten(hens, { ...stoneAt(AWAY), within: 0 }, seeded(seed), temper);
+  const goOn = (hens: readonly FlockHen[], seconds: number, rate = 30, farmer = AWAY) =>
+    advance(hens, seconds, rate, farmer, seeded(1), temper);
+  const uneasyPace = (hen: FlockHen) => hen.pace! >= 1.5 && hen.pace! <= 2.4;
+
+  it('drops her old pace at once and takes that of the round again after 8 seconds', () => {
+    const [ambling] = goOn([walking({ left: 20 })], 0.1);
+    const [hen] = goOn(upset([ambling!]), 0.1);
+    expect(hen).toSatisfy(uneasyPace);
+    for (let seed = 1; seed <= 20; seed++) {
+      const hens = upset([walking({ left: 60, due: 60 })], seed);
+      expect(goOn(hens, 7.9)[0]!.uneasy).toBeGreaterThan(0);
+      const [after] = goOn(hens, 8.1);
+      expect(after!.uneasy).toBeUndefined();
+      const { onTheWay } = MANNERS[temper];
+      if (!onTheWay) expect([after!.pace, after!.turnIn]).toEqual([undefined, undefined]);
+      else if (after!.mode === 'walk') {
+        expect(after!.pace).toBeLessThanOrEqual(onTheWay.pace[1]);
+        expect(after!.pace).toBeGreaterThanOrEqual(onTheWay.pace[0]);
+        expect(after!.turnIn).toBeLessThanOrEqual(onTheWay.turnEvery[1]);
+      }
+    }
+  });
+
+  it('begins her 8 seconds anew with a second stone', () => {
+    const again = upset(goOn(upset([resting()]), 5));
+    expect(goOn(again, 7.9)[0]!.uneasy).toBeGreaterThan(0);
+    expect(goOn(again, 8.1)[0]!.uneasy).toBeUndefined();
+  });
+
+  it('stays uneasy through a gust', () => {
+    const [hen] = frighten(goOn(upset([resting()]), 5), GUST, seeded(1), temper);
+    expect(isFrightened(hen!)).toBe(true);
+    expect(hen!.uneasy).toBeCloseTo(3);
+  });
+
+  it('walks uneasily once she has stopped running', () => {
+    const scared = frighten([resting()], stoneAt({ x: 0, z: -1 }), seeded(2), temper);
+    let hens = scared;
+    while (hens.some(isFrightened)) hens = goOn(hens, FRAME);
+    expect(hens[0]!.uneasy).toBeGreaterThan(4);
+    expect(hens[0]!.left).toBeLessThanOrEqual(1.5 * UNEASY.stopsLast);
+    while (hens[0]!.mode !== 'walk') hens = goOn(hens, FRAME);
+    expect(hens[0]!).toSatisfy(uneasyPace);
+  });
+
+  const reaches = (run: number, distance: number, aside = 0) => ({
+    x: distance * Math.sin(run + aside),
+    z: distance * Math.cos(run + aside),
+  });
+  it.each([
+    {
+      where: 'reaching the fence',
+      seconds: 7.5,
+      set: () => ({ hens: [walking({ x: 3.2, heading: Math.PI / 2 })], farmer: AWAY }),
+      met: ([hen]: FlockHen[]) => EDGE.x - Math.abs(hen!.x) < 0.35,
+    },
+    {
+      where: 'past a standing hen',
+      seconds: 2.5,
+      set: (run: number) => {
+        const other = { ...reaches(run, 1.2, 0.2), id: 1, due: -1, left: 90, uneasy: undefined };
+        return { hens: [walking({ heading: run }), resting(other)], farmer: AWAY };
+      },
+      met: ([hen, other]: FlockHen[]) => apart(hen!, other!) < 1,
+    },
+    {
+      where: 'towards a walking hen',
+      seconds: 2.5,
+      set: (run: number) => ({
+        hens: [
+          walking({ heading: run }),
+          walking({ ...reaches(run, 1.6), id: 1, heading: run + Math.PI }),
+        ],
+        farmer: AWAY,
+      }),
+      met: ([hen, other]: FlockHen[]) => apart(hen!, other!) < 1,
+    },
+    {
+      where: 'round a standing farmer',
+      seconds: 2.5,
+      set: (run: number) => ({
+        hens: [walking({ heading: run })],
+        farmer: reaches(run, 1.2, 0.2),
+      }),
+      met: ([hen]: FlockHen[], farmer: Spot) => apart(hen!, farmer) < 1,
+    },
+  ])('goes the same way at any frame rate, $where', ({ seconds, set, met }) => {
+    let meetings = 0;
+    for (let run = 1; run <= 24; run++) {
+      const { hens, farmer } = set(run);
+      const start = upset(hens, run);
+      const ends = RATES.map((rate) => {
+        let [now, close] = [start, false];
+        const random = seeded(run);
+        for (let frame = 0; frame < seconds * rate; frame++) {
+          now = stepFlock(now, farmer, 1 / rate, random, temper);
+          close ||= met(now, farmer);
+        }
+        if (rate === 30 && close) meetings++;
+        return now;
+      });
+      for (const end of ends) {
+        for (const [at, hen] of end.entries()) expect(apart(hen, ends[0]![at]!)).toBeLessThan(0.05);
+      }
+    }
+    expect(meetings).toBeGreaterThan(12);
+  });
+
+  it('goes the same way at any frame rate in a full yard a stone fell into', () => {
+    const hens = startingFlock(30, seeded(1));
+    const scared = frighten(hens, stoneAt(hens[0]!), seeded(2), temper);
+    const ends = RATES.map((rate) => goOn(scared, 8, rate, { x: 0, z: 0 }));
+    for (const end of ends) {
+      for (const [at, hen] of end.entries()) expect(apart(hen, ends[0]![at]!)).toBeLessThan(0.05);
+    }
+  });
+});
+
+function scaredEvery11Seconds(
+  temper: Temper,
+  count: number,
+  seed: number,
+  scareAt: (time: number, near: Spot) => Scare,
+) {
+  const random = seeded(seed);
+  const watched = watcher(count, 30);
+  let hens = startingFlock(count, random);
+  let farmer: Spot = { x: 0, z: 0 };
+  for (let frame = 1; frame <= 60 * 30; frame++) {
+    const time = frame / 30;
+    const target = { x: 3 * Math.sin(time / 2), z: 5 * Math.cos(time / 2) };
+    farmer = walkTowards(farmer, target, FRAME, hens);
+    if (frame % 330 === 0) {
+      const near = hens[Math.floor(random() * count)]!;
+      hens = frighten(hens, scareAt(time, near), random, temper);
+    }
+    const before = hens;
+    hens = stepFlock(hens, farmer, FRAME, random, temper);
+    watched.see(before, hens, time);
+  }
+  return watched;
+}
+
+const besideHer = ({ x, z }: Spot) => stoneAt({ x: x + 0.6, z: z + 0.4 });
+const gustEverySecondTime = (time: number, near: Spot) =>
+  time % 22 === 0 ? GUST : besideHer(near);
+
+describe.each(TEMPERS)('a %s flock', (temper) => {
+  describe.each([6, 15, 30])('of %i hens', (count) => {
+    it.each([1, 2, 3, 4])(
+      'stays apart, slow and pecking with stones and gusts, seed %i',
+      (seed) => {
+        for (const scares of [(_: number, near: Spot) => besideHer(near), gustEverySecondTime]) {
+          const watched = scaredEvery11Seconds(temper, count, seed, scares);
+          expectNoMixUp(watched);
+          expect(watched.worst.speed).toBeLessThan(HEN_SPEED_LIMIT);
+        }
+      },
+    );
+  });
+});
+
+it('calm hens keep apart after gusts too', () => {
+  expectNoMixUp(scaredEvery11Seconds('calm', 30, 11, () => GUST));
 });

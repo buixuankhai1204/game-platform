@@ -22,11 +22,6 @@ interface Hide {
 
 type Span = readonly [from: number, to: number];
 
-export interface StoneScare extends Scare {
-  seconds: Span;
-  uneasy: number;
-}
-
 export interface Surprises {
   kinds: readonly SurpriseKind[];
   pause: Span;
@@ -157,7 +152,7 @@ function landingPlace(hens: readonly Spot[], random: () => number): Spot {
   return places.reduce((best, place) => (room(place) > room(best) ? place : best));
 }
 
-function stoneScare(from: Spot): StoneScare {
+function stoneScare(from: Spot): Scare {
   return {
     from,
     within: STONE_REACH,
