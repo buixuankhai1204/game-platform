@@ -17,6 +17,7 @@ export interface Menu {
   element: HTMLElement;
   first: HTMLElement;
   show(game: Game, save: Save, clock: Clock): void;
+  leave?(): void;
 }
 
 export function createButton(text: string, press: (time: number) => void): HTMLButtonElement {
@@ -27,6 +28,12 @@ export function createButton(text: string, press: (time: number) => void): HTMLB
     button.focus();
     press(event.timeStamp / 1000);
   });
+  return button;
+}
+
+export function createExactButton(text: string, press: (time: number) => void) {
+  const button = createButton(text, press);
+  button.dataset.exact = '';
   return button;
 }
 

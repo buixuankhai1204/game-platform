@@ -48,12 +48,14 @@ export function createHud(
   failed: HTMLElement,
   buttons: { pause(): void; sound(): void },
 ) {
-  onPress(root.querySelector('#pause')!, buttons.pause);
+  const pause = root.querySelector<HTMLButtonElement>('#pause')!;
+  onPress(pause, buttons.pause);
   const sound = root.querySelector<HTMLButtonElement>('#sound')!;
   onPress(sound, buttons.sound);
   const [count, time, best] = root.querySelectorAll('#count, #clock span');
   const hint = root.querySelector<HTMLElement>('#hint')!;
   const meter = loading.querySelector('progress')!;
+  let wasPlaying = false;
   return {
     progress(share: number) {
       meter.value = share;
@@ -67,7 +69,12 @@ export function createHud(
       write(count!, `Level ${game.level} · Picked ${game.round.picked.length}/${game.round.hens}`);
       write(time!, timeText(clock.milliseconds));
       write(best!, clock.best === undefined ? '' : `Best ${timeText(clock.best)}`);
-      hint.hidden = !(game.name === 'playing' && game.level === 1 && untouched);
+      const isPlaying = game.name === 'playing';
+      if (isPlaying && !wasPlaying) for (const button of [sound, pause]) button.blur();
+      wasPlaying = isPlaying;
+      const isOver = game.name === 'won' || game.name === 'lost';
+      pause.style.visibility = isOver ? 'hidden' : '';
+      hint.hidden = !(isPlaying && game.level === 1 && untouched);
     },
   };
 }

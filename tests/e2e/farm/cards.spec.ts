@@ -163,7 +163,20 @@ test('a lost round is tried again or left by button', async ({ page }) => {
   test.slow();
   const problems = watchForProblems(page);
   await open(page);
+  await page.evaluate(() => {
+    const card = document.querySelector('#result-card')!;
+    const order: string[] = [];
+    Object.assign(window, { order });
+    new MutationObserver((changes) => {
+      for (const { type, target } of changes) {
+        if (type === 'attributes' && target === card) order.push('shown');
+        else if (type === 'childList') order.push(target.nodeName);
+      }
+    }).observe(card, { subtree: true, childList: true, attributeFilter: ['hidden'] });
+  });
   await lose(page);
+  const order = await page.evaluate(() => (window as unknown as { order: string[] }).order);
+  expect(order.slice(0, 3)).toEqual(['shown', 'H2', 'P']);
   await expect(page.getByRole('region', { name: 'Result' })).toContainText(/Level 1 · 0:\d\d\.\d/);
   await wait(page, ROUND_OVER_WAIT_SECONDS);
   await button(page, 'Try again').tap();
@@ -197,7 +210,15 @@ test('arrows and Tab reach every button of a card, and the focus is seen', async
   }
   expect((await state(page)).milliseconds).toBe(0);
 
+  await pause(page);
+  await button(page, 'Sound').focus();
+  await page.keyboard.press('Escape');
+  await expectNamed(page, 'Playing');
+  await expect(button(page, 'Sound')).not.toBeFocused();
+
+  await expect(button(page, 'Pause')).toBeVisible();
   await lose(page);
+  await expect(button(page, 'Pause')).toBeHidden();
   await wait(page, ROUND_OVER_WAIT_SECONDS);
   await page.keyboard.press('ArrowDown');
   await expect(button(page, 'Try again')).toBeFocused();
@@ -256,6 +277,30 @@ test('settings return the focus to their button where a click gives none', async
   expect(problems).toEqual([]);
 });
 
+const LONGEST = {
+  '#count': 'Level 100 · Picked 30/30',
+  '#clock span:first-child': '10:00.0',
+  '#clock span:last-child': 'Best 10:00.0',
+  '#result-card p': '10:00.0 · New best!',
+  '#result-card button': 'Next level',
+};
+
+const roomBesideLongest = (page: Page, title: string) =>
+  page.evaluate(
+    (texts) => {
+      const at = (selector: string) => document.querySelector(selector)!;
+      for (const [selector, text] of Object.entries(texts)) at(selector).textContent = text;
+      const card = at('#result-card').getBoundingClientRect();
+      const written = [...document.querySelectorAll('#bar span')].filter((one) =>
+        one.checkVisibility({ visibilityProperty: true }),
+      );
+      const ends = written.map((one) => one.getBoundingClientRect().right);
+      const whole = card.left >= 0 && card.right <= at('#buttons').getBoundingClientRect().left;
+      return { whole, room: card.left - Math.max(0, ...ends) };
+    },
+    { ...LONGEST, '#result-card h2': title },
+  );
+
 async function expectWhole(page: Page, name: string, buttons: number) {
   const card = page.getByRole('region', { name });
   for (const size of WINDOWS) {
@@ -282,6 +327,14 @@ async function expectWhole(page: Page, name: string, buttons: number) {
     if (name === 'Paused') continue;
     const wide = size.width > size.height;
     expect(outer.y + outer.height).toBeLessThanOrEqual(HUD_BAR_PX + (wide ? 0 : HUD_STRIP_PX));
+    if (wide) {
+      for (const title of ['Same hen twice!', 'Level 100 done!']) {
+        const { whole, room } = await roomBesideLongest(page, title);
+        expect(whole).toBe(true);
+        expect(room).toBeGreaterThanOrEqual(0);
+      }
+      await nextFrames(page);
+    }
     const others = wide ? '#bar span:visible, #buttons button' : '#buttons button';
     for (const other of await page.locator(others).all()) {
       const box = (await other.boundingBox())!;

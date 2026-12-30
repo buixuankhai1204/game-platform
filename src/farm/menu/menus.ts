@@ -20,10 +20,10 @@ const SIDEWAYS = ['ArrowLeft', 'ArrowRight'];
 const within = (event: Event, selector: string) =>
   event.target instanceof Element && event.target.closest(selector) !== null;
 
-function isNear({ clientX, clientY }: MouseEvent, control: Element) {
+function isNear({ clientX, clientY }: MouseEvent, control: Element, px = NEAR_CONTROL_PX) {
   const { left, right, top, bottom } = control.getBoundingClientRect();
-  const across = clientX >= left - NEAR_CONTROL_PX && clientX <= right + NEAR_CONTROL_PX;
-  return across && clientY >= top - NEAR_CONTROL_PX && clientY <= bottom + NEAR_CONTROL_PX;
+  const across = clientX >= left - px && clientX <= right + px;
+  return across && clientY >= top - px && clientY <= bottom + px;
 }
 
 export function createMenus(root: HTMLElement, actions: MenuActions) {
@@ -87,31 +87,42 @@ export function createMenus(root: HTMLElement, actions: MenuActions) {
     if (!isCard() || event.button !== 0 || within(event, CONTROLS)) return;
     if (!controls().some((control) => isNear(event, control))) actions.goOn(event.timeStamp / 1000);
   });
+  let lifted: PointerEvent | null = null;
+  window.addEventListener('pointerup', (event) => (lifted = event), true);
+  const missesExactButton = (event: MouseEvent) => {
+    const button = event.target instanceof Element && event.target.closest('[data-exact]');
+    return button && event.detail > 0 && lifted !== null && !isNear(lifted, button, 0);
+  };
   root.addEventListener(
     'click',
     (event) => {
-      if (within(event, 'button')) actions.pressed();
+      if (missesExactButton(event)) event.stopPropagation();
+      else if (within(event, 'button')) actions.pressed();
     },
     true,
   );
 
+  const turnTo = (next: typeof shown, isPanel: boolean) => {
+    const left = focused();
+    left?.blur();
+    root.hidden = !next;
+    if (shown) shown.element.hidden = true;
+    shown?.leave?.();
+    if (next) next.element.hidden = false;
+    shown = next;
+    root.classList.toggle('card', isCard());
+    if (isPanel) next?.first.focus();
+    else if (opener) opener.focus();
+    else if (!isCard()) next?.first.focus();
+    opener = isPanel ? left : null;
+    doublePresses.menuChanged();
+  };
+
   return {
     show(game: Game, save: Save, clock: Clock) {
       const next = game.panel ? panels[game.panel] : screens[game.name];
+      if (next !== shown) turnTo(next, game.panel !== null);
       next?.show(game, save, clock);
-      if (next === shown) return;
-      const left = focused();
-      left?.blur();
-      root.hidden = !next;
-      if (shown) shown.element.hidden = true;
-      if (next) next.element.hidden = false;
-      shown = next;
-      root.classList.toggle('card', isCard());
-      if (game.panel) next?.first.focus();
-      else if (opener) opener.focus();
-      else if (!isCard()) next?.first.focus();
-      opener = game.panel ? left : null;
-      doublePresses.menuChanged();
     },
   };
 }

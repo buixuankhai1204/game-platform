@@ -9,7 +9,6 @@ import {
   loaded,
   open,
   ownFrameClock,
-  startAgain,
   startAgainButton,
   state,
   walkByKeys,
@@ -153,10 +152,16 @@ test('start again plays the same level and keeps the level reached, by keys and 
   await loaded(page);
   await pauseButton(page).tap();
   const { x, y, width } = (await startAgainButton(page).boundingBox())!;
-  await page.mouse.click(x + width / 2, y - 4);
-  await frames(page, 3);
-  expect(await state(page)).toMatchObject({ name: 'Paused', level: 2 });
-  await startAgain(page);
+  const home = (await page.getByRole('button', { name: 'Home' }).boundingBox())!;
+  const { hens } = await state(page);
+  for (const top of [y, home.y]) {
+    for (const above of [1, 2, 4]) {
+      await page.touchscreen.tap(x + width / 2, top - above);
+      await frames(page, 3);
+      expect(await state(page)).toMatchObject({ name: 'Paused', level: 2, hens });
+    }
+  }
+  await startAgainButton(page).tap();
   await fresh();
   expect(problems).toEqual([]);
 });
@@ -177,10 +182,14 @@ test('a second finger pauses while the first one walks', async ({ page }) => {
   expect(problems).toEqual([]);
 });
 
-test('a finger tap just beside the pause button pauses', async ({ page }) => {
+test('a finger tap just beside the pause button pauses, beside start again it never restarts', async ({
+  page,
+}) => {
   const problems = watchForProblems(page);
   await page.addInitScript((key) => localStorage.setItem(key, '{"level":2}'), SAVE_KEY);
   await open(page);
+  await walkUpAndTap(page);
+  const { picked } = await state(page);
   const touch = await page.context().newCDPSession(page);
   const tapBeside = async (x: number, y: number) => {
     const finger = { x, y, radiusX: 20, radiusY: 20 };
@@ -190,5 +199,9 @@ test('a finger tap just beside the pause button pauses', async ({ page }) => {
   const pause = (await pauseButton(page).boundingBox())!;
   await tapBeside(pause.x + pause.width / 2, pause.y + pause.height + 12);
   await expectFrozen(page);
+  const restart = (await startAgainButton(page).boundingBox())!;
+  await tapBeside(restart.x + restart.width / 2, restart.y - 12);
+  await frames(page, 3);
+  expect(await state(page)).toMatchObject({ level: 2, picked });
   expect(problems).toEqual([]);
 });

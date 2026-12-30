@@ -1,14 +1,21 @@
 import { timeText } from '../../logic/hens/timing';
-import { createButton, createSection, createTitle, type Menu, type MenuActions } from './parts';
+import {
+  createButton,
+  createExactButton,
+  createSection,
+  createTitle,
+  type Menu,
+  type MenuActions,
+} from './parts';
 
 export function createPauseCard({ goOn, restart, open, home }: MenuActions): Menu {
   const first = createButton('Go on', goOn);
   const buttons = document.createElement('div');
   buttons.append(
     first,
-    createButton('Start again', restart),
+    createExactButton('Start again', restart),
     createButton('Settings', () => open('settings')),
-    createButton('Home', home),
+    createExactButton('Home', home),
   );
   const element = createSection('Paused', createTitle('h2', 'Paused'), buttons);
   element.id = 'pause-card';
@@ -22,7 +29,7 @@ export function createResultCard({ goOn, home }: MenuActions): Menu {
   words.ariaLive = 'polite';
   words.append(title, time);
   const first = createButton('', goOn);
-  const element = createSection('Result', words, first, createButton('Home', home));
+  const element = createSection('Result', words, first, createExactButton('Home', home));
   element.id = 'result-card';
   return {
     element,
@@ -36,6 +43,9 @@ export function createResultCard({ goOn, home }: MenuActions): Menu {
         [first, won ? 'Next level' : 'Try again'],
       ] as const;
       for (const [part, text] of texts) if (part.textContent !== text) part.textContent = text;
+    },
+    leave() {
+      title.textContent = time.textContent = '';
     },
   };
 }
