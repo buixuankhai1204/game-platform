@@ -257,13 +257,15 @@ function drawnTwitches(rate: number, seed: number, seconds: number) {
 }
 
 describe('a flock of thirty as drawn', () => {
-  it('seldom turns a hen round and back, over twelve walks at three frame rates', () => {
-    const counts = [30, 60, 120].flatMap((rate) =>
-      SEEDS.slice(0, 4).map((seed) => drawnTwitches(rate, seed, 60)),
-    );
-    const average = counts.reduce((sum, count) => sum + count, 0) / counts.length;
-    expect(average).toBeLessThan(MOST_TWITCHES_A_MINUTE);
-  }, 60_000);
+  it.each([30, 60, 120])(
+    'seldom turns a hen round and back at %i frames per second, over eight walks',
+    (rate) => {
+      const counts = SEEDS.map((seed) => drawnTwitches(rate, seed, 60));
+      const average = counts.reduce((sum, count) => sum + count, 0) / counts.length;
+      expect(average).toBeLessThan(MOST_TWITCHES_A_MINUTE);
+    },
+    60_000,
+  );
 });
 
 describe('a crowded flock', () => {

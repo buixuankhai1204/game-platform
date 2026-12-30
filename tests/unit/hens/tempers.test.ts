@@ -243,18 +243,20 @@ describe.each(['lively', 'wild'] as const)('a %s hen', (temper) => {
   ])(
     'runs from a scare at $when seconds the same way at any frame rate, but where rounding grows',
     ({ when, rates }) => {
-      const same = SEEDS.slice(0, 4).filter((seed) => {
+      const runners: number[] = [];
+      const same = SEEDS.slice(0, 6).filter((seed) => {
         const start = startingFlock(30, seeded(seed));
         const ends = rates.map((rate) => {
           const calm = lives(start, FARMER_START, rate, when, seed + 1).at(-1)!;
           const scared = frighten(calm, { from: calm[0]!, within: 3 }, seeded(seed + 2));
-          expect(scared.some(isFrightened)).toBe(true);
+          runners.push(scared.filter(isFrightened).length);
           return lives(scared, FARMER_START, rate, 4, seed + 3).at(-1)!;
         });
         expect(ends.flat().some(isFrightened)).toBe(false);
         return ends.every((end) => end.every((hen, at) => apart(hen, ends[0]![at]!) < 0.05));
       });
-      expect(same.length).toBeGreaterThanOrEqual(2);
+      expect(middle(runners)).toBeGreaterThan(2);
+      expect(same.length).toBeGreaterThanOrEqual(4);
     },
     30_000,
   );
