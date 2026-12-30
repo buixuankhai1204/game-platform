@@ -40,6 +40,12 @@ describe('gait', () => {
     expect(frames.at(-1)!.walked).toBeCloseTo(1.2, 1);
   });
 
+  it('steps her feet while she turns', () => {
+    const walked = (heading: number) =>
+      after(1, (time) => ({ z: time, heading: time < 0.5 ? 0 : heading })).at(-1)!.walked;
+    expect(walked(Math.PI / 2) - walked(0)).toBeGreaterThan(0.1);
+  });
+
   it('does not walk the legs of a hen who stays where she is', () => {
     expect(after(1, () => ({})).at(-1)!.walked).toBe(0);
   });

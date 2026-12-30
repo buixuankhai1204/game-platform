@@ -388,7 +388,7 @@ describe('a stone', () => {
   });
 
   it('lets a hen beside the fence run on along it, not into it', () => {
-    const [scared] = frighten([resting({ x: 3.8 })], stoneAt({ x: 0, z: 2 }), () => 0.5);
+    const [scared] = frighten([resting({ x: 4 })], stoneAt({ x: 0, z: 2 }), () => 0.5);
     const along = wholeRun([{ ...scared!, heading: 0 }], AWAY).slice(0, 40);
     expect(Math.max(...along.map(([hen]) => Math.abs(hen!.heading)))).toBeLessThan(1e-9);
   });
