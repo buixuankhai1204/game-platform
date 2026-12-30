@@ -298,3 +298,5 @@ takes at most a second: split it by seed, count of hens and temper.
 
 - 2026-12-30: T5 passed 400 lines and was split. T13 holds the score and the farmyard sounds, T5 the player. No
   requirement changed.
+- 2026-12-30: T1 has 632 changed lines, 332 of them tests, and was taken whole: half of it would still pass 400, and
+  T6 and T7 wait for it. It adds `src/farm/menu/parts.ts` and changes a line of `src/farm/hud.ts`, both unlisted.
