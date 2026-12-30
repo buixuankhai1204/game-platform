@@ -218,6 +218,7 @@ test.describe('by keyboard', () => {
     await expectNamed(page, 'Playing');
     await keyboard.press('Escape');
     await expect(heading(page, 'Paused')).toBeVisible();
+    await walkTo('Go on', 'ArrowUp');
     await walkTo('Home', 'ArrowUp');
     await wait(page, DOUBLE_PRESS_SECONDS);
     await keyboard.press('Enter');

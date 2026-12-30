@@ -52,23 +52,7 @@
         display: flex;
         gap: 8px;
       }
-      #pause::before {
-        content: '';
-        display: block;
-        width: 6px;
-        height: 20px;
-        margin: auto;
-        border: solid var(--cream);
-        border-width: 0 6px;
-      }
-      #pause[aria-pressed='true']::before {
-        width: 0;
-        border-width: 10px 0 10px 17px;
-        border-color: transparent transparent transparent var(--cream);
-        height: 0;
-        translate: 2px;
-      }
-      #sound svg {
+      #buttons svg {
         display: block;
         width: 26px;
         height: 26px;
@@ -80,9 +64,11 @@
         stroke-linejoin: round;
         pointer-events: none;
       }
-      #sound .speaker {
+      #buttons .solid {
         fill: var(--cream);
       }
+      #pause[aria-pressed='true'] .bars,
+      #pause[aria-pressed='false'] .play,
       #sound[aria-pressed='true'] .cross,
       #sound[aria-pressed='false'] .waves {
         display: none;
@@ -126,6 +112,14 @@
           line-height: 1.15;
         }
       }
+      @media (min-aspect-ratio: 1/1) and (max-width: 600px) {
+        #bar {
+          padding: 0 2px 0 8px;
+        }
+        #hint {
+          padding: 2px 5px;
+        }
+      }
       @media (min-width: 700px) and (min-height: 700px) {
         #hint {
           padding: 5px 20px;
@@ -154,10 +148,15 @@
         <span>or hold + tap</span>
       </p>
       <div id="buttons">
-        <button id="pause" type="button" aria-label="Pause" aria-pressed="false"></button>
+        <button id="pause" type="button" aria-label="Pause" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path class="solid bars" d="M4.5 4h4v16h-4zM15.5 4h4v16h-4z" />
+            <path class="solid play" d="M6.5 4v16L20 12z" />
+          </svg>
+        </button>
         <button id="sound" type="button" aria-label="Sound" aria-pressed="true">
           <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path class="speaker" d="M3 9h4l5-4v14l-5-4H3z" />
+            <path class="solid" d="M3 9h4l5-4v14l-5-4H3z" />
             <path class="waves" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />
             <path class="cross" d="m15.5 9 6 6m0-6-6 6" />
           </svg>

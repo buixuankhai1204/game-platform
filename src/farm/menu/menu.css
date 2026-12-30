@@ -84,8 +84,8 @@
   color: var(--ink);
 }
 
-#menu #home button:first-child,
-.panel > button:last-child {
+#home button:first-child::before,
+.panel > button:last-child::before {
   background-image: url('./knot.svg'), url('./grain.svg'), linear-gradient(var(--lit), var(--face));
   background-position:
     right 10px center,
@@ -306,7 +306,7 @@
   }
 
   #menu #pause-card button {
-    padding: 0 6px;
+    padding: 0 14px;
   }
 
   #menu #result-card {
@@ -314,6 +314,12 @@
     right: max(112px, 50vw - 220px);
     padding: 2px 8px;
     border-width: 2px;
+  }
+}
+
+@media (min-aspect-ratio: 1/1) and (max-width: 600px) {
+  #menu #pause-card button {
+    padding: 0 6px;
   }
 }
 
