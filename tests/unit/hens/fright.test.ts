@@ -501,6 +501,31 @@ describe.each(TEMPERS)('a %s flock', (temper) => {
   });
 });
 
-it('calm hens keep apart after gusts too', () => {
+it('a calm hen stops before she walks into another once a scare has reached the yard', () => {
+  const meeting = [
+    walking({ heading: Math.PI / 2, held: 0.4 }),
+    walking({ id: 1, x: 0.8, heading: -Math.PI / 2, held: 0.4 }),
+    resting({ id: 2, x: -3, z: -6 }),
+  ];
+  const closest = (hens: FlockHen[]) => {
+    const seen = [hens];
+    for (let frame = 0; frame < 30; frame++) {
+      seen.push(stepFlock(seen.at(-1)!, FAR_CORNER, FRAME, seeded(1)));
+    }
+    return Math.min(...seen.map(([one, other]) => apart(one!, other!)));
+  };
+  const scare = { from: { x: -3, z: -6.5 }, within: 1 };
+  expect(closest(meeting)).toBeLessThan(KEEP_APART - 0.05);
+  expect(closest(frighten(meeting, scare, seeded(1)))).toBeGreaterThanOrEqual(KEEP_APART);
+});
+
+it('two hens do not run side by side closer than they keep apart', () => {
   expectNoMixUp(scaredEvery11Seconds('calm', 30, 11, () => GUST));
+  const start = [resting({ x: -0.36 }), resting({ id: 1, x: 0.36 })];
+  for (const seed of SEEDS) {
+    const scared = frighten(start, { from: { x: 0, z: -1 }, within: 9, way: 0 }, seeded(seed));
+    for (const [one, other] of wholeRun(scared)) {
+      expect(apart(one!, other!)).toBeGreaterThanOrEqual(KEEP_APART - 1e-6);
+    }
+  }
 });

@@ -392,6 +392,14 @@ export function frighten(
   });
 }
 
+function strideEnd(hen: FlockHen): Spot {
+  const { fright } = hen;
+  if (!fright || fright.blocked || fright.strideLeft <= NO_TIME) return hen;
+  const distance = FRIGHT_SPEED * fright.strideLeft;
+  const x = hen.x + Math.sin(hen.heading) * distance;
+  return fencedHen({ x, z: hen.z + Math.cos(hen.heading) * distance });
+}
+
 function runsFree(
   hen: FlockHen,
   others: readonly FlockHen[],
@@ -404,7 +412,7 @@ function runsFree(
   if (Math.abs(to.x) > EDGE.x || Math.abs(to.z) > EDGE.z) return false;
   if (crowdsFarmer(farmer, hen, to)) return false;
   return others.every((other) => {
-    const gap = apart(to, other);
+    const gap = apart(to, strideEnd(other));
     return other.id === hen.id || gap >= KEEP_APART || gap > apart(hen, other);
   });
 }
