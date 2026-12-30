@@ -20,6 +20,7 @@
 | T11 | Play music and farmyard | gameplay | scene | T14, T8, T9 | 4 | M | game-reviewer, asset-reviewer | #99 |
 | T15 | Paint the title, buttons, cards and panels | gameplay | scene | T6, T10 | 4 | M | game-reviewer | #114 |
 | T12 | Give every menu its look | gameplay | scene | T15, T8, T11 | 5 | M | game-reviewer | #101 |
+| T17 | Give the eagle single feathers, a strong head and shoulders | gameplay | scene | T4 | 6 | M | game-reviewer | #122 |
 
 Kinds: `logic`, `scene`, `level`, `asset`, `tooling`, `docs`. `verifier` and `code-reviewer` always run.
 
@@ -352,6 +353,25 @@ takes at most a second: split it by seed, count of hens and temper.
 - **Evidence:** none (sound; the user hears it on the epic PR)
 - **Out of scope:** rendering and playing, which T5 does
 
+## T17 - Give the eagle single feathers, a strong head and shoulders
+
+- **Goal:** the eagle also holds up in a still picture on a large screen.
+- **Requirements:** R30, and R28, R29 and R31 as they are
+- **Flows:** D7 and the row "Eagle" of the Look table
+- **Skill:** three
+- **Files:** `src/farm/eagle-shape.ts`, new files beside it if it helps, `src/farm/bird.ts`,
+  `tests/unit/farm/eagle-shape.test.ts`, `tests/unit/farm/bird.test.ts`
+- **Done when:**
+  - [ ] single flight feathers can be made out on the upper wing, darker than the coverts, with a mottled tawny band
+        duller than the nape and no rows of bright edges
+  - [ ] neck and head are broad, the beak is longer and hooked, and its yellow base shows at 1440 by 900
+  - [ ] shoulder feathers cover the seam of body and wing, and the tail starts nearly as broad as the rump
+  - [ ] fingers of unequal length, cut deeper and bent up; feet that show at the lowest point
+  - [ ] at most 8,000 triangles, no longer frames, the flight unchanged, and it still reads as an eagle at 375 by 667
+- **Verify:** `npm run check`, `npm run test:e2e`
+- **Evidence:** none here; pictures before and after for the review
+- **Out of scope:** the path of the flight, light and shadow, sound, a Blender model
+
 ## Change log
 
 - 2026-12-30: T5 passed 400 lines and was split. T13 holds the score and the farmyard sounds, T5 the player. No
@@ -388,3 +408,5 @@ takes at most a second: split it by seed, count of hens and temper.
   Music slider still starts at 5.
 - 2026-12-30: the pause button in the bar goes on with the round while paused and shows a play sign then (T12). Before,
   it did nothing while paused. The flow in design.md says so now. No requirement changed.
+- 2026-12-30: T17 added from the test of the whole game: in a large still picture the eagle still looks like a model, not
+  like an eagle (smooth wings, thin head, seams at shoulder and tail). No requirement changed.
