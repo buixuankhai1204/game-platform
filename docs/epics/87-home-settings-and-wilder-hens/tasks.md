@@ -4,18 +4,18 @@
 
 | ID | Title | Area | Kind | Depends on | Wave | Size | Reviewers | Issue |
 |---|---|---|---|---|---|---|---|---|
-| T1 | Open on a home screen | gameplay | scene | — | 1 | M | game-reviewer | |
-| T2 | Make hens walk far and turn unforeseen | gameplay | logic | — | 1 | M | — | |
-| T3 | Let the eagle stoop and scream | gameplay | logic | — | 1 | M | game-reviewer, asset-reviewer | |
-| T5 | Compose a tune and farmyard sounds | gameplay | logic | — | 1 | M | — | |
-| T6 | Lead from pause and result back home | gameplay | scene | T1 | 2 | M | game-reviewer | |
-| T4 | Build a real eagle | gameplay | scene | T3 | 2 | M | game-reviewer | |
-| T7 | Keep volumes, tempers and their best times | gameplay | logic | T1 | 2 | S | — | |
-| T8 | Set music, sounds and hens | gameplay | scene | T6, T2, T7 | 3 | M | game-reviewer | |
-| T9 | Let a stone upset the whole yard | gameplay | logic | T6, T2, T3 | 3 | M | game-reviewer, asset-reviewer | |
-| T10 | Choose a level, learn to play, name the makers | gameplay | scene | T6, T7 | 3 | M | game-reviewer | |
-| T11 | Play music and farmyard | gameplay | scene | T5, T8, T9 | 4 | M | game-reviewer, asset-reviewer | |
-| T12 | Give every menu its look | gameplay | scene | T10, T11 | 5 | M | game-reviewer | |
+| T1 | Open on a home screen | gameplay | scene | — | 1 | M | game-reviewer | #90 |
+| T2 | Make hens walk far and turn unforeseen | gameplay | logic | — | 1 | M | — | #91 |
+| T3 | Let the eagle stoop and scream | gameplay | logic | — | 1 | M | game-reviewer, asset-reviewer | #93 |
+| T5 | Compose a tune and farmyard sounds | gameplay | logic | — | 1 | M | — | #92 |
+| T6 | Lead from pause and result back home | gameplay | scene | T1 | 2 | M | game-reviewer | #95 |
+| T4 | Build a real eagle | gameplay | scene | T3 | 2 | M | game-reviewer | #94 |
+| T7 | Keep volumes, tempers and their best times | gameplay | logic | T1 | 2 | S | — | #96 |
+| T8 | Set music, sounds and hens | gameplay | scene | T6, T2, T7 | 3 | M | game-reviewer | #97 |
+| T9 | Let a stone upset the whole yard | gameplay | logic | T6, T2, T3 | 3 | M | game-reviewer, asset-reviewer | #98 |
+| T10 | Choose a level, learn to play, name the makers | gameplay | scene | T6, T7 | 3 | M | game-reviewer | #100 |
+| T11 | Play music and farmyard | gameplay | scene | T5, T8, T9 | 4 | M | game-reviewer, asset-reviewer | #99 |
+| T12 | Give every menu its look | gameplay | scene | T10, T11 | 5 | M | game-reviewer | #101 |
 
 Kinds: `logic`, `scene`, `level`, `asset`, `tooling`, `docs`. `verifier` and `code-reviewer` always run.
 
