@@ -52,7 +52,10 @@ export function createHud(
 ) {
   const pause = root.querySelector<HTMLButtonElement>('#pause')!;
   let lastPause: Press | null = null;
+  let meant: string | null = null;
+  pause.addEventListener('pointerdown', () => (meant = pause.ariaLabel));
   onPress(pause, (press) => {
+    if (press.at && meant !== pause.ariaLabel) return;
     if (lastPause && isDoublePress(lastPause, press)) return;
     lastPause = press;
     buttons.pause(press.time);

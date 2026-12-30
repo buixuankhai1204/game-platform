@@ -74,7 +74,7 @@ export function createMenus(root: HTMLElement, actions: MenuActions) {
   );
   window.addEventListener('pointerup', (event) => (lifted = event), true);
 
-  const doublePresses = ignoreDoublePresses();
+  const doublePresses = ignoreDoublePresses(actions.held);
   const pressedWhileHeld = (event: KeyboardEvent) =>
     event.repeat && (event.key === 'Enter' || event.key === ' ');
   root.addEventListener('keydown', (event) => {

@@ -188,6 +188,9 @@ function open(container: HTMLElement) {
     pressed(time) {
       if (takesPress(game, time)) sounds.play('press');
     },
+    held(event, from) {
+      if (game.name === 'playing') input.hold(event, from);
+    },
   });
   let game = startLoading(save.level);
   let timer = NEW_TIMER;
@@ -221,6 +224,7 @@ function open(container: HTMLElement) {
       view.light(lightOf(next.level));
       sounds.setSky(lightOf(next.level).sky);
       view.reset();
+      input.letGo();
       timer = NEW_TIMER;
       newBest = false;
     }

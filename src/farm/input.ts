@@ -3,6 +3,8 @@ import type { Directions } from '../logic/movement';
 export interface Input {
   keys(): Directions;
   finger(): { x: number; y: number } | null;
+  hold(event: PointerEvent, from: number): void;
+  letGo(): void;
   forget(): void;
 }
 
@@ -27,7 +29,7 @@ const MOVES: Record<string, keyof Directions> = {
 
 export function createInput(yard: HTMLElement, presses: Presses): Input {
   const pressed = new Set<string>();
-  let pointer: { id: number; x: number; y: number; walks: boolean } | null = null;
+  let pointer: { id: number; x: number; y: number; walks: boolean; from: number } | null = null;
 
   const pixel = (event: PointerEvent) => {
     const box = yard.getBoundingClientRect();
@@ -75,8 +77,9 @@ export function createInput(yard: HTMLElement, presses: Presses): Input {
     if (pointer || event.button !== 0) return;
     yard.setPointerCapture(event.pointerId);
     const at = pixel(event);
-    const { walks } = presses.tap(at, event.timeStamp / 1000);
-    pointer = { id: event.pointerId, walks, ...at };
+    const from = event.timeStamp / 1000;
+    const { walks } = presses.tap(at, from);
+    pointer = { id: event.pointerId, walks, from, ...at };
   });
   yard.addEventListener('pointermove', (event) => {
     if (event.pointerId !== pointer?.id) return;
@@ -89,7 +92,18 @@ export function createInput(yard: HTMLElement, presses: Presses): Input {
 
   return {
     keys: directions,
-    finger: () => (pointer?.walks ? { x: pointer.x, y: pointer.y } : null),
+    finger() {
+      const walks = pointer?.walks && performance.now() / 1000 >= pointer.from;
+      return walks ? { x: pointer!.x, y: pointer!.y } : null;
+    },
+    hold(event, from) {
+      if (pointer || event.button !== 0 || !yard.contains(event.target as Node)) return;
+      yard.setPointerCapture(event.pointerId);
+      pointer = { id: event.pointerId, walks: true, from, ...pixel(event) };
+    },
+    letGo() {
+      pointer = null;
+    },
     forget,
   };
 }
