@@ -7,49 +7,22 @@
             "id": { "attributes": { "im:id": "1005" } },
             "im:releaseDate": { "label": "2026-12-20T00:00:00-07:00" }
           },
-          {
-            "id": { "attributes": { "im:id": "1006" } },
-            "im:releaseDate": { "label": "2026-12-20T00:00:00-07:00" }
-          },
-          {
-            "id": { "attributes": { "im:id": "1002" } },
-            "im:releaseDate": { "label": "2026-12-20T00:00:00-07:00" }
-          },
-          {
-            "id": { "attributes": { "im:id": "1001" } },
-            "im:releaseDate": { "label": "2026-12-20T00:00:00-07:00" }
-          }
+          { "id": { "attributes": { "im:id": "1006" } } },
+          { "id": { "attributes": { "im:id": "1002" } } },
+          { "id": { "attributes": { "im:id": "1001" } } }
         ]
       }
     },
     "us 7003": {
       "feed": {
         "entry": [
-          {
-            "id": { "attributes": { "im:id": "1004" } },
-            "im:releaseDate": { "label": "2026-12-20T00:00:00-07:00" }
-          },
-          {
-            "id": { "attributes": { "im:id": "1001" } },
-            "im:releaseDate": { "label": "2026-12-20T00:00:00-07:00" }
-          },
-          {
-            "id": { "attributes": { "im:id": "1003" } },
-            "im:releaseDate": { "label": "2026-12-20T00:00:00-07:00" }
-          }
+          { "id": { "attributes": { "im:id": "1004" } } },
+          { "id": { "attributes": { "im:id": "1001" } } },
+          { "id": { "attributes": { "im:id": "1003" } } }
         ]
       }
     },
-    "gb 6014": {
-      "feed": {
-        "entry": [
-          {
-            "id": { "attributes": { "im:id": "1002" } },
-            "im:releaseDate": { "label": "2026-12-20T00:00:00-07:00" }
-          }
-        ]
-      }
-    },
+    "gb 6014": { "feed": { "entry": [{ "id": { "attributes": { "im:id": "1002" } } }] } },
     "gb 7003": {
       "feed": {
         "entry": [
@@ -57,14 +30,8 @@
             "id": { "attributes": { "im:id": "1005" } },
             "im:releaseDate": { "label": "2026-12-20T00:00:00-07:00" }
           },
-          {
-            "id": { "attributes": { "im:id": "1002" } },
-            "im:releaseDate": { "label": "2026-12-20T00:00:00-07:00" }
-          },
-          {
-            "id": { "attributes": { "im:id": "1001" } },
-            "im:releaseDate": { "label": "2026-12-20T00:00:00-07:00" }
-          }
+          { "id": { "attributes": { "im:id": "1002" } } },
+          { "id": { "attributes": { "im:id": "1001" } } }
         ]
       }
     }
@@ -75,10 +42,8 @@
         {
           "trackId": 1001,
           "trackName": "Moss Parade",
-          "trackViewUrl": "https://apps.apple.com/us/app/id1001",
           "releaseDate": "2026-12-20T08:00:00Z",
           "genreIds": ["6014", "7003"],
-          "description": "An invented game.",
           "userRatingCount": 300
         },
         {
@@ -93,36 +58,28 @@
         {
           "trackId": 1003,
           "trackName": "Paper Comet",
-          "trackViewUrl": "https://apps.apple.com/us/app/id1003",
           "releaseDate": "2026-12-20T08:00:00Z",
           "genreIds": ["6014", "7003"],
-          "description": "An invented game.",
           "userRatingCount": 5000
         },
         {
           "trackId": 1004,
           "trackName": "Lantern Nap",
-          "trackViewUrl": "https://apps.apple.com/us/app/id1004",
           "releaseDate": "2026-12-25T08:00:00Z",
-          "genreIds": ["6014", "7003"],
-          "description": "An invented game."
+          "genreIds": ["6014", "7003"]
         },
         {
           "trackId": 1005,
           "trackName": "Old Barnacle",
-          "trackViewUrl": "https://apps.apple.com/us/app/id1005",
           "releaseDate": "2025-11-20T08:00:00Z",
           "genreIds": ["6014", "7003"],
-          "description": "An invented game.",
           "userRatingCount": 90000
         },
         {
           "trackId": 1006,
           "trackName": "Iron Vale",
-          "trackViewUrl": "https://apps.apple.com/us/app/id1006",
           "releaseDate": "2026-12-20T08:00:00Z",
           "genreIds": ["6014", "7014"],
-          "description": "An invented game.",
           "userRatingCount": 90000
         }
       ]
@@ -132,10 +89,8 @@
         {
           "trackId": 1001,
           "trackName": "Moss Parade UK",
-          "trackViewUrl": "https://apps.apple.com/us/app/id1001",
           "releaseDate": "2026-12-20T08:00:00Z",
           "genreIds": ["6014", "7003"],
-          "description": "An invented game.",
           "userRatingCount": 200
         },
         {
@@ -150,10 +105,8 @@
         {
           "trackId": 1005,
           "trackName": "Old Barnacle",
-          "trackViewUrl": "https://apps.apple.com/us/app/id1005",
           "releaseDate": "2025-11-20T08:00:00Z",
           "genreIds": ["6014", "7003"],
-          "description": "An invented game.",
           "userRatingCount": 90000
         }
       ]
