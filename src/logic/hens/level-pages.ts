@@ -6,7 +6,7 @@ export interface LevelPage {
   levels: { level: number; best: number | undefined }[];
 }
 
-const LEVELS_A_PAGE = 12;
+export const LEVELS_A_PAGE = 12;
 
 export function levelPage(reached: number, bests: Bests, wanted = Infinity): LevelPage {
   const pages = Math.ceil(reached / LEVELS_A_PAGE);

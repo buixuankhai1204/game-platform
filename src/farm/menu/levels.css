@@ -34,7 +34,7 @@
   display: none;
 }
 
-#levels .pages button:disabled {
+#levels .pages button[aria-disabled='true'] {
   opacity: 0.4;
 }
 
