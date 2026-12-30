@@ -16,6 +16,7 @@ export interface Walker extends Spot {
 export interface DrawnHen extends Walker {
   vx: number;
   vz: number;
+  pace: number;
   aim: number;
   told: number;
   turned: number;
@@ -43,7 +44,9 @@ export const PECK_SECONDS = 0.8;
 const EFFORT_SECONDS = 0.12;
 const SMOOTH_SECONDS = 0.1;
 const SLOWEST_WALK = 0.25;
-const HEN_TURN = 10;
+const HEN_TURN = 11.9;
+const GETS_AHEAD = 0.78;
+const WARIER_PER_TURN = 0.15;
 const FRIGHTENED_TURN = 20;
 const TURNED_AT_ONCE = (120 * Math.PI) / 180;
 const TURNED_PER_SECOND = (290 * Math.PI) / 180;
@@ -109,22 +112,30 @@ export function drawnHen(
 ): DrawnHen {
   if (!last) {
     const pecking = mode === 'peck' ? 0 : undefined;
-    const still = { walked: 0, effort: 0, vx: 0, vz: 0, calm: 0, dip: 0, turned: 0 };
+    const still = { walked: 0, effort: 0, vx: 0, vz: 0, pace: 0, calm: 0, dip: 0, turned: 0 };
     return { x, z, heading, aim: heading, told: heading, pecking, ...still };
   }
   if (seconds <= 0) return last;
   const share = 1 - Math.exp(-seconds / SMOOTH_SECONDS);
+  const strode = Math.hypot(x - last.x, z - last.z) / seconds;
+  const pace = last.pace + (strode - last.pace) * share;
   const vx = last.vx + ((x - last.x) / seconds - last.vx) * share;
   const vz = last.vz + ((z - last.z) / seconds - last.vz) * share;
   const speed = Math.hypot(vx, vz);
   const moving = mode === 'walk' && speed > SLOWEST_WALK;
+  const effort = faded(last.effort, moving, seconds);
   const jumped = Math.abs(swung(last.told, heading)) > SMALL_TURN;
   const calm = jumped ? 0 : last.calm + seconds;
   const settled = calm >= CALM_SECONDS || (jumped && last.calm >= CALM_SECONDS);
   const trusted = fright ? !fright.blocked : settled;
-  const aim = trusted ? heading : last.aim;
+  const travel = Math.atan2(vx, vz);
+  const nearer = Math.cos(travel - heading) > Math.cos(last.aim - heading);
+  const getsAhead = speed > (GETS_AHEAD + WARIER_PER_TURN * last.turned) * pace;
+  const follows = !fright && effort === 1 && nearer && getsAhead;
+  const aim = trusted ? heading : follows ? travel : last.aim;
   const turned = Math.max(last.turned - TURNED_PER_SECOND * seconds, 0);
-  const fastest = (fright ? FRIGHTENED_TURN : HEN_TURN) * seconds;
+  const walkingTurn = Math.min(HEN_TURN * Math.max(pace, 1), FRIGHTENED_TURN);
+  const fastest = (fright ? FRIGHTENED_TURN : walkingTurn) * seconds;
   const turn = clamped(swung(last.heading, aim), Math.min(fastest, TURNED_AT_ONCE - turned));
   const pecking =
     mode !== 'peck' ? undefined : last.pecking === undefined ? 0 : last.pecking + seconds;
@@ -133,6 +144,7 @@ export function drawnHen(
     z,
     vx,
     vz,
+    pace,
     aim,
     told: heading,
     calm,
@@ -140,7 +152,7 @@ export function drawnHen(
     turned: turned + Math.abs(turn),
     heading: last.heading + turn,
     walked: last.walked + (moving ? speed * seconds : 0),
-    effort: faded(last.effort, moving, seconds),
+    effort,
     dip: Math.max(peckDip(pecking), last.dip - seconds / UNPECK_SECONDS),
   };
 }
