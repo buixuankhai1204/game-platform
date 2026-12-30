@@ -396,17 +396,17 @@ The page loads about 5.5 MB today, so these and the new code stay under 6 MB.
 | R6 | D2 | T6 |
 | R7 | D1, D2 | T1 (home), T6 (pause) |
 | R8 | D2 | T6 |
-| R9 | D1, D3 | T6 (menus), T8 (settings), T12 (all) |
-| R10 | D1, D2, D3 | T12 |
+| R9 | D1, D3 | T6 (menus), T8 (settings), T15, T12 (all) |
+| R10 | D1, D2, D3 | T15, T12 |
 | R11 | D3 | T8 |
 | R12 | D3 | T7 (kept), T8, T11 (volumes heard) |
 | R13 | D3, D8 | T7 |
 | R14 | D3 | T7, T8 (used) |
-| R15 | D4 | T13 (notes), T5 (loop), T11 |
+| R15 | D4 | T13 (notes), T5 (loop), T14, T11 |
 | R16 | D4 | T13 (which), T11 |
 | R17 | D2, D4 | T11 |
-| R18 | D4 | T11 |
-| R19 | D4, D8 | T5, T11 |
+| R18 | D4 | T14 (overlap), T11 |
+| R19 | D4, D8 | T5, T14, T11 |
 | R20 | D5 | T2 |
 | R21 | D5 | T2 |
 | R22 | D5 | T2 |
@@ -418,5 +418,5 @@ The page loads about 5.5 MB today, so these and the new code stay under 6 MB.
 | R28 | D7 | T3 (path), T4 (size) |
 | R29 | D7 | T4 |
 | R30 | D7 | T4 |
-| R31 | D8 | T4 (shaders), T11 and T12 (size) |
+| R31 | D8 | T4 (shaders), T11 and T15, T12 (size) |
 | R32 | D1 | T10 |
