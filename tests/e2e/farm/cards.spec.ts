@@ -74,7 +74,9 @@ const middleOf = async (page: Page, name: string) => {
   return [x + width / 2, y + height / 2] as const;
 };
 
-test('the pause card goes on, opens settings and leads home', async ({ page }) => {
+test('the pause card goes on by button or beside them, opens settings and leads home', async ({
+  page,
+}) => {
   const problems = watchForProblems(page);
   await keepLevel(page, 2);
   await open(page);
@@ -82,6 +84,10 @@ test('the pause card goes on, opens settings and leads home', async ({ page }) =
   const { picked } = await state(page);
   await pause(page);
   await button(page, 'Go on').tap();
+  await expectNamed(page, 'Playing');
+
+  await pause(page);
+  await page.getByRole('heading', { name: 'Paused' }).tap();
   await expectNamed(page, 'Playing');
 
   await pause(page);
