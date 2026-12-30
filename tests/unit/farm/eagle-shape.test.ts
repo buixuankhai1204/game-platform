@@ -18,6 +18,7 @@ import {
   type EaglePose,
 } from '../../../src/farm/eagle-shape';
 import { BIRD_WINGS } from '../../../src/logic/hens/crossings';
+import { lightOf } from '../../../src/logic/hens/daylight';
 
 const DROPS = { drawn: 1, tail: 0 };
 const LANDS = { drawn: -1, tail: 1, feet: 1 };
@@ -89,7 +90,7 @@ function paintedAt(u: number, v: number): Color {
   return sum.multiplyScalar(1 / (2 * around + 1) ** 2);
 }
 
-function brightnessAt(x: number, z: number): number | null {
+function colourAt(x: number, z: number): Color | null {
   const hit = seenFromAbove(x, z);
   if (!hit) return null;
   const colors = shape.getAttribute('color');
@@ -112,7 +113,12 @@ function brightnessAt(x: number, z: number): number | null {
     new Vector3(),
   )!;
   const paint = paintedAt(hit.uv!.x, hit.uv!.y);
-  return red * paint.r + green * paint.g + blue * paint.b;
+  return new Color(red, green, blue).multiply(paint);
+}
+
+function brightnessAt(x: number, z: number): number | null {
+  const colour = colourAt(x, z);
+  return colour && colour.r + colour.g + colour.b;
 }
 
 const ready = (change: Partial<EaglePose> = {}) => {
@@ -270,7 +276,7 @@ it('shows the yellow base of its long beak, and its feet at the lowest point, fr
   const isYellow = (x: number, z: number) => {
     const hit = seenFromAbove(x, z);
     const seen = hit && new Color().fromBufferAttribute(shape.getAttribute('color'), hit.face!.a);
-    return seen !== undefined && seen.r > 0.5 && seen.b < 0.1;
+    return seen !== undefined && seen.r > 0.3 && seen.b < 0.1;
   };
   const base = between(0.28, 0.36, 81).filter((z) => isYellow(0, z));
   const tip = Math.max(...beak().map((i) => shape.getAttribute('position').getZ(i)));
@@ -281,4 +287,21 @@ it('shows the yellow base of its long beak, and its feet at the lowest point, fr
     between(0.17, 0.32, 31).filter((z) => isYellow(x, z)),
   );
   expect(feet.length).toBeGreaterThan(10);
+});
+
+it('keeps the yellow base of its beak darker than its nape at night', () => {
+  ready();
+  const { sun, haze } = lightOf(3);
+  const night = new Color(sun.colour)
+    .multiplyScalar(sun.strength)
+    .add(new Color(haze.colour).multiplyScalar(haze.strength));
+  const atNight = (colour: Color) => {
+    const { r, g, b } = colour.clone().multiply(night);
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const nape = between(-0.03, 0.03).flatMap((x) =>
+    between(0.17, 0.22).map((z) => atNight(colourAt(x, z)!)),
+  );
+  const mean = nape.reduce((sum, value) => sum + value, 0) / nape.length;
+  expect(atNight(COLOURS.cere)).toBeLessThan(mean);
 });

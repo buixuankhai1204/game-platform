@@ -128,7 +128,7 @@ export const COLOURS = {
   rump: new Color(0x6a4f39),
   beak: new Color(0x25231f),
   horn: new Color(0x6a6a66),
-  cere: new Color(0xe8b021),
+  cere: new Color(0xa67022),
   foot: new Color(0xe2a91a),
   thigh: new Color(0x573c26),
 };
@@ -452,7 +452,17 @@ function tailSheets(tailNow: { opened: number }): Sheet[] {
             0,
           ];
         },
-        look: (along, side) => lookOf(vane, along, side * Math.sign(aside)),
+        look(part, side) {
+          const outwards = side * Math.sign(aside);
+          const seen = Math.abs(aside) < 2 / count ? 0.7 + 0.2 * outwards : outwards;
+          const [painted] = lookOf(vane, part, seen);
+          const chance = grain(i * 0.37, count * 0.11);
+          const along = towardsTip(part) * 0.9 + 0.09 * chance;
+          return [
+            painted.multiplyScalar(0.92 + 0.16 * chance),
+            ...vanePlace(vane.cell, seen, along),
+          ];
+        },
       };
     });
   return [

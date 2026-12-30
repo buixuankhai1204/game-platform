@@ -125,7 +125,7 @@ function partsOf(geometry: BufferGeometry): Record<Part, number[]> {
     hips: painted(THIGH),
     beak: painted(BEAK),
     tail: all.filter(
-      (i) => uvs.getX(i) > BARRED.from && uvs.getX(i) < BARRED.to && uvs.getY(i) > 0.95,
+      (i) => uvs.getX(i) > BARRED.from && uvs.getX(i) < BARRED.to && uvs.getY(i) > 0.9,
     ),
     wingTips: all.filter((i) => Math.abs(place[i * 3]!) > 0.8),
   };

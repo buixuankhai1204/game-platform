@@ -132,6 +132,16 @@ function bodyPaint(around: number, along: number): Paint {
   return shaded(mix(plain, hackle, nape), 1 - 0.5 * covered);
 }
 
+function tailShade(side: number, along: number): number {
+  const drift = 0.35 * Math.sin(along * 9) + 0.12 * Math.sin(side * 3 + along * 17);
+  const bar = smoothstep(Math.sin((along * 5.2 + drift) * 2 * Math.PI), -0.4, 0.95);
+  const speck = grain(Math.floor(along * 46) * 0.17, Math.floor(side * 5) * 0.31);
+  const broken = 0.45 + 0.55 * smoothstep(speck, 0.15, 0.6);
+  const ragged = along + 0.03 * (speck - 0.5) - 0.03 * Math.abs(side);
+  const end = smoothstep(ragged, 0.7, 0.8);
+  return lerp(0.21 * bar * broken * smoothstep(along, 0.12, 0.3), 0.26, end);
+}
+
 function vanePaint(cell: number, side: number, along: number): number {
   const wave = grain(Math.floor(along * 90) * 0.07, cell) - 0.5;
   const barb = 0.03 * Math.sin((along * 70 - Math.abs(side) * 8) * 2) + 0.05 * wave;
@@ -145,14 +155,17 @@ function vanePaint(cell: number, side: number, along: number): number {
   }
   const wavy = along * 5.6 + 0.1 * Math.sin(side * 5) + 0.06 * wave;
   const bars = smoothstep(Math.sin(wavy * 2 * Math.PI), -0.2, 0.5);
-  const barred = cell === CELLS.tail ? 0.3 : 0.07 * (1 - free);
+  const barred =
+    cell === CELLS.tail
+      ? tailShade(side, along)
+      : 0.07 * (1 - free) * bars * smoothstep(along, 0.15, 0.3);
   return (
     0.66 +
     barb +
     0.3 * fringe * (1 - 0.6 * free) +
     0.12 * shaft -
     0.36 * under * (1 - 0.7 * free) -
-    barred * bars * smoothstep(along, 0.15, 0.3)
+    barred
   );
 }
 
