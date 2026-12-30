@@ -1,12 +1,15 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   FARMER_START,
+  frighten,
+  isFrightened,
   startingFlock,
   stepFlock,
   type FlockHen,
 } from '../../../src/logic/hens/flock';
 import {
   CROWDED_SECONDS_LIMIT,
+  FRIGHT_SPEED,
   HEADING_HELD_SECONDS,
   HEN_LENGTH,
   HEN_SPEED_LIMIT,
@@ -147,93 +150,121 @@ function lone(hen: Partial<FlockHen>): FlockHen {
 }
 
 describe.each(['lively', 'wild'] as const)('a %s hen', (temper) => {
-  const stretch = (hen: FlockHen, rate: number, seed: number) => {
+  const lives = (hens: FlockHen[], farmer: Spot, rate: number, seconds: number, seed: number) => {
     const random = seeded(seed);
-    let hens = [hen];
-    let turns = 0;
-    for (let frame = 0; frame < rate * 6 && hens[0]!.mode === 'walk'; frame++) {
-      const { heading } = hens[0]!;
-      hens = stepFlock(hens, FAR_CORNER, 1 / rate, random, temper);
-      if (hens[0]!.heading !== heading) turns++;
+    const seen = [hens];
+    for (let frame = 0; frame < rate * seconds; frame++) {
+      seen.push(stepFlock(seen.at(-1)!, farmer, 1 / rate, random, temper));
     }
-    return { end: hens[0]!, turns };
+    return seen;
   };
+
+  const kindOf = (run: number) => KIND_MIX[1 + (run % 4)]!;
+  const ahead = (run: number, distance: number, aside: number) => ({
+    x: distance * Math.sin(run + aside),
+    z: distance * Math.cos(run + aside),
+  });
+  const walker = (run: number) => lone({ kind: kindOf(run), heading: run });
+  const atFence = (run: number) => lone({ kind: kindOf(run), x: 3.2, heading: Math.PI / 2 });
+  const fenceIn = ([hen]: FlockHen[]) => (YARD.width - HEN_LENGTH) / 2 - Math.abs(hen!.x) < 0.35;
+  const near = (other: (hens: FlockHen[]) => Spot) => (hens: FlockHen[]) =>
+    apart(hens[0]!, other(hens)) < 1;
 
   it.each([
-    ['her walk is over', { left: 3.7 }],
-    ['she is hungry', { left: 10, due: 3.71 }],
-  ])('ends a stretch with turns in the same place at any frame rate, when %s', (_, until) => {
-    for (const seed of SEEDS) {
-      const hen = lone({ ...until, kind: 'dawdler' });
-      const runs = [4, 30, 120].map((rate) => stretch(hen, rate, seed));
-      for (const { end, turns } of runs) {
-        expect(apart(end, runs[0]!.end)).toBeLessThan(0.05);
-        expect(end.walked).toBeCloseTo(runs[0]!.end.walked, 4);
-        expect(end.mode).toBe('peck');
-        expect(turns).toBeGreaterThanOrEqual(2);
+    {
+      where: 'reaching the fence',
+      seconds: 2.5,
+      set: (run: number) => ({ hens: [atFence(run)], farmer: FAR_AWAY }),
+      met: () => fenceIn,
+    },
+    {
+      where: 'through stops and pecks',
+      seconds: 20,
+      set: (run: number) => ({ hens: [{ ...atFence(run), left: 3, due: 6 }], farmer: FAR_AWAY }),
+      met:
+        () =>
+        ([hen]: FlockHen[]) =>
+          hen!.mode === 'peck',
+    },
+    {
+      where: 'past a standing hen',
+      seconds: 2.5,
+      set: (run: number) => ({
+        hens: [walker(run), lone({ ...ahead(run, 1.2, 0.2), id: 1, mode: 'peck' })],
+        farmer: FAR_AWAY,
+      }),
+      met: () => near((hens) => hens[1]!),
+    },
+    {
+      where: 'towards a walking hen',
+      seconds: 2.5,
+      set: (run: number) => ({
+        hens: [walker(run), lone({ ...ahead(run, 1.6, 0), id: 1, heading: run + Math.PI })],
+        farmer: FAR_AWAY,
+      }),
+      met: () => near((hens) => hens[1]!),
+    },
+    {
+      where: 'round a standing farmer',
+      seconds: 2.5,
+      set: (run: number) => ({ hens: [walker(run)], farmer: ahead(run, 1.2, 0.2) }),
+      met: (farmer: Spot) => near(() => farmer),
+    },
+  ])('goes the same way at any frame rate, $where', ({ seconds, set, met }) => {
+    let meetings = 0;
+    for (let run = 1; run <= 24; run++) {
+      const { hens, farmer } = set(run);
+      const [slow, ...others] = [4, 30, 60, 120].map((rate) =>
+        lives(hens, farmer, rate, seconds, run),
+      );
+      if (slow!.some(met(farmer))) meetings++;
+      for (const seen of others) {
+        for (const [at, hen] of seen.at(-1)!.entries()) {
+          expect(apart(hen, slow!.at(-1)![at]!)).toBeLessThan(0.05);
+        }
       }
+    }
+    expect(meetings).toBeGreaterThan(12);
+  });
+
+  it('goes the same way at any frame rate in a full yard', () => {
+    const hens = startingFlock(30, seeded(1));
+    const ends = [4, 30, 60, 120].map((rate) => lives(hens, FARMER_START, rate, 10, 2).at(-1)!);
+    for (const end of ends) {
+      for (const [at, hen] of end.entries()) expect(apart(hen, ends[0]![at]!)).toBeLessThan(0.05);
     }
   });
 
-  const lives = (hens: FlockHen[], rate: number, seconds: number, seed: number) => {
-    const random = seeded(seed);
-    let now = hens;
-    let nearestFence = Infinity;
-    for (let frame = 0; frame < rate * seconds; frame++) {
-      now = stepFlock(now, FAR_AWAY, 1 / rate, random, temper);
-      const { x, z } = now[0]!;
-      const room = [
-        (YARD.width - HEN_LENGTH) / 2 - Math.abs(x),
-        (YARD.length - HEN_LENGTH) / 2 - Math.abs(z),
-      ];
-      nearestFence = Math.min(nearestFence, ...room);
-    }
-    return { end: now[0]!, nearestFence };
-  };
-
-  it.each(SEEDS)('lives the same way along the fence at any frame rate, seed %i', (seed) => {
-    for (let run = 0; run < 12; run++) {
-      const kind = KIND_MIX[1 + (run % 4)]!;
-      const hen = lone({ kind, x: 3.2, heading: Math.PI / 2, left: 3, due: 6 });
-      const runs = [4, 30, 120].map((rate) => lives([hen], rate, 40, seed * 100 + run));
-      for (const { end, nearestFence } of runs) {
-        expect(nearestFence).toBeLessThan(0.35);
-        expect(apart(end, runs[0]!.end)).toBeLessThan(0.05);
-      }
-    }
-  });
-
-  it('comes out of a corner the same way at any frame rate', () => {
-    const corner = { x: 4.09, z: 6.58, heading: Math.PI / 4, held: HEADING_HELD_SECONDS };
-    const hen = lone({ ...corner, kind: 'sprinter', pace: 1, turnIn: 5 });
-    const ends = [4, 30, 120].map((rate) => lives([hen], rate, 0.5, 1).end);
-    for (const end of ends) expect(apart(end, ends[0]!)).toBeLessThan(0.001);
-  });
-
-  it('turns aside from a standing hen at the same place at any frame rate', () => {
-    for (let z = 1.6; z < 1.9; z += 0.05) {
-      const walker = lone({ kind: 'sprinter', pace: 1, turnIn: 5 });
-      const hens = [walker, lone({ id: 1, x: 0.1, z, mode: 'peck' })];
-      const ends = [4, 30, 120].map((rate) => lives(hens, rate, 0.5, 1).end);
-      for (const end of ends) {
-        expect(end.heading).not.toBe(0);
-        expect(apart(end, ends[0]!)).toBeLessThan(0.001);
-      }
-    }
-  });
-
-  it('sets out beside the fence the same way at any frame rate', () => {
-    const beside = lone({ kind: 'sprinter', x: 3.839, mode: 'stand', left: 0.11 });
-    const ends = [4, 30, 120].map((rate) => {
-      let hens = [beside];
-      for (let frame = 0; frame < rate / 2; frame++) {
-        hens = stepFlock(hens, FAR_AWAY, 1 / rate, () => 0.25, temper);
-      }
-      return hens[0]!;
+  it.each([
+    { when: 1, rates: [4, 30, 60, 120] },
+    { when: 0.75, rates: [4, 60, 120] },
+  ])('runs from a scare at $when seconds the same way at any frame rate', ({ when, rates }) => {
+    const start = startingFlock(30, seeded(1));
+    const ends = rates.map((rate) => {
+      const calm = lives(start, FARMER_START, rate, when, 2).at(-1)!;
+      const scared = frighten(calm, { from: calm[0]!, within: 3 }, seeded(3));
+      expect(scared.filter(isFrightened).length).toBeGreaterThan(3);
+      return lives(scared, FARMER_START, rate, 4, 4).at(-1)!;
     });
     for (const end of ends) {
-      expect(end.walked).toBeGreaterThan(0);
-      expect(apart(end, ends[0]!)).toBeLessThan(0.001);
+      expect(end.some(isFrightened)).toBe(false);
+      for (const [at, hen] of end.entries()) expect(apart(hen, ends[0]![at]!)).toBeLessThan(0.05);
+    }
+  });
+
+  it('runs on from where a scare finds her between two decisions', () => {
+    const [walking] = lives([lone({})], FAR_AWAY, 120, 1 / 60, 1).at(-1)!;
+    const scared = frighten([walking!], { from: { x: 0, z: 1 }, within: 3 }, seeded(1));
+    const seen = lives(scared, FAR_AWAY, 120, 0.5, 1);
+    for (const [at, [hen]] of seen.slice(1).entries()) {
+      expect(apart(hen!, seen[at]![0]!)).toBeCloseTo(FRIGHT_SPEED / 120);
+    }
+  });
+
+  it('moves in every frame of a fast screen, not only when she decides', () => {
+    const seen = lives([lone({})], FAR_AWAY, 120, 0.25, 1);
+    for (const [at, [hen]] of seen.slice(1).entries()) {
+      expect(hen!.walked).toBeGreaterThan(seen[at]![0]!.walked);
     }
   });
 
@@ -265,6 +296,7 @@ describe.each(['lively', 'wild'] as const)('a %s hen', (temper) => {
     const calmed = stepFlock([restless!], FAR_CORNER, 0.25, seeded(2));
     const { pace, turnIn, ...calm } = restless!;
     expect([pace, turnIn]).not.toContain(undefined);
+    expect(calmed[0]!.bound).toBeUndefined();
     expect(calmed).toEqual(stepFlock([calm], FAR_CORNER, 0.25, seeded(2)));
   });
 
