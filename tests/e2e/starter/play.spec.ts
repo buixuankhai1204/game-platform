@@ -144,6 +144,16 @@ test('after three restarts one tap scores once and a held key starts nothing', a
   expect(problems).toEqual([]);
 });
 
+test('a tap and Space in one frame act once', async ({ page }) => {
+  await start(page);
+  await tap(page);
+  await press(page);
+  expect(await phase(page)).toBe('playing');
+  await hit(page, tap);
+  await press(page);
+  expect(await state(page)).toMatchObject({ phase: 'playing', score: 1 });
+});
+
 test('the best score survives a reload', async ({ page }) => {
   await start(page);
   await tap(page);

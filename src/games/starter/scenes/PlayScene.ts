@@ -12,6 +12,7 @@ const END_SOUND = { from: 220, to: 90, seconds: 0.4 };
 
 export class PlayScene extends Scene {
   private best = 0;
+  private actedThisFrame = false;
   private round!: Round;
   private board!: Board;
   private headline!: GameObjects.Text;
@@ -24,6 +25,7 @@ export class PlayScene extends Scene {
 
   create() {
     this.best = Math.max(this.best, readBest());
+    this.actedThisFrame = false;
     this.round = createRound(Math.random);
     this.board = createBoard(this);
     this.headline = this.addText(280, 112);
@@ -37,6 +39,7 @@ export class PlayScene extends Scene {
   }
 
   update(_time: number, elapsedMs: number) {
+    this.actedThisFrame = false;
     this.become(step(this.round, elapsedMs));
   }
 
@@ -48,7 +51,11 @@ export class PlayScene extends Scene {
   }
 
   private listen() {
-    const actNow = () => this.become(act(this.round, Math.random));
+    const actNow = () => {
+      if (this.actedThisFrame) return;
+      this.actedThisFrame = true;
+      this.become(act(this.round, Math.random));
+    };
     const pauseNow = () => this.become(pause(this.round));
     const togglePause = () =>
       this.become(this.round.phase === 'paused' ? resume(this.round) : pause(this.round));
