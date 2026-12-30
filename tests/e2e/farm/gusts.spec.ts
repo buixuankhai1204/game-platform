@@ -97,7 +97,7 @@ async function openCrossing(page: Page, kind: Crossing, quality: 'full' | 'light
   await page.setViewportSize(PHONE);
   await open(page, quality, kind);
   await expect.poll(async () => (await watched(page)).decoded).toBe(6);
-  expect((await state(page)).lastSound).toBeNull();
+  expect((await state(page)).lastSound).toBe('press');
 }
 
 async function crossing(page: Page, kind: Crossing) {

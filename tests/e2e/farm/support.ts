@@ -1,5 +1,6 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import type { Material, WebGLProgramParametersWithUniforms, WebGLRenderer } from 'three';
+import type { SoundName } from '../../../src/farm/sound';
 import type { Sway, Wind } from '../../../src/farm/sway';
 import {
   BUTTON_PX,
@@ -10,6 +11,7 @@ import {
   SMALLEST_TEXT_PX,
   YARD,
 } from '../../../src/logic/hens/rules';
+import { DOUBLE_PRESS_SECONDS } from '../../../src/logic/hens/presses';
 import type { Panel } from '../../../src/logic/hens/game';
 import type { Sky } from '../../../src/logic/hens/daylight';
 import { SAVE_KEY, type Save } from '../../../src/logic/hens/save';
@@ -37,7 +39,9 @@ export interface FarmState {
   shadows: boolean;
   feathers: number;
   soundOn: boolean;
-  lastSound: 'pick' | 'win' | 'lose' | SurpriseKind | null;
+  lastSound: SoundName | null;
+  music: { playing: boolean; loudness: number };
+  farmyard: Sky | 'none';
   width: number;
   height: number;
   corners: { x: number; y: number }[];
@@ -73,6 +77,11 @@ export async function atHome(page: Page, timeout = LOADED_WITHIN_MS) {
 export const startAgainButton = (page: Page) => page.getByRole('button', { name: 'Start again' });
 
 export const startAgain = (page: Page) => startAgainButton(page).click();
+
+export async function pressApart(page: Page, control: Locator) {
+  await page.waitForTimeout(DOUBLE_PRESS_SECONDS * 1000 + 50);
+  await control.press('Enter');
+}
 
 export async function loaded(page: Page, timeout = LOADED_WITHIN_MS) {
   await atHome(page, timeout);

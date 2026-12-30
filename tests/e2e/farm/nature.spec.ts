@@ -214,7 +214,7 @@ test('a stone at night is heard and needs no shader that was not built while loa
   await open(page, 'full', 'stone');
   const whileLoading = await linked(page);
   expect(whileLoading).toBeGreaterThan(0);
-  expect(await state(page)).toMatchObject({ sky: 'night', lastSound: null });
+  expect(await state(page)).toMatchObject({ sky: 'night', lastSound: 'press' });
   await frameTakes(page, 50);
   await throwAStone(page);
   expect((await state(page)).lastSound).toBe('stone');
