@@ -125,6 +125,28 @@ describe('a hit', () => {
     expect(ms).toBeGreaterThanOrEqual(100);
   });
 
+  it('needs the marker inside the zone: just before it and just past it both miss', () => {
+    let round = playing();
+    const seen = [isInside(round)];
+    for (let ms = 0; ms < ONE_SWEEP_MS && round.heading === 1; ms++) {
+      const last = round;
+      round = step(round, 1);
+      if (isInside(round) === seen.at(-1)) continue;
+      seen.push(isInside(round));
+      expect(act(isInside(round) ? last : round, MIDDLE).phase).toBe('over');
+      expect(act(isInside(round) ? round : last, MIDDLE).score).toBe(1);
+    }
+    expect(seen).toEqual([false, true, false]);
+  });
+
+  it('makes the marker faster', () => {
+    const travelled = (hits: number) => {
+      const round = { ...afterHits(hits, MIDDLE), marker: 0, heading: 1 as const };
+      return step(round, 100).marker;
+    };
+    expect(travelled(5)).toBeGreaterThan(travelled(0));
+  });
+
   it('counts one of two acts in the same frame: the second finds the zone gone', () => {
     const twice = act(act(untilInside(playing()), MIDDLE), MIDDLE);
     expect(twice).toMatchObject({ phase: 'over', score: 1 });
