@@ -11,6 +11,7 @@ export interface Input {
 export interface Presses {
   space(time: number): void;
   pause(time: number): void;
+  escape(): void;
   sound(): void;
   tap(pixel: { x: number; y: number }, time: number): { walks: boolean };
 }
@@ -53,11 +54,16 @@ export function createInput(yard: HTMLElement, presses: Presses): Input {
       if (!event.repeat) presses.sound();
       return;
     }
+    if (event.code === 'Escape') {
+      if (!event.repeat) presses.escape();
+      return;
+    }
     const move = event.code in MOVES;
     const space = event.code === 'Space';
     const pause = event.code === 'KeyP';
     if ((!move && !space && !pause) || event.altKey || event.ctrlKey || event.metaKey) return;
     if (space && event.target instanceof HTMLButtonElement) return;
+    if (!pause && event.target instanceof Element && event.target.closest('#menu')) return;
     event.preventDefault();
     used = true;
     if (event.repeat) return;

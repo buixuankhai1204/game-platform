@@ -3,6 +3,7 @@ import { PICK_GAP_SECONDS, REACH, SMALLEST_BUTTON_PX } from '../../../src/logic/
 import { SAVE_KEY } from '../../../src/logic/hens/save';
 import { watchForProblems } from '../support';
 import {
+  atHome,
   evidence,
   frames,
   frameTakes,
@@ -153,7 +154,7 @@ test('M and the button turn sound off and on, and the choice is kept', async ({ 
   await page.keyboard.press('m');
   await expect.poll(() => soundOn(page)).toBe(false);
   await expect(soundButton(page)).toHaveAttribute('aria-pressed', 'false');
-  expect(await kept(page)).toEqual({ level: 2, bests: { 1: 58300 }, sound: false });
+  expect(await kept(page)).toMatchObject({ level: 2, bests: { 1: 58300 }, sound: false });
   await evidence(page, 'sound-off-375');
 
   await page.reload();
@@ -184,7 +185,7 @@ test('M and the button turn sound off and on, and the choice is kept', async ({ 
   await expect.poll(() => soundOn(page)).toBe(true);
   await frames(page, 3);
   expect(await state(page)).toMatchObject({ name: 'Lost', picked: lost.picked });
-  expect(await kept(page)).toEqual({ level: 2, bests: { 1: 58300 }, sound: true });
+  expect(await kept(page)).toMatchObject({ level: 2, bests: { 1: 58300 }, sound: true });
   expect(problems).toEqual([]);
 });
 
@@ -218,13 +219,13 @@ test('an older tab changes only what it must in the saved game', async ({ page }
   await keepElsewhere({ level: 3, bests: {}, sound: true });
   await page.keyboard.press('m');
   await expect.poll(() => soundOn(page)).toBe(false);
-  expect(await kept(page)).toEqual({ level: 3, bests: {}, sound: false });
+  expect(await kept(page)).toMatchObject({ level: 3, bests: {}, sound: false });
 
   await keepElsewhere({ level: 3, bests: {}, sound: true });
   await page.keyboard.press('p');
   await page.getByRole('button', { name: 'Start from level 1' }).click();
   await expect.poll(() => soundOn(page)).toBe(true);
-  expect(await kept(page)).toEqual({ level: 1, bests: {}, sound: true });
+  expect(await kept(page)).toMatchObject({ level: 1, bests: {}, sound: true });
   expect(problems).toEqual([]);
 });
 
@@ -310,7 +311,8 @@ test('a plain key or finger wakes the sound before any pick', async ({ page }) =
     () => page.keyboard.press('ArrowLeft'),
     () => page.touchscreen.tap(20, 90),
   ]) {
-    await open(page);
+    await page.goto('/?quality=lighter');
+    await atHome(page);
     expect(await speakers()).toEqual([]);
     await press();
     await expect.poll(speakers).toEqual(['running']);

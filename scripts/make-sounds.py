@@ -70,6 +70,35 @@ def wind(seconds, calm, strong, noise):
     return samples
 
 
+def scream(seconds, high, low, noise):
+    samples, phase, rough = [], 0.0, 0.0
+    count = int(seconds * RATE)
+    for i in range(count):
+        along, time = i / count, i / RATE
+        pitch = high * (low / high) ** (along ** 1.3) * min(1, 0.8 + 0.2 * time / 0.05)
+        rough += 0.06 * (noise.uniform(-1, 1) - rough)
+        phase += 2 * math.pi * pitch * (1 + 0.12 * rough) / RATE
+        tone = math.sin(phase) + 0.45 * math.sin(2 * phase + 0.6) + 0.2 * math.sin(3 * phase)
+        rasp = 1 - (0.25 + 0.3 * along) * (0.5 + 0.5 * math.sin(2 * math.pi * 83 * time + 9 * rough))
+        breath = 0.22 * noise.uniform(-1, 1)
+        envelope = min(1, time / 0.03) * min(1, (1 - along) / 0.4) ** 1.3
+        samples.append(envelope * rasp * (tone + breath))
+    return samples
+
+
+def wing_beat(seconds, noise):
+    samples, low, band = [], 0.0, 0.0
+    count = int(seconds * RATE)
+    for i in range(count):
+        along = i / count
+        stroke = math.sin(math.pi * along ** 0.6) ** 2
+        cutoff = 2 * math.sin(math.pi * (80 + 130 * stroke) / RATE)
+        low += cutoff * band
+        band += cutoff * (noise.uniform(-1, 1) - low - 0.7 * band)
+        samples.append(stroke * (low + 0.4 * band))
+    return samples
+
+
 def mix(seconds, peak, parts):
     total = [0.0] * int(seconds * RATE)
     for start, loudness, samples in parts:
@@ -120,9 +149,9 @@ def gust():
 
 def bird():
     noise = random.Random(6)
-    return mix(0.84, 0.6, [
-        (0.0, 0.7, voice(0.2, (1900, 2350, 2000), 0.35, 0.12, noise)),
-        (0.24, 1.0, voice(0.58, (2000, 2400, 1750), 0.45, 0.15, noise)),
+    return mix(1.32, 0.6, [
+        (0.0, 1.0, scream(0.95, 3100, 1650, noise)),
+        (1.0, 0.75, wing_beat(0.32, noise)),
     ])
 
 

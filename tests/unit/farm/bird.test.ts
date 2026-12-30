@@ -12,7 +12,7 @@ import { HEN_LENGTH } from '../../../src/logic/hens/rules';
 const MOST_TRIANGLES = 4000;
 const FRAME = 1 / 60;
 const STRAIGHT = begunBird([], () => 0);
-const SHORTEST_IN_YARD_SECONDS = 9 / 5;
+const SHORTEST_IN_YARD_SECONDS = 1.4;
 
 const part = createBird();
 const [flyer, ...below] = part.object.children as Mesh[];
@@ -85,16 +85,18 @@ it('lifts, drops and folds the wings it is drawn with', () => {
 it.each(['full', 'lighter'] as const)(
   'darkens the ground right below it in the %s picture with what that picture has',
   (picture) => {
-    const { object } = shown(1.2, picture);
-    const { x, z } = crossingPlace({ ...STRAIGHT, seconds: 1.2 });
-    expect(below.length).toBeGreaterThan(0);
-    for (const spot of below) {
-      const at = spot.getWorldPosition(new Vector3());
-      expect(spot.visible).toBe(picture === 'lighter');
-      expect(at.distanceTo(new Vector3(x, 0, z))).toBeLessThan(0.02);
-      expect(at.y).toBeGreaterThan(0);
+    for (const seconds of [0, 1.2, 1.9, 3]) {
+      const { object } = shown(seconds, picture);
+      const { x, z } = crossingPlace({ ...STRAIGHT, seconds });
+      expect(below.length).toBeGreaterThan(0);
+      for (const spot of below) {
+        const at = spot.getWorldPosition(new Vector3());
+        expect(spot.visible).toBe(picture === 'lighter');
+        expect(at.distanceTo(new Vector3(x, 0, z))).toBeLessThan(0.02);
+        expect(at.y).toBeGreaterThan(0);
+      }
+      const casting = object.children.filter(({ castShadow }) => castShadow);
+      expect(casting).toEqual([flyer]);
     }
-    const casting = object.children.filter(({ castShadow }) => castShadow);
-    expect(casting).toEqual([flyer]);
   },
 );

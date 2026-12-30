@@ -6,6 +6,7 @@ import {
   startGame,
   startLoading,
   type Game,
+  type Panel,
 } from '../../../src/logic/hens/game';
 
 function pickAll(game: Game, hens: number[]): Game {
@@ -64,12 +65,13 @@ describe('a game', () => {
     expect(advance(over, { type: 'press', time: end + 0.5 })).toEqual(startGame(level));
   });
 
-  it('plays only once the farm has loaded', () => {
+  it('comes home once the farm has loaded', () => {
     const loading = startLoading(2);
     expect(loading).toMatchObject({ name: 'loading', level: 2 });
     expect(advance(loading, { type: 'press', time: 9 })).toBe(loading);
     expect(advance(loading, { type: 'pick', hen: 1, time: 9 })).toBe(loading);
-    expect(advance(loading, { type: 'loaded' })).toEqual(startGame(2));
+    expect(advance(loading, { type: 'play', level: 2 })).toBe(loading);
+    expect(advance(loading, { type: 'loaded' })).toEqual({ ...startGame(2), name: 'home' });
   });
 
   it('is heard on a pick, a win and a loss, and on nothing else', () => {
@@ -126,6 +128,62 @@ describe('pause', () => {
     expect(lost.name).toBe('lost');
     for (const game of [startLoading(1), failed, lost]) {
       expect(advance(game, { type: 'pause' })).toBe(game);
+    }
+  });
+});
+
+describe('home', () => {
+  const home = advance(startLoading(3), { type: 'loaded' });
+  const back = { type: 'back' } as const;
+  const panels: Panel[] = ['levels', 'settings', 'howTo', 'credits'];
+  const others = [
+    { type: 'press', time: 9 },
+    { type: 'pick', hen: 1, time: 9 },
+    { type: 'pause' },
+    { type: 'restart' },
+  ] as const;
+
+  it('starts a round of the level it is given, and only that starts one', () => {
+    expect(advance(home, { type: 'play', level: 3 })).toEqual(startGame(3));
+    for (const event of [...others, back]) expect(advance(home, event)).toBe(home);
+  });
+
+  it.each(panels)('opens %s, where nothing but back closes it', (panel) => {
+    const opened = advance(home, { type: 'open', panel });
+    expect(opened).toEqual({ ...home, panel });
+    for (const event of others) expect(advance(opened, event)).toBe(opened);
+    expect(advance(opened, { type: 'open', panel: 'credits' })).toBe(opened);
+    expect(advance(opened, back)).toEqual(home);
+  });
+
+  it('starts a chosen level from the levels, and from no other panel', () => {
+    for (const panel of panels) {
+      const opened = advance(home, { type: 'open', panel });
+      const chosen = advance(opened, { type: 'play', level: 1 });
+      if (panel === 'levels') expect(chosen).toEqual(startGame(1));
+      else expect(chosen).toBe(opened);
+    }
+  });
+
+  it('is not needed for the settings of a paused round, which lead back to it', () => {
+    const paused = advance(startGame(2), { type: 'pause' });
+    const settings = advance(paused, { type: 'open', panel: 'settings' });
+    expect(settings).toEqual({ ...paused, panel: 'settings' });
+    for (const event of others) expect(advance(settings, event)).toBe(settings);
+    expect(advance(settings, back)).toEqual(paused);
+    for (const panel of ['levels', 'howTo', 'credits'] as const) {
+      expect(advance(paused, { type: 'open', panel })).toBe(paused);
+    }
+  });
+
+  it('takes no menu event while a round is played', () => {
+    const playing = startGame(2);
+    for (const event of [
+      { type: 'play', level: 1 },
+      { type: 'open', panel: 'settings' },
+      back,
+    ] as const) {
+      expect(advance(playing, event)).toBe(playing);
     }
   });
 });
