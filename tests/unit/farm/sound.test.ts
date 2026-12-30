@@ -2,31 +2,95 @@ import { existsSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { createSounds, SOUND_NAMES, type Audio } from '../../../src/farm/sound';
 
-function fakeAudio(load: Audio['load']) {
-  const started = vi.fn();
-  const stopped = vi.fn();
-  const resume = vi.fn(() => Promise.reject(new Error('not allowed')));
-  const speaker = vi.fn(() => ({
-    state: 'suspended',
-    resume,
-    createBufferSource: () => ({
-      buffer: '',
-      connect() {},
-      start() {
-        started(this.buffer);
+interface Started {
+  buffer: unknown;
+  loop: boolean;
+  gain: { level: number } | null;
+  stopped: boolean;
+  onended?: () => void;
+}
+
+function fakeAudio(load: Audio['load'] = async (url) => new Response(url), allowed = true) {
+  const started: Started[] = [];
+  const createGain = () => {
+    const node = {
+      level: 1,
+      gain: {
+        set value(to: number) {
+          node.level = to;
+        },
+        cancelScheduledValues() {},
+        setTargetAtTime(to: number) {
+          node.level = to;
+        },
       },
-      stop: stopped,
+      connect: (next: unknown) => next,
+      disconnect() {},
+    };
+    return node;
+  };
+  const context = {
+    state: 'suspended',
+    currentTime: 0,
+    destination: {},
+    resume: vi.fn(async () => {
+      if (!allowed) throw new Error('not allowed');
+      context.state = 'running';
     }),
-  }));
+    suspend: vi.fn(async () => {
+      context.state = 'suspended';
+    }),
+    createGain,
+    createDynamicsCompressor: () => ({
+      threshold: {},
+      knee: {},
+      ratio: {},
+      attack: {},
+      release: {},
+      connect: (next: unknown) => next,
+    }),
+    createBufferSource: () => {
+      const source = {
+        buffer: '',
+        loop: false,
+        stopped: false,
+        gain: null as Started['gain'],
+        connect(next: Started['gain']) {
+          source.gain = next;
+          return next;
+        },
+        start: () => started.push(source),
+        stop() {
+          source.stopped = true;
+        },
+      };
+      return source;
+    },
+  };
+  const speaker = vi.fn(() => context);
   const audio = {
     load,
     decoder: () => ({
       decodeAudioData: async (bytes: ArrayBuffer) => new TextDecoder().decode(bytes),
     }),
     speaker,
+    render: async () => 'loop',
   } as unknown as Audio;
-  return { audio, started, stopped, speaker, resume };
+  const shorts = () => started.filter(({ loop }) => !loop);
+  const heard = () =>
+    shorts()
+      .filter(({ stopped }) => !stopped)
+      .map(({ buffer }) => String(buffer).split('/').pop());
+  return { audio, context, speaker, started, shorts, heard };
 }
+
+async function loadedSounds(audio: Audio) {
+  const sounds = createSounds(audio);
+  await sounds.ready;
+  return sounds;
+}
+
+const settled = () => new Promise((done) => setTimeout(done));
 
 describe('sounds', () => {
   it('are asked for where the files are served from', async () => {
@@ -35,15 +99,8 @@ describe('sounds', () => {
       asked.push(url);
       return new Response('x');
     });
-    await createSounds(audio).ready;
-    expect(asked.map((url) => url.split('/').pop())).toEqual([
-      'pick.wav',
-      'win.wav',
-      'lose.wav',
-      'stone.wav',
-      'gust.wav',
-      'bird.wav',
-    ]);
+    await loadedSounds(audio);
+    expect(asked).toEqual(SOUND_NAMES.map((name) => `assets/audio/${name}.wav`));
     for (const url of asked) expect(existsSync(`public/${url}`), url).toBe(true);
   });
 
@@ -53,76 +110,134 @@ describe('sounds', () => {
       async () => new Response('', { status: 404 }),
     ]) {
       const { audio, started } = fakeAudio(load);
-      const sounds = createSounds(audio);
-      await sounds.ready;
+      const sounds = await loadedSounds(audio);
       sounds.play('pick');
-      expect(started).not.toHaveBeenCalled();
+      expect(started).toEqual([]);
       expect(sounds.last()).toBe('pick');
     }
   });
 
-  it('each play their own file', async () => {
-    const { audio, started } = fakeAudio(async (url) => new Response(url));
-    const sounds = createSounds(audio);
-    await sounds.ready;
-    for (const name of SOUND_NAMES) {
-      sounds.play(name);
-      expect(started).toHaveBeenLastCalledWith(`assets/audio/${name}.wav`);
-    }
-  });
-
-  it('wake the speaker on a press, before anything is played', () => {
-    const { audio, speaker, resume } = fakeAudio(async () => new Response('x'));
-    createSounds(audio).unlock();
-    expect(speaker).toHaveBeenCalledOnce();
-    expect(resume).toHaveBeenCalledOnce();
-  });
-
-  it('never stop the game when no speaker can be opened', async () => {
-    const { audio } = fakeAudio(async () => new Response('x'));
-    const sounds = createSounds({
-      ...audio,
-      speaker: () => {
-        throw new Error('no audio device');
-      },
-    });
-    await sounds.ready;
-    expect(() => sounds.unlock()).not.toThrow();
-    expect(() => sounds.play('pick')).not.toThrow();
-  });
-
-  it('are cut off when stopped', async () => {
-    const { audio, stopped } = fakeAudio(async () => new Response('x'));
-    const sounds = createSounds(audio);
-    await sounds.ready;
-    sounds.play('win');
+  it('overlap, each with its own file, and are all cut off when stopped', async () => {
+    const { audio, heard } = fakeAudio();
+    const sounds = await loadedSounds(audio);
+    sounds.unlock();
+    await settled();
+    for (const name of SOUND_NAMES) sounds.play(name);
+    sounds.play('pick');
+    expect(heard()).toEqual([...SOUND_NAMES, 'pick'].map((name) => `${name}.wav`));
     sounds.stop();
-    expect(stopped).toHaveBeenCalledOnce();
+    expect(heard()).toEqual([]);
   });
 
-  it('never stop the game when the speaker fails', async () => {
-    const { audio } = fakeAudio(async () => new Response('x'));
-    const broken = {
-      state: 'running',
-      createBufferSource: () => {
-        throw new Error('no sound card');
-      },
-    } as unknown as AudioContext;
-    const sounds = createSounds({ ...audio, speaker: () => broken });
-    await sounds.ready;
-    expect(() => sounds.play('pick')).not.toThrow();
+  it('are forgotten once they have ended', async () => {
+    const { audio, shorts } = fakeAudio();
+    const sounds = await loadedSounds(audio);
+    sounds.play('win');
+    shorts()[0]!.onended!();
+    sounds.stop();
+    expect(shorts()[0]!.stopped).toBe(false);
+  });
+
+  it('do not pile up while the browser holds the speaker back', async () => {
+    const { audio, heard } = fakeAudio(undefined, false);
+    const sounds = await loadedSounds(audio);
+    sounds.play('pick');
+    await settled();
+    sounds.play('pick');
+    sounds.play('win');
+    expect(heard()).toEqual(['win.wav']);
+  });
+
+  it('share one speaker with the music, opened by the first press', async () => {
+    const { audio, speaker, started, context } = fakeAudio();
+    const sounds = await loadedSounds(audio);
+    sounds.setSky('day');
+    sounds.setPaused(false);
+    sounds.setVolumes({ music: 5, effects: 5 });
+    sounds.setHidden(true);
+    sounds.setHidden(false);
+    expect(speaker).not.toHaveBeenCalled();
+    sounds.unlock();
+    await settled();
+    sounds.unlock();
+    sounds.play('pick');
+    expect(speaker).toHaveBeenCalledOnce();
+    expect(context.resume).toHaveBeenCalledOnce();
+    expect(started.map(({ loop }) => loop)).toEqual([true, true, false]);
+  });
+
+  it('are as loud as the volumes say, at once', async () => {
+    const { audio, shorts } = fakeAudio();
+    const sounds = await loadedSounds(audio);
+    sounds.setSky('evening');
+    sounds.setVolumes({ music: 4, effects: 6 });
+    sounds.unlock();
+    await settled();
+    sounds.play('pick');
+    expect(shorts()[0]!.gain!.level).toBe(0.6);
+    expect(sounds.heard()).toEqual({
+      music: { playing: true, loudness: 0.4 },
+      farmyard: 'evening',
+    });
+    sounds.setPaused(true);
+    sounds.setVolumes({ music: 8, effects: 3 });
+    expect(shorts()[0]!.gain!.level).toBe(0.3);
+    expect(sounds.heard().music.loudness).toBe(0.4);
+    sounds.setVolumes({ music: 0, effects: 0 });
+    expect(sounds.heard()).toEqual({ music: { playing: false, loudness: 0 }, farmyard: 'none' });
+  });
+
+  it('fall silent in a hidden tab, and the music goes on when it is seen again', async () => {
+    const { audio, context, heard } = fakeAudio();
+    const sounds = await loadedSounds(audio);
+    sounds.setSky('night');
+    sounds.unlock();
+    await settled();
+    sounds.play('win');
+    sounds.setHidden(true);
+    expect(context.state).toBe('suspended');
+    expect(sounds.heard().farmyard).toBe('none');
+    sounds.unlock();
+    sounds.play('pick');
+    expect(context.state).toBe('suspended');
+    expect(heard()).toEqual([]);
+    sounds.setMuted(true);
+    sounds.setHidden(false);
+    expect(context.state).toBe('suspended');
+    sounds.setMuted(false);
+    expect(context.state).toBe('running');
+    expect(sounds.heard()).toMatchObject({ music: { playing: true }, farmyard: 'night' });
   });
 
   it('open no speaker while muted, and play once sound is back', async () => {
-    const { audio, started, speaker } = fakeAudio(async () => new Response('x'));
-    const sounds = createSounds(audio);
-    await sounds.ready;
+    const { audio, heard, speaker } = fakeAudio();
+    const sounds = await loadedSounds(audio);
     sounds.setMuted(true);
     sounds.unlock();
     sounds.play('win');
     expect(speaker).not.toHaveBeenCalled();
     sounds.setMuted(false);
     sounds.play('lose');
-    expect(started).toHaveBeenCalledOnce();
+    expect(heard()).toEqual(['lose.wav']);
+  });
+
+  it('never stop the game when no speaker can be opened or it fails', async () => {
+    const { audio } = fakeAudio();
+    const none = () => {
+      throw new Error('no audio device');
+    };
+    const broken = () => ({ state: 'running' }) as unknown as AudioContext;
+    for (const speaker of [none, broken]) {
+      const sounds = await loadedSounds({ ...audio, speaker });
+      sounds.setSky('day');
+      sounds.unlock();
+      sounds.play('pick');
+      sounds.setPaused(true);
+      sounds.setVolumes({ music: 1, effects: 1 });
+      sounds.setHidden(true);
+      sounds.setMuted(true);
+      sounds.stop();
+      expect(sounds.heard()).toEqual({ music: { playing: false, loudness: 0 }, farmyard: 'none' });
+    }
   });
 });

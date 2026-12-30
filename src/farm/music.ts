@@ -2,9 +2,9 @@ import type { Sky } from '../logic/hens/daylight';
 import { composeTune, type Note, type Voice } from '../logic/hens/tune';
 import { farmyardLoop, type Loop } from './farmyard';
 
-export interface Loudness {
-  tune: number;
-  farmyard: number;
+export interface Outlets {
+  tune: AudioNode;
+  farmyard: AudioNode;
 }
 
 export interface Heard {
@@ -18,7 +18,6 @@ export interface Music {
   stop(): void;
   setSky(sky: Sky): void;
   setPaused(paused: boolean): void;
-  setLoudness(loudness: Loudness): void;
   heard(): Heard;
 }
 
@@ -107,18 +106,20 @@ export const renderLoop: Render = async ({ seconds, ringsOn, draw }) => {
   return loop;
 };
 
-export function createMusic(context: AudioContext, render: Render = renderLoop): Music {
+export function createMusic(
+  context: BaseAudioContext,
+  outlets: Outlets,
+  render: Render = renderLoop,
+): Music {
   const buffers = new Map<Track, AudioBuffer>();
   const players = new Map<Track, Player>();
   let rendering: Promise<void> | null = null;
   let started = false;
   let paused = false;
   let sky: Sky = 'day';
-  let loudness: Loudness = { tune: 1, farmyard: 1 };
 
   const wanted = (track: Track) => started && (track === 'tune' || track === sky);
-  const loudnessOf = (track: Track) =>
-    track === 'tune' ? loudness.tune * (paused ? PAUSED_SHARE : 1) : loudness.farmyard;
+  const loudnessOf = (track: Track) => (track === 'tune' && paused ? PAUSED_SHARE : 1);
 
   function glide({ gain }: GainNode, to: number, seconds: number) {
     const now = context.currentTime;
@@ -129,20 +130,28 @@ export function createMusic(context: AudioContext, render: Render = renderLoop):
   function begin(track: Track, buffer: AudioBuffer) {
     const source = context.createBufferSource();
     const level = context.createGain();
+    players.set(track, { source, level });
     source.buffer = buffer;
     source.loop = true;
     level.gain.value = 0;
-    source.connect(level).connect(context.destination);
+    source.connect(level).connect(track === 'tune' ? outlets.tune : outlets.farmyard);
     source.onended = () => level.disconnect();
     source.start();
     glide(level, loudnessOf(track), FADE_SECONDS);
-    players.set(track, { source, level });
   }
 
   function end(track: Track, { source, level }: Player) {
-    players.delete(track);
     glide(level, 0, FADE_SECONDS);
     source.stop(context.currentTime + FADE_SECONDS * 2);
+    players.delete(track);
+  }
+
+  function silence(track: Track) {
+    const player = players.get(track);
+    players.delete(track);
+    if (!player) return;
+    player.source.loop = false;
+    player.level.disconnect();
   }
 
   function follow(track: Track) {
@@ -157,7 +166,7 @@ export function createMusic(context: AudioContext, render: Render = renderLoop):
         begin(track, buffer);
       }
     } catch {
-      players.delete(track);
+      silence(track);
     }
   }
 
@@ -189,10 +198,6 @@ export function createMusic(context: AudioContext, render: Render = renderLoop):
     },
     setPaused(next) {
       paused = next;
-      followAll();
-    },
-    setLoudness(next) {
-      loudness = next;
       followAll();
     },
     heard: () => ({
