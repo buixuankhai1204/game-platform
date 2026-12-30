@@ -324,15 +324,9 @@
 
   #menu #result-card {
     top: 3px;
-    right: max(112px, 50vw - 220px);
+    right: max(64px, min(50vw - 220px, 100vw - 640px));
     padding: 2px 8px;
     border-width: 2px;
-  }
-}
-
-@media (min-aspect-ratio: 1/1) and (max-width: 700px) {
-  #menu #result-card {
-    right: 64px;
   }
 }
 
@@ -430,7 +424,7 @@
   }
 }
 
-@media (max-width: 640px) and (min-aspect-ratio: 1/1) {
+@media (max-width: 660px) and (min-aspect-ratio: 1/1) {
   body:has(#result-card:not([hidden])) #bar {
     visibility: hidden;
   }

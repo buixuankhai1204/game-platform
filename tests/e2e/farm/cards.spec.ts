@@ -28,6 +28,8 @@ const PHONE = { width: 375, height: 667 };
 const WINDOWS = [
   PHONE,
   { width: 667, height: 375 },
+  { width: 740, height: 360 },
+  { width: 375, height: 375 },
   { width: 768, height: 1024 },
   { width: 1440, height: 900 },
   { width: 320, height: 568 },
