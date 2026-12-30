@@ -9,7 +9,7 @@ const LOUDEST = '10';
 const TEMPERS = [
   { temper: 'calm', name: 'Calm', means: 'Short, straight walks' },
   { temper: 'lively', name: 'Lively', means: 'Long walks with turns' },
-  { temper: 'wild', name: 'Wild', means: 'Right across the yard, with sharp turns' },
+  { temper: 'wild', name: 'Wild', means: 'Across the yard, with sharp turns' },
 ] as const satisfies readonly { temper: Save['hens']; name: string; means: string }[];
 
 const ROUND_KEEPS_ITS_HENS = 'This round keeps its hens. The next one starts with your choice.';

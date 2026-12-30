@@ -43,7 +43,7 @@ test('settings are set by touch, kept at once and there after a reload', async (
   await expect(allSound(page)).toBeChecked();
   await expect(hens(page, 'Lively')).toBeChecked();
   for (const name of ['Calm', 'Lively', 'Wild']) {
-    await expect(hens(page, name)).toHaveAccessibleDescription(/walks|across the yard/);
+    await expect(hens(page, name)).toHaveAccessibleDescription(/walks|Across the yard/);
   }
   await expect(page.getByText('This round keeps its hens')).toBeHidden();
 
