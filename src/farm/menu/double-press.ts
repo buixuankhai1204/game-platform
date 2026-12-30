@@ -1,6 +1,6 @@
-import { isDoublePress, type Press } from '../../logic/hens/presses';
+import { DOUBLE_PRESS_SECONDS, isDoublePress, type Press } from '../../logic/hens/presses';
 
-export function ignoreDoublePresses() {
+export function ignoreDoublePresses(held: (event: PointerEvent, from: number) => void) {
   let last: (Press & { changedMenu: boolean }) | null = null;
   let ignored = false;
 
@@ -16,6 +16,7 @@ export function ignoreDoublePresses() {
     if (ignored) {
       event.preventDefault();
       event.stopImmediatePropagation();
+      if (!endsPress && last) held(event as PointerEvent, last.time + DOUBLE_PRESS_SECONDS);
     } else {
       last = { ...press, changedMenu: endsPress && !!last?.changedMenu };
     }

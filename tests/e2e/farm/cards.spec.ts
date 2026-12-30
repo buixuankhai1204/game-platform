@@ -3,6 +3,7 @@ import {
   HUD_BAR_PX,
   HUD_STRIP_PX,
   PICK_GAP_SECONDS,
+  REACH,
   ROUND_OVER_WAIT_SECONDS,
   SMALLEST_BUTTON_PX,
   SMALLEST_TEXT_PX,
@@ -18,6 +19,7 @@ import {
   playButton,
   skipDrawing,
   state,
+  walkByKeys,
   walkUpAndTap,
 } from './support';
 
@@ -408,3 +410,88 @@ test('both cards are whole in every window, and a result covers no hen', async (
   await expectWhole(page, 'Result', 2);
   expect(problems).toEqual([]);
 });
+
+test('a hold right after Go on walks once the double press is ruled out, and picks nothing', async ({
+  page,
+}) => {
+  const problems = watchForProblems(page);
+  await open(page);
+  const touch = await page.context().newCDPSession(page);
+  const ways = {
+    mouse: {
+      down: () => page.mouse.down(),
+      up: () => page.mouse.up(),
+    },
+    touch: {
+      down: (x: number, y: number) =>
+        touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }),
+      up: () => touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }),
+    },
+  };
+  for (const [name, { down, up }] of Object.entries(ways)) {
+    await pause(page);
+    const { farmer } = await state(page);
+    const [x, y] = await middleOf(page, 'Go on');
+    await page.evaluate((from) => {
+      const seen = { clickedAt: 0, movedAt: 0 };
+      Object.assign(window, { seen });
+      window.addEventListener('click', ({ timeStamp }) => (seen.clickedAt = timeStamp), {
+        capture: true,
+        once: true,
+      });
+      new MutationObserver(() => {
+        const { x, z } = JSON.parse(document.body.dataset.state!).farmer;
+        if (x !== from.x || z !== from.z) seen.movedAt ||= performance.now();
+      }).observe(document.body, { attributeFilter: ['data-state'] });
+    }, farmer);
+    await page.mouse.move(x, y);
+    await down(x, y);
+    await up();
+    await down(x, y);
+    await expectNamed(page, 'Playing');
+    const walked = async () => {
+      const now = (await state(page)).farmer;
+      return Math.hypot(now.x - farmer.x, now.z - farmer.z);
+    };
+    await expect.poll(walked, name).toBeGreaterThan(0.3);
+    await up();
+    const waited = await page.evaluate(() => {
+      const { seen } = window as unknown as { seen: { clickedAt: number; movedAt: number } };
+      return seen.clickedAt > 0 ? seen.movedAt - seen.clickedAt : null;
+    });
+    expect(waited, name).toBeGreaterThanOrEqual(DOUBLE_PRESS_SECONDS * 1000);
+    expect((await state(page)).picked).toEqual([]);
+  }
+  expect(problems).toEqual([]);
+});
+
+for (const end of ['Won', 'Lost']) {
+  test(`a finger held since the double tap that ended a round moves nothing in the next (${end})`, async ({
+    page,
+  }) => {
+    test.slow();
+    const problems = watchForProblems(page);
+    await open(page);
+    const { hens } = await state(page);
+    const last = end === 'Won' ? hens.length - 1 : 0;
+    const before = end === 'Won' ? hens.slice(0, last) : hens.slice(0, 1);
+    for (const { id } of before) await pickByKeys(page, id);
+    await wait(page, PICK_GAP_SECONDS);
+    const touch = await page.context().newCDPSession(page);
+    await walkByKeys(page, last, -REACH);
+    const { x, y } = (await state(page)).hens[last]!.screen;
+    await page.touchscreen.tap(x, y);
+    await nextFrames(page);
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    await expectNamed(page, end);
+    await wait(page, ROUND_OVER_WAIT_SECONDS);
+    await page.keyboard.press('Space');
+    await expectNamed(page, 'Playing');
+    const { farmer } = await state(page);
+    await wait(page, DOUBLE_PRESS_SECONDS);
+    await frames(page, 5);
+    expect(await state(page)).toMatchObject({ farmer, milliseconds: 0, picked: [] });
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    expect(problems).toEqual([]);
+  });
+}

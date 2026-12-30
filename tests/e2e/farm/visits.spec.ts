@@ -18,10 +18,14 @@ const PHONE = { width: 375, height: 667 };
 const SIDEWAYS = { width: 667, height: 375 };
 const DESKTOP = { width: 1440, height: 900 };
 const BESTS = { 1: 95_400, 2: 41_200, 3: 48_700, 4: 52_300 };
+const LONGEST_KNOCK_SECONDS = 0.15;
 const BESIDE_HER = 0.9;
 const CLEAR_OF_OTHERS_PX = 40;
 
-test.beforeEach(({ page }) => holdDrawing(page));
+test.beforeEach(async ({ page }) => {
+  await holdDrawing(page);
+  await countKnocks(page);
+});
 
 const button = (page: Page, name: string | RegExp) =>
   page.getByRole('button', { name, exact: true });
@@ -41,8 +45,24 @@ async function pictureOf(page: Page, name: string) {
   await page.evaluate(() => Object.assign(window, { drawing: false }));
 }
 
-const expectKnockAndTune = (page: Page) =>
-  expect.poll(() => state(page)).toMatchObject({ lastSound: 'press', music: { playing: true } });
+const countKnocks = (page: Page) =>
+  page.addInitScript((longest) => {
+    const heard = { knocks: 0 };
+    Object.assign(window, { heard });
+    const { start } = AudioBufferSourceNode.prototype;
+    AudioBufferSourceNode.prototype.start = function (...given) {
+      const isShort = this.buffer!.duration < longest;
+      if (isShort && this.context.state === 'running') heard.knocks++;
+      start.apply(this, given);
+    };
+  }, LONGEST_KNOCK_SECONDS);
+
+async function expectKnockAndTune(page: Page) {
+  const knocks = () =>
+    page.evaluate(() => (window as unknown as { heard: { knocks: number } }).heard.knocks);
+  await expect.poll(knocks).toBeGreaterThan(0);
+  await expect.poll(async () => (await state(page)).music.playing).toBe(true);
+}
 
 async function arrive(page: Page) {
   await page.addInitScript(

@@ -16,7 +16,7 @@
 
 #settings .loudness label {
   display: grid;
-  grid-template-columns: 64px minmax(0, 1fr) 24px;
+  grid-template-columns: 4.3em minmax(0, 1fr) 1.4em;
   align-items: center;
   gap: 8px;
   text-align: left;

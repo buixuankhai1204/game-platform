@@ -12,6 +12,7 @@ export interface MenuActions {
   restart(): void;
   change(part: Partial<Save>): void;
   pressed(time: number): void;
+  held(event: PointerEvent, from: number): void;
 }
 
 export interface Menu {

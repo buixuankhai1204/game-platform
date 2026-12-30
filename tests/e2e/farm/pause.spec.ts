@@ -236,3 +236,31 @@ test('the button that paused goes on, by mouse, finger and key, and says so', as
   expect(await named(page)).toBe('Paused');
   expect(problems).toEqual([]);
 });
+
+test('a pause button held while the tab hides leaves the round paused', async ({ page }) => {
+  const problems = watchForProblems(page);
+  await open(page);
+  const { x, y, width, height } = (await pauseButton(page).boundingBox())!;
+  const at = { x: x + width / 2, y: y + height / 2 };
+  const touch = await page.context().newCDPSession(page);
+  const finger = (type: 'touchStart' | 'touchEnd', touchPoints: (typeof at)[]) =>
+    touch.send('Input.dispatchTouchEvent', { type, touchPoints });
+  await page.mouse.move(at.x, at.y);
+  for (const [down, up] of [
+    [() => page.mouse.down(), () => page.mouse.up()],
+    [() => finger('touchStart', [at]), () => finger('touchEnd', [])],
+  ] as const) {
+    await page.waitForTimeout(DOUBLE_PRESS_SECONDS * 1000 + 50);
+    await down();
+    await hideTab(page, true);
+    await expect.poll(() => named(page)).toBe('Paused');
+    await hideTab(page, false);
+    await page.waitForTimeout(DOUBLE_PRESS_SECONDS * 1000 + 50);
+    await up();
+    await frames(page, 3);
+    expect(await named(page)).toBe('Paused');
+    await page.keyboard.press('p');
+    await expect.poll(() => named(page)).toBe('Playing');
+  }
+  expect(problems).toEqual([]);
+});

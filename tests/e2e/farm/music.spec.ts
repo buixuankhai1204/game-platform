@@ -197,14 +197,38 @@ test('the tune plays from the first press on, softer in a pause, never in a hidd
   page,
 }) => {
   const problems = watchForProblems(page);
+  await page.addInitScript(() => {
+    const speakers: AudioContext[] = [];
+    const Real = AudioContext;
+    Object.assign(window, {
+      speakers,
+      AudioContext: class extends Real {
+        constructor(options?: AudioContextOptions) {
+          super(options);
+          speakers.push(this);
+        }
+      },
+    });
+  });
+  const expectSpeakers = (now: AudioContextState) =>
+    expect
+      .poll(() =>
+        page.evaluate(() =>
+          (window as unknown as { speakers: AudioContext[] }).speakers.map(({ state }) => state),
+        ),
+      )
+      .toEqual([now]);
   await openHome(page);
   expect(await state(page)).toMatchObject(SILENT);
   await page.keyboard.press('ArrowLeft');
   await expectHeard(page, 0.5, 'day');
+  await expectSpeakers('running');
   await hideTab(page, true);
   await expectHeard(page, 0, 'none');
+  await expectSpeakers('suspended');
   await hideTab(page, false);
   await expectHeard(page, 0.5, 'day');
+  await expectSpeakers('running');
 
   await pressApart(page, playButton(page));
   await expect.poll(async () => (await state(page)).name).toBe('Playing');

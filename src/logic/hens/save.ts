@@ -19,7 +19,7 @@ export interface Save {
 export const SAVE_KEY = 'same-hen-twice';
 
 const LOUDEST = 10;
-const TEMPERS: readonly unknown[] = ['calm', 'lively', 'wild'] satisfies Temper[];
+const TEMPERS: readonly Temper[] = ['calm', 'lively', 'wild'];
 
 function fields(text: string | null): Partial<Record<keyof Save, unknown>> {
   try {
@@ -38,7 +38,7 @@ function isVolume(value: unknown): value is number {
 }
 
 function isTemper(value: unknown): value is Temper {
-  return TEMPERS.includes(value);
+  return TEMPERS.some((temper) => temper === value);
 }
 
 function parseBests(value: unknown): Bests {
@@ -96,6 +96,13 @@ function fasterWilderBests(
 
 export function bestsOf(save: Save, temper: Temper): Bests {
   return temper === 'calm' ? save.bests : save.wilderBests[temper];
+}
+
+export function hensWithBests(save: Save): Temper | null {
+  const count = (temper: Temper) => Object.keys(bestsOf(save, temper)).length;
+  if (count(save.hens) > 0) return save.hens;
+  const [most] = [...TEMPERS].sort((a, b) => count(b) - count(a));
+  return count(most!) > 0 ? most! : null;
 }
 
 export function readSave(store: () => Store, held: Save = FRESH): Save {

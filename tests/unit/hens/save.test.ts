@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   bestsOf,
   changeSave,
+  hensWithBests,
   keepWin,
   readSave,
   SAVE_KEY,
@@ -234,4 +235,13 @@ describe('what is kept', () => {
       hens: 'calm',
     });
   });
+});
+
+it.each([
+  ['the chosen hens, if they have a time', { 1: 9 }, { 1: 8 }, { 1: 7, 2: 7 }, 'lively'],
+  ['else the hens with most times', { 1: 9 }, {}, { 1: 7, 2: 7 }, 'wild'],
+  ['the calm hens of an old save', { 1: 9 }, {}, {}, 'calm'],
+  ['none where nobody has a time', {}, {}, {}, null],
+])('best times point to %s', (_, calm, lively, wild, hens) => {
+  expect(hensWithBests({ ...FRESH, bests: calm, wilderBests: { lively, wild } })).toBe(hens);
 });

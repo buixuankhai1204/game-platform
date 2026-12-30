@@ -189,7 +189,12 @@
   }
 
   #menu #result-card button {
+    flex-shrink: 0;
     padding: 0 7px;
+  }
+
+  #result-card div {
+    white-space: normal;
   }
 
   #result-card strong {
