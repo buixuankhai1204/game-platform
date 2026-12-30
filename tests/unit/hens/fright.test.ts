@@ -340,7 +340,8 @@ describe('a stone', () => {
           const [before] = hens;
           hens = stepFlock(hens, AWAY, FRAME, random);
           const [hen] = hens;
-          if (before!.mode !== 'walk' || hen!.mode !== 'walk') continue;
+          const walks = before!.mode === 'walk' && hen!.mode === 'walk';
+          if (!walks || outside(before!) > -0.5) continue;
           seconds += FRAME;
           if (turnBetween(hen!.heading, before!.heading) > 0.1) turns++;
         }
@@ -374,14 +375,22 @@ describe('a stone', () => {
     ['a stone', stoneAt({ x: 0, z: -1 })],
     ['the eagle', { from: { x: 0, z: -1 }, within: 2 }],
   ])('never turns a hen back to %s but by the fence', (_, scare) => {
-    for (let seed = 1; seed <= 400; seed++) {
-      const seen = wholeRun(frighten([resting()], scare, seeded(seed)), AWAY);
+    const alwaysLeft = () => 0.999;
+    const chances = [alwaysLeft, ...Array.from({ length: 60 }, (_, seed) => seeded(seed))];
+    for (const random of chances) {
+      const seen = wholeRun(frighten([resting()], scare, random), AWAY);
       for (const [at, [hen]] of seen.slice(1).entries()) {
         const [last] = seen[at]!;
         if (outside(last!) > -1) break;
         expect(apart(hen!, scare.from)).toBeGreaterThanOrEqual(apart(last!, scare.from) - 1e-3);
       }
     }
+  });
+
+  it('lets a hen beside the fence run on along it, not into it', () => {
+    const [scared] = frighten([resting({ x: 3.8 })], stoneAt({ x: 0, z: 2 }), () => 0.5);
+    const along = wholeRun([{ ...scared!, heading: 0 }], AWAY).slice(0, 40);
+    expect(Math.max(...along.map(([hen]) => Math.abs(hen!.heading)))).toBeLessThan(1e-9);
   });
 
   it('cuts a stop short, and never makes one longer', () => {

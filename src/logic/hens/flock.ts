@@ -57,7 +57,6 @@ interface Fright {
   turns: readonly number[];
   strideLeft: number;
   blocked: boolean;
-  aim: number;
   from?: Spot | undefined;
 }
 
@@ -353,7 +352,6 @@ function decided(
 const STRIDES_PER_SECOND = 30;
 const STRIDE_SECONDS = 1 / STRIDES_PER_SECOND;
 const WIDEST_FLIGHT = Math.PI / 2;
-const TURN_PER_STRIDE = Math.PI / 5;
 const ROOM_TO_FLEE = 1;
 const STRIDES_PER_TURN = Math.round(FRIGHT_TURN_SECONDS * STRIDES_PER_SECOND);
 
@@ -401,7 +399,7 @@ export function frighten(
     const seconds = within(lasts, random);
     const turns = Array.from({ length: mostTurns }, () => (random() * 2 - 1) * FRIGHT_TURN);
     const strides = Math.round(seconds * STRIDES_PER_SECOND);
-    const fright = { strides, taken: 0, turns, strideLeft: 0, blocked: false, aim: heading, from };
+    const fright = { strides, taken: 0, turns, strideLeft: 0, blocked: false, from };
     const left = lasting(hen, 'stand', random, mannerOf(hen, temper));
     return { ...hen, mode: 'walk', heading, held: 0, left, fright, bound: undefined };
   });
@@ -432,29 +430,22 @@ function runsFree(
   });
 }
 
-function aimed(hen: FlockHen, { from, taken, turns, aim }: Fright): number {
-  if (taken % STRIDES_PER_TURN !== 0) return aim;
-  const wanted = hen.heading + (turns[taken / STRIDES_PER_TURN] ?? 0);
-  if (!from) return wanted;
+function wantedWay(hen: FlockHen, { from, taken, turns }: Fright): number {
+  if (taken % STRIDES_PER_TURN !== 0) return hen.heading;
+  const turned = hen.heading + (turns[taken / STRIDES_PER_TURN] ?? 0);
+  if (!from) return turned;
   const away = Math.atan2(hen.x - from.x, hen.z - from.z);
-  const fleeing = away + clamped(swung(away, wanted), WIDEST_FLIGHT);
+  const fleeing = away + clamped(swung(away, turned), WIDEST_FLIGHT);
   return roomAhead(hen, fleeing) < ROOM_TO_FLEE ? hen.heading : fleeing;
 }
 
 function nextStride(hen: FlockHen, others: readonly FlockHen[], farmer: Spot): FlockHen {
   const { fright } = hen;
   if (!fright || fright.strideLeft > NO_TIME) return hen;
-  const aim = aimed(hen, fright);
-  const wanted = hen.heading + clamped(swung(hen.heading, aim), TURN_PER_STRIDE);
-  const ways = [wanted, ...ESCAPES.map((each) => hen.heading + each)];
+  const ways = [wantedWay(hen, fright), ...ESCAPES.map((each) => hen.heading + each)];
   const free = ways.find((way) => runsFree(hen, others, farmer, way));
-  const stride = {
-    ...fright,
-    taken: fright.taken + 1,
-    strideLeft: STRIDE_SECONDS,
-    blocked: free === undefined,
-    aim: free === wanted ? aim : (free ?? hen.heading),
-  };
+  const blocked = free === undefined;
+  const stride = { ...fright, taken: fright.taken + 1, strideLeft: STRIDE_SECONDS, blocked };
   return { ...hen, heading: free ?? hen.heading, fright: stride };
 }
 

@@ -86,6 +86,7 @@ describe('feathers', () => {
     feathers.step(FLOATING_SECONDS - FEATHER_SECONDS - 0.1);
     expect(feathers.mesh.count).toBe(FLOATING_FEATHERS);
     expect(height()).toBeLessThan(0.05);
+    expect(height()).toBeGreaterThan(0);
     feathers.step(0.1);
     expect(feathers.mesh.count).toBe(0);
   });
