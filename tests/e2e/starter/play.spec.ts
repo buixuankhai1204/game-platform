@@ -22,15 +22,11 @@ const phase = async (page: Page) => (await state(page)).phase;
 const press = (page: Page) => page.keyboard.press('Space');
 const tap = (page: Page) => page.touchscreen.tap(PHONE.width / 2, 600);
 
-async function open(page: Page) {
+async function start(page: Page) {
+  await page.clock.install();
   await page.goto('/starter.html');
   await expect.poll(() => phase(page)).toBe('ready');
   await page.clock.pauseAt(Date.now() + 60_000);
-}
-
-async function start(page: Page) {
-  await page.clock.install();
-  await open(page);
 }
 
 async function runUntil(page: Page, wanted: (state: State) => boolean) {

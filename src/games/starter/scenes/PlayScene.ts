@@ -1,4 +1,4 @@
-import { Core, GameObjects, Input, Scale, Scene, Scenes, Sound } from 'phaser';
+import { Core, GameObjects, Input, Scale, Scene, Scenes, Sound, type Types } from 'phaser';
 import { act, createRound, pause, resume, step, type Round } from '../../../logic/starter/round';
 
 export const WIDTH = 750;
@@ -7,7 +7,6 @@ export const HEIGHT = 1334;
 const HOW_TO_PLAY = 'Tap while the marker is in the light';
 const BEST_KEY = 'starter-best';
 const FONT = { fontFamily: 'system-ui, sans-serif', color: '#f4f1e8', align: 'center' };
-const PAUSE_BUTTON = { x: WIDTH - 70, y: 70, touchSize: 160 };
 const POINT_SOUND = { from: 660, to: 990, seconds: 0.12 };
 const END_SOUND = { from: 220, to: 90, seconds: 0.4 };
 
@@ -30,8 +29,9 @@ export class PlayScene extends Scene {
     this.headline = this.addText(280, 112);
     this.message = this.addText(1040, 44).setLineSpacing(16);
     this.pauseButton = this.add
-      .text(PAUSE_BUTTON.x, PAUSE_BUTTON.y, 'II', { ...FONT, fontSize: 60, fontStyle: 'bold' })
-      .setOrigin(0.5);
+      .text(WIDTH, 0, 'II', { ...FONT, fontSize: 60, fontStyle: 'bold', padding: { x: 60, y: 45 } })
+      .setOrigin(1, 0)
+      .setInteractive();
     this.listen();
     this.show();
   }
@@ -61,12 +61,9 @@ export class PlayScene extends Scene {
     this.input.keyboard?.on(`${KEY_DOWN}P`, oncePerPress(togglePause));
     this.input.on(Input.Events.POINTER_DOWN, actNow);
 
-    const { x, y, touchSize } = PAUSE_BUTTON;
-    const touchArea = this.add.zone(x, y, touchSize, touchSize).setInteractive();
-    touchArea.on(
+    this.pauseButton.on(
       Input.Events.GAMEOBJECT_POINTER_DOWN,
-      (_pointer: Input.Pointer, _x: number, _y: number, event: { stopPropagation(): void }) => {
-        if (this.round.phase !== 'playing') return;
+      (_pointer: Input.Pointer, _x: number, _y: number, event: Types.Input.EventData) => {
         event.stopPropagation();
         pauseNow();
       },
