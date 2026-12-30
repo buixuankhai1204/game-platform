@@ -343,7 +343,7 @@ What the parts agree on, so that tasks need not change each other's files:
 
 | Screen | Keyboard | Touch | At 375 px wide |
 |---|---|---|---|
-| Home | Up, Down or Tab, Enter or Space; "Play" has the focus | buttons | name in two lines, five buttons in one column |
+| Home | Up, Down or Tab, Enter or Space; "Play" has the focus | buttons | name in two lines, "Play" across, the other four buttons in two columns under it |
 | Levels | arrows, Enter; Escape goes back | level, next page, "Back" | 3 across, 4 down, number and best time |
 | Settings | Up and Down between controls, Left and Right to change; Escape | drag or tap a slider, tap a choice | one control below the other |
 | How to play | Escape | "Back" | three short lines with pictures: walk, pick, remember; keys and fingers both |

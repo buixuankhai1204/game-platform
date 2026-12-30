@@ -375,3 +375,6 @@ takes at most a second: split it by seed, count of hens and temper.
   the settings panel, the whole visits, the evidence and the eagle's tests. No requirement changed.
 - 2026-12-30: T16 added from T8's play test: wild hens in a full yard were drawn walking sideways or backwards
   14.5% of the time (calm 7.1%). No requirement changed.
+- 2026-12-30: at 375 px the home screen shows "Play" across and the other four buttons in two columns, not five in
+  one column as approved: one column hid the farmer and most of the yard, which the Look table wants visible. The
+  orchestrator decided this; the user is told and can turn it back. No requirement changed.
