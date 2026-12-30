@@ -63,7 +63,7 @@ test('a win is kept, so after a reload home offers the next level', async ({ pag
   const problems = watchForProblems(page);
   await open(page);
   await winLevel1(page);
-  await expect(page.getByText('Tap or space for level 2')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Next level' })).toBeVisible();
   await page.reload();
   await atHome(page);
   await expect(playButton(page)).toHaveText('Play level 2');

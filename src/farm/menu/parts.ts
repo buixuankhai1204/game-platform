@@ -1,10 +1,14 @@
 import type { Game, Panel } from '../../logic/hens/game';
 import type { Save } from '../../logic/hens/save';
+import type { Clock } from '../hud';
 
 export interface MenuActions {
   play(level: number): void;
   open(panel: Panel): void;
   back(): void;
+  home(time: number): void;
+  goOn(time: number): void;
+  restart(): void;
   change(part: Partial<Save>): void;
   pressed(): void;
 }
@@ -12,14 +16,24 @@ export interface MenuActions {
 export interface Menu {
   element: HTMLElement;
   first: HTMLElement;
-  show(game: Game, save: Save): void;
+  show(game: Game, save: Save, clock: Clock): void;
+  leave?(): void;
 }
 
-export function createButton(text: string, press: () => void): HTMLButtonElement {
+export function createButton(text: string, press: (time: number) => void): HTMLButtonElement {
   const button = document.createElement('button');
   button.type = 'button';
   button.textContent = text;
-  button.addEventListener('click', press);
+  button.addEventListener('click', (event) => {
+    button.focus();
+    press(event.timeStamp / 1000);
+  });
+  return button;
+}
+
+export function createExactButton(text: string, press: (time: number) => void) {
+  const button = createButton(text, press);
+  button.dataset.exact = '';
   return button;
 }
 
