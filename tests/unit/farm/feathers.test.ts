@@ -83,12 +83,34 @@ describe('feathers', () => {
     feathers.step(FEATHER_SECONDS);
     expect(feathers.mesh.count).toBe(FLOATING_FEATHERS);
     expect(height()).toBeGreaterThan(0.3);
-    feathers.step(FLOATING_SECONDS - FEATHER_SECONDS - 0.1);
+    feathers.step(FLOATING_SECONDS.least - FEATHER_SECONDS - 0.1);
     expect(feathers.mesh.count).toBe(FLOATING_FEATHERS);
     expect(height()).toBeLessThan(0.05);
     expect(height()).toBeGreaterThan(0);
-    feathers.step(0.1);
+    feathers.step(FLOATING_SECONDS.most - FLOATING_SECONDS.least + 0.1);
     expect(feathers.mesh.count).toBe(0);
+  });
+
+  it('lie on the ground for a while and go one after another', () => {
+    let chance = 0;
+    const feathers = createFeathers(() => (chance = (chance + 0.37) % 1));
+    feathers.burst({ x: 0, z: 0 }, STARTLED_FEATHERS, FLOATING_FEATHERS);
+    const counts = new Set<number>();
+    for (let i = 0; i < FLOATING_SECONDS.most * 100; i++) {
+      feathers.step(0.01);
+      if (i > FEATHER_SECONDS * 100) counts.add(feathers.mesh.count);
+    }
+    expect([...counts]).toEqual([3, 2, 1, 0]);
+  });
+
+  it('stay on the ground when hens are picked after a stone among 30 hens', () => {
+    const feathers = createFeathers(() => 0.5);
+    for (let i = 0; i < MOST_HENS; i++) {
+      feathers.burst({ x: i, z: 0 }, STARTLED_FEATHERS, FLOATING_FEATHERS);
+    }
+    feathers.step(FLOATING_SECONDS.least - 0.1);
+    for (let i = 0; i < 3; i++) feathers.burst({ x: 50, z: 50 });
+    expect(feathers.mesh.count).toBe(MOST_HENS * FLOATING_FEATHERS + 3 * PICKED_FEATHERS);
   });
 
   it('are brown and cream, never blue or white', () => {
