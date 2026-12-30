@@ -59,9 +59,9 @@ test('settings are set by touch, kept at once and there after a reload', async (
   await expect(allSound(page)).toBeChecked();
   await expect(hens(page, 'Lively')).toBeChecked();
   for (const name of ['Calm', 'Lively', 'Wild']) {
-    await expect(hens(page, name)).toHaveAccessibleDescription(/walks|Across the yard/);
+    await expect(hens(page, name)).toHaveAccessibleDescription(/walks/);
   }
-  await expect(page.getByText('from the next round on')).toBeHidden();
+  await expect(page.getByText('from the next round')).toBeHidden();
 
   await tapSlider(page, 'Music', 0.99);
   await expect.poll(() => kept(page)).toMatchObject({ music: 10, effects: 8 });
@@ -154,7 +154,7 @@ const hensAre = async (page: Page) => (await state(page)).hensAre;
 async function chooseWildWhilePaused(page: Page) {
   await page.keyboard.press('p');
   await button(page, 'Settings').tap();
-  await expect(page.getByText('from the next round on')).toBeVisible();
+  await expect(page.getByText('from the next round')).toBeVisible();
   await page.getByText('Wild', { exact: true }).tap();
   await expect.poll(() => kept(page)).toMatchObject({ hens: 'wild' });
   await button(page, 'Back').tap();
@@ -231,7 +231,7 @@ test('settings are whole and large enough in every window, opened from pause', a
   await open(page);
   await page.keyboard.press('p');
   await button(page, 'Settings').tap();
-  await expect(page.getByText('from the next round on')).toBeVisible();
+  await expect(page.getByText('from the next round')).toBeVisible();
   for (const size of WINDOWS) {
     await page.setViewportSize(size);
     await expect.poll(async () => (await state(page)).width).toBe(size.width);

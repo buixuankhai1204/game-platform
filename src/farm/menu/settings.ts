@@ -9,10 +9,10 @@ const LOUDEST = 10;
 const TEMPERS = [
   { temper: 'calm', name: 'Calm', means: 'Short, straight walks' },
   { temper: 'lively', name: 'Lively', means: 'Long walks with turns' },
-  { temper: 'wild', name: 'Wild', means: 'Across the yard, with sharp turns' },
+  { temper: 'wild', name: 'Wild', means: 'Far walks with sharp turns' },
 ] as const satisfies readonly { temper: Save['hens']; name: string; means: string }[];
 
-const FROM_THE_NEXT_ROUND = ' from the next round on';
+const FROM_THE_NEXT_ROUND = ' from the next round';
 
 function createText(tag: 'span' | 'legend', text: string): HTMLElement {
   const element = document.createElement(tag);
