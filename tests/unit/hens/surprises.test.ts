@@ -16,6 +16,7 @@ import {
   CHILD_HEIGHT,
   childSize,
   secondsOf,
+  startledByStone,
   startSurprises,
   stepSurprises,
   STONE_SECONDS,
@@ -193,6 +194,45 @@ describe.each(['gust', 'bird'] as const)('a %s asked for', (kind) => {
     const later = run(over.surprises, 60, { over: true });
     expect(later.surprises.going).toBeNull();
     expect([...over.events, ...later.events, ...over.starts, ...later.starts]).toEqual([]);
+  });
+});
+
+it('a stone scares hens within 5 metres for 2 to 3.5 seconds and leaves all uneasy for 8', () => {
+  const { events, surprises } = run({ ...start('stone'), wait: 0 }, 3);
+  expect(events.flatMap(({ scares }) => scares)).toEqual([
+    { from: surprises.going!.to, within: 5, seconds: [2, 3.5], uneasy: 8 },
+  ]);
+});
+
+it('a bird says neither how long hens run nor that they are uneasy after it', () => {
+  const { events } = run({ ...start('bird'), wait: 0 }, 6);
+  const scares = events.flatMap(({ scares }) => scares);
+  expect(scares.length).toBeGreaterThan(0);
+  for (const scare of scares) {
+    expect(scare).not.toHaveProperty('seconds');
+    expect(scare).not.toHaveProperty('uneasy');
+  }
+});
+
+describe('hens startled by a stone', () => {
+  const calm = startingFlock(6, seeded(5));
+  const { x, z } = calm[2]!;
+  const scared = frighten(calm, { from: { x: x + 0.1, z }, within: 0.2 }, seeded(6));
+  const stone = run({ ...start('stone'), wait: 0 }, 3).surprises.going;
+
+  it('are those that begin to run while it is there, each once', () => {
+    expect(startledByStone(calm, scared, stone).map(({ id }) => id)).toEqual([2]);
+    expect(startledByStone(scared, scared, stone)).toEqual([]);
+    expect(startledByStone(scared, calm, stone)).toEqual([]);
+  });
+
+  it('are none in a gust, under a bird or in a new yard', () => {
+    for (const kind of ['gust', 'bird'] as const) {
+      const other = run({ ...start(kind), wait: 0 }, 1).surprises.going;
+      expect(startledByStone(calm, scared, other)).toEqual([]);
+    }
+    expect(startledByStone(calm, scared, null)).toEqual([]);
+    expect(startledByStone([], scared, stone)).toEqual([]);
   });
 });
 
@@ -382,7 +422,7 @@ it.each(THROWS)(
         surprises = stepped.surprises;
         for (const scare of stepped.scares) {
           hens = frighten(hens, scare, random);
-          expect(scare.within).toBe(3);
+          expect(scare.within).toBe(5);
           ran = hens.some(isFrightened);
           expect(ran).toBe(true);
         }
