@@ -69,22 +69,24 @@ python3 scripts/merge-task.py <pr> --issue <t> --reports <scratch>/reports/<pr> 
 
 Run it from the main checkout: it checks the reports, the description and any evidence that is there, merges
 exactly the commit that was checked, and closes the issue. Nobody waits for GitHub's CI on a task PR: the verifier has run
-the same checks, and CI runs once the epic PR into `main` is ready. Then
+the same checks, and CI runs once every task is merged (step 5). Then
 `git -C .claude/worktrees/epic-<id> pull --ff-only`, so the next state you read is current.
 
 ## 5. Integrate and finish
 
 When every task is merged: `status: integrating`; `verifier` and `game-reviewer` on the epic branch
-(the whole game, start to win and restart), `asset-reviewer` if assets changed. Findings become fix
-tasks, two rounds at most.
+(the whole game, start to win and restart), `asset-reviewer` if assets changed. In the same message start
+GitHub's CI, whose Linux finds what a Mac does not: `gh workflow run ci.yml --ref epic/<id>`, then
+`gh run watch <run> --exit-status` in the background. Findings and a red run become fix tasks, two rounds at
+most.
 
 Evidence comes once, now: on the finished epic branch run
 `EVIDENCE_DIR=docs/epics/<id>/evidence npm run test:e2e`, look at every picture, fix what is wrong, commit
 them, and `python3 scripts/evidence.py check --epic <id>` must pass.
 
 Then `status: done`, push, write the final description from the template (remove "How to approve"),
-check it with `--draft false`, `gh pr edit`, and only then `gh pr ready`. That starts its CI;
-the epic is not handed over before it is green.
+check it with `--draft false`, `gh pr edit`, and only then `gh pr ready`. That starts its CI; watch it in
+the background as above. Until it is green, do not comment what to play or tell the user the epic is ready.
 
 - `merge_policy: human` (default): comment what to play and look at, and stop. Once the user has
   merged, run `/retro <id>` without asking: here if they say so, else the next session does.

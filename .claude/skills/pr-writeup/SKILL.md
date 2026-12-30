@@ -7,7 +7,8 @@ argument-hint: "[PR number, or nothing for the current branch]"
 # PR description
 
 Sources: `git diff <base>...HEAD`, the contract, commands actually run, review reports. If the reason for
-something is in none of them, say it is unknown.
+something is in none of them, say it is unknown. "As before", "every", "always" and "never" need a test or a
+measurement you can name; without one, say what you did check.
 
 - **What changed** is what a player or developer will notice, not file names.
 - **Flow diagram**: Mermaid of the changed flow, or "No runtime flow changes."
