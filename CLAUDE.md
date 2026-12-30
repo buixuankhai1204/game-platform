@@ -1,26 +1,28 @@
 # CLAUDE.md
 
-HTML games in TypeScript 6 and Vite. Two games, one engine each:
+HTML games in TypeScript 6 and Vite. Each game has one engine:
 
 | Game | Engine | Code | Page |
 |---|---|---|---|
 | Same Hen Twice, a 3D farmyard | Three.js 0.188 | `src/farm/` | `index.html` |
 | Coin room, top-down | Phaser 4.3 | `src/scenes/` | `coin-room.html` |
+| Small games, 2D, one thumb | Phaser 4.3 | `src/games/<slug>/` | `<slug>.html` |
 
 | Path | Holds |
 |---|---|
 | `src/logic/` | game rules as pure functions: no Phaser, Three.js, DOM, clock or `Math.random`; pass those in |
 | `src/scenes/` | Phaser scenes: load, draw, input, physics. They ask `logic`, they do not decide |
+| `src/games/<slug>/` | a small game: `main.ts`, `scenes/` and its flow, `scenes.md`; rules in `src/logic/<slug>/`. It adds files and changes none; `node scripts/new-game.mjs` copies `starter` |
 | `src/farm/` | Three.js code: state and frame loop, view, input, HTML HUD. It asks `logic`, it does not decide |
 | `public/assets/` | art, sound, Tiled maps; every file is listed in `credits.json` |
-| `docs/scenes.md` | the scene flow, checked against the code |
+| `docs/scenes.md` | the coin room's scene flow; like each small game's, checked against the code |
 | `scripts/` | asset, scene, PR and epic tooling |
 
 `npm run dev` · `npm run check` (all but the browser) · `npm run test:e2e` (plays the build in Chrome).
 
 ## Rules
 
-- **`src/scenes/`: Phaser 4, not 3.** Most Phaser code in memory and on the web is v3. Load the `phaser`
+- **`src/scenes/`, `src/games/`: Phaser 4, not 3.** Most Phaser code in memory and on the web is v3. Load the `phaser`
   skill before writing any.
 - **`src/farm/`: Three.js as installed.** Its API changes with every release. Load the `three` skill before
   writing any.
@@ -36,6 +38,7 @@ HTML games in TypeScript 6 and Vite. Two games, one engine each:
 ## Workflow
 
 - Bigger than one PR: `/epic`, the user's review of the draft PR, then `/epic-run`, the only approval.
+- Small games from the charts: `/clones`. The user's pick from its shortlist approves that batch, nothing else.
 - One PR: `/issue <n>`; the backlog: `/issues`. Branches are `issue/`, `task/` and `epic/`.
 - After every merge: `/retro` runs without asking and opens a PR when the workflow should change; only the
   user merges it.
