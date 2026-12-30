@@ -1,14 +1,15 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { DOUBLE_PRESS_SECONDS } from '../../../src/logic/hens/presses';
 import { PICK_GAP_SECONDS, REACH, SMALLEST_BUTTON_PX } from '../../../src/logic/hens/rules';
 import { SAVE_KEY } from '../../../src/logic/hens/save';
 import { watchForProblems } from '../support';
 import {
-  evidence,
   frames,
   hideTab,
   loaded,
   open,
   ownFrameClock,
+  startAgainButton,
   state,
   walkByKeys,
   walkUpAndTap,
@@ -24,7 +25,8 @@ test.beforeEach(async ({ page }) => {
 });
 
 const pauseButton = (page: Page) => page.getByRole('button', { name: 'Pause' });
-const startOver = (page: Page) => page.getByRole('button', { name: 'Start from level 1' });
+const goOnInBar = (page: Page) =>
+  page.getByRole('button', { name: 'Go on with the round', exact: true });
 const named = async (page: Page) => (await state(page)).name;
 
 async function walkUpTo(page: Page) {
@@ -40,7 +42,7 @@ async function still(page: Page) {
 
 async function expectFrozen(page: Page) {
   await expect.poll(() => named(page)).toBe('Paused');
-  await expect(page.getByText('Paused', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible();
   const before = await still(page);
   await frames(page, 5);
   expect(await still(page)).toEqual(before);
@@ -61,13 +63,12 @@ test('P, the button and a hidden tab freeze everything until P, a tap or space',
 }) => {
   test.slow();
   const problems = watchForProblems(page);
-  await open(page, process.env.EVIDENCE_DIR ? 'full' : 'lighter');
+  await open(page);
   await walkUpAndTap(page);
   await page.keyboard.down('ArrowLeft');
   await page.keyboard.press('p');
   const hopping = await expectFrozen(page);
   expect(Math.max(...hopping.places.map(({ lift }) => lift))).toBeGreaterThan(0);
-  await evidence(page, 'paused-375');
   await page.waitForTimeout(PICK_GAP_SECONDS * 1000);
   await page.keyboard.press('p');
   await expectSameAfterResume(page, hopping);
@@ -119,7 +120,9 @@ test('after the pause button and a tap to go on, space picks a hen', async ({ pa
   expect(problems).toEqual([]);
 });
 
-test('start from level 1 works by keyboard focus and by tap', async ({ page }) => {
+test('start again plays the same level and keeps the level reached, by keys and by tap', async ({
+  page,
+}) => {
   test.slow();
   const problems = watchForProblems(page);
   const kept = '{"level":2,"bests":{"1":58300}}';
@@ -127,20 +130,19 @@ test('start from level 1 works by keyboard focus and by tap', async ({ page }) =
   const fresh = async () => {
     await expect.poll(() => named(page)).toBe('Playing');
     const { level, hens, picked } = await state(page);
-    expect([level, hens.length, picked]).toEqual([1, 5, []]);
-    expect(await page.evaluate((key) => localStorage.getItem(key), SAVE_KEY)).toBe(
-      '{"level":1,"bests":{"1":58300},"sound":true}',
-    );
+    expect([level, hens.length, picked]).toEqual([2, 6, []]);
+    expect(
+      await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), SAVE_KEY),
+    ).toMatchObject({ level: 2, bests: { 1: 58300 }, sound: true });
   };
 
   await open(page);
   await page.keyboard.press('p');
-  await expect(startOver(page)).toBeVisible();
+  await expect(startAgainButton(page)).toBeVisible();
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
-  await page.keyboard.press('Tab');
-  await expect(startOver(page)).toBeFocused();
-  for (const button of [pauseButton(page), startOver(page)]) {
+  await expect(startAgainButton(page)).toBeFocused();
+  for (const button of [goOnInBar(page), startAgainButton(page)]) {
     const { width, height } = (await button.boundingBox())!;
     expect(Math.min(width, height)).toBeGreaterThanOrEqual(SMALLEST_BUTTON_PX);
   }
@@ -150,14 +152,19 @@ test('start from level 1 works by keyboard focus and by tap', async ({ page }) =
   await page.reload();
   await loaded(page);
   await pauseButton(page).tap();
-  await expect(startOver(page)).toBeVisible();
-  const words = (await page.getByText('Tap or space', { exact: true }).boundingBox())!;
-  const { x, y, width } = (await startOver(page).boundingBox())!;
-  expect(y - words.y - words.height).toBeGreaterThanOrEqual(16);
-  await page.touchscreen.tap(x + width / 2, y - 4);
-  await frames(page, 3);
-  expect(await state(page)).toMatchObject({ name: 'Paused', level: 2 });
-  await startOver(page).tap();
+  await expect(startAgainButton(page)).toBeVisible();
+  await page.evaluate(() => Promise.all(document.getAnimations().map(({ finished }) => finished)));
+  const { x, y, width } = (await startAgainButton(page).boundingBox())!;
+  const home = (await page.getByRole('button', { name: 'Home' }).boundingBox())!;
+  const { hens } = await state(page);
+  for (const top of [y, home.y]) {
+    for (const above of [1, 2, 4]) {
+      await page.touchscreen.tap(x + width / 2, top - above);
+      await frames(page, 3);
+      expect(await state(page)).toMatchObject({ name: 'Paused', level: 2, hens });
+    }
+  }
+  await startAgainButton(page).tap();
   await fresh();
   expect(problems).toEqual([]);
 });
@@ -178,12 +185,14 @@ test('a second finger pauses while the first one walks', async ({ page }) => {
   expect(problems).toEqual([]);
 });
 
-test('a finger tap just beside the pause button pauses, beside start over it never restarts', async ({
+test('a finger tap just beside the pause button pauses, beside start again it never restarts', async ({
   page,
 }) => {
   const problems = watchForProblems(page);
   await page.addInitScript((key) => localStorage.setItem(key, '{"level":2}'), SAVE_KEY);
   await open(page);
+  await walkUpAndTap(page);
+  const { picked } = await state(page);
   const touch = await page.context().newCDPSession(page);
   const tapBeside = async (x: number, y: number) => {
     const finger = { x, y, radiusX: 20, radiusY: 20 };
@@ -193,9 +202,65 @@ test('a finger tap just beside the pause button pauses, beside start over it nev
   const pause = (await pauseButton(page).boundingBox())!;
   await tapBeside(pause.x + pause.width / 2, pause.y + pause.height + 12);
   await expectFrozen(page);
-  const restart = (await startOver(page).boundingBox())!;
+  const restart = (await startAgainButton(page).boundingBox())!;
   await tapBeside(restart.x + restart.width / 2, restart.y - 12);
   await frames(page, 3);
-  expect((await state(page)).level).toBe(2);
+  expect(await state(page)).toMatchObject({ level: 2, picked });
+  expect(problems).toEqual([]);
+});
+
+test('the button that paused goes on, by mouse, finger and key, and says so', async ({ page }) => {
+  const problems = watchForProblems(page);
+  await open(page);
+  const { x, y, width, height } = (await pauseButton(page).boundingBox())!;
+  const at = [x + width / 2, y + height / 2] as const;
+  const ways = [
+    (button: Locator) => button.click(),
+    (button: Locator) => button.tap(),
+    (button: Locator) => button.press('Enter'),
+    (button: Locator) => button.press('Space'),
+  ];
+  for (const press of ways) {
+    await page.waitForTimeout(DOUBLE_PRESS_SECONDS * 1000 + 50);
+    await press(pauseButton(page));
+    await expect.poll(() => named(page)).toBe('Paused');
+    await page.waitForTimeout(DOUBLE_PRESS_SECONDS * 1000 + 50);
+    await press(goOnInBar(page));
+    await expect.poll(() => named(page)).toBe('Playing');
+    await expect(pauseButton(page)).toBeVisible();
+  }
+  await page.waitForTimeout(DOUBLE_PRESS_SECONDS * 1000 + 50);
+  await page.touchscreen.tap(...at);
+  await page.touchscreen.tap(...at);
+  await frames(page, 3);
+  expect(await named(page)).toBe('Paused');
+  expect(problems).toEqual([]);
+});
+
+test('a pause button held while the tab hides leaves the round paused', async ({ page }) => {
+  const problems = watchForProblems(page);
+  await open(page);
+  const { x, y, width, height } = (await pauseButton(page).boundingBox())!;
+  const at = { x: x + width / 2, y: y + height / 2 };
+  const touch = await page.context().newCDPSession(page);
+  const finger = (type: 'touchStart' | 'touchEnd', touchPoints: (typeof at)[]) =>
+    touch.send('Input.dispatchTouchEvent', { type, touchPoints });
+  await page.mouse.move(at.x, at.y);
+  for (const [down, up] of [
+    [() => page.mouse.down(), () => page.mouse.up()],
+    [() => finger('touchStart', [at]), () => finger('touchEnd', [])],
+  ] as const) {
+    await page.waitForTimeout(DOUBLE_PRESS_SECONDS * 1000 + 50);
+    await down();
+    await hideTab(page, true);
+    await expect.poll(() => named(page)).toBe('Paused');
+    await hideTab(page, false);
+    await page.waitForTimeout(DOUBLE_PRESS_SECONDS * 1000 + 50);
+    await up();
+    await frames(page, 3);
+    expect(await named(page)).toBe('Paused');
+    await page.keyboard.press('p');
+    await expect.poll(() => named(page)).toBe('Playing');
+  }
   expect(problems).toEqual([]);
 });

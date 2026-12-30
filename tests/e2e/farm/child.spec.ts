@@ -5,8 +5,10 @@ import { SAVE_KEY } from '../../../src/logic/hens/save';
 import { CHILD_HAND, CHILD_HEIGHT, STONE_SECONDS } from '../../../src/logic/hens/surprises';
 import { watchForProblems } from '../support';
 import {
+  keepCalmHens,
   evidence,
   frameTakes,
+  loaded,
   nextFrames,
   open,
   ownFrameClock,
@@ -96,10 +98,9 @@ test.describe('pictures', () => {
     });
 
   const openDrawn = async (page: Page) => {
+    await keepCalmHens(page);
     await page.goto('/?quality=full&surprise=stone');
-    await expect
-      .poll(async () => (await state(page)).name, { timeout: DRAWN_WITHIN_MS })
-      .toBe('Playing');
+    await loaded(page, DRAWN_WITHIN_MS);
   };
 
   const drawing = (page: Page, wanted: boolean) =>

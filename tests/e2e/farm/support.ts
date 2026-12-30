@@ -1,5 +1,6 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import type { Material, WebGLProgramParametersWithUniforms, WebGLRenderer } from 'three';
+import type { SoundName } from '../../../src/farm/sound';
 import type { Sway, Wind } from '../../../src/farm/sway';
 import {
   BUTTON_PX,
@@ -10,7 +11,10 @@ import {
   SMALLEST_TEXT_PX,
   YARD,
 } from '../../../src/logic/hens/rules';
+import { DOUBLE_PRESS_SECONDS } from '../../../src/logic/hens/presses';
+import type { Panel } from '../../../src/logic/hens/game';
 import type { Sky } from '../../../src/logic/hens/daylight';
+import { SAVE_KEY, type Save } from '../../../src/logic/hens/save';
 import type { SurpriseKind } from '../../../src/logic/hens/surprises';
 
 export interface Placed {
@@ -30,18 +34,22 @@ export interface SeenSurprise {
 
 export interface FarmState {
   name: string;
+  panel: Panel | null;
   side: 'short' | 'long';
   shadows: boolean;
   feathers: number;
   soundOn: boolean;
-  lastSound: 'pick' | 'win' | 'lose' | SurpriseKind | null;
+  lastSound: SoundName | null;
+  music: { playing: boolean; loudness: number };
+  farmyard: Sky | 'none';
   width: number;
   height: number;
   corners: { x: number; y: number }[];
   farHenLength: number;
   farmer: Placed;
-  hens: (Placed & { id: number; lift: number })[];
+  hens: (Placed & { id: number; lift: number; left: number; pace?: number; uneasy?: number })[];
   level: number;
+  hensAre: Save['hens'];
   picked: number[];
   rings: { white: number | null; red: number | null; yellow: number[] };
   quality: 'full' | 'lighter';
@@ -58,19 +66,52 @@ export async function state(page: Page): Promise<FarmState> {
   return JSON.parse(json ?? '{}');
 }
 
+export const stateApartFromMusic = async (page: Page) => ({
+  ...(await state(page)),
+  music: null,
+  farmyard: null,
+});
+
 export const LOADED_WITHIN_MS = 20_000;
 
-export async function loaded(page: Page) {
-  await expect
-    .poll(async () => (await state(page)).name, { timeout: LOADED_WITHIN_MS })
-    .toBe('Playing');
+export const playButton = (page: Page) => page.getByRole('button', { name: /^Play level \d+$/ });
+
+export async function atHome(page: Page, timeout = LOADED_WITHIN_MS) {
+  await expect.poll(async () => (await state(page)).name, { timeout }).toBe('Home');
 }
+
+export const startAgainButton = (page: Page) => page.getByRole('button', { name: 'Start again' });
+
+export const startAgain = (page: Page) => startAgainButton(page).click();
+
+export async function pressApart(page: Page, control: Locator) {
+  await page.waitForTimeout(DOUBLE_PRESS_SECONDS * 1000 + 50);
+  await control.press('Enter');
+}
+
+export async function loaded(page: Page, timeout = LOADED_WITHIN_MS) {
+  await atHome(page, timeout);
+  await playButton(page).press('Enter');
+  await expect.poll(async () => (await state(page)).name, { timeout }).toBe('Playing');
+}
+
+export const keepCalmHens = (page: Page) =>
+  page.addInitScript((key) => {
+    try {
+      const save = JSON.parse(localStorage.getItem(key) ?? '{}');
+      if (save.hens) return;
+      localStorage.setItem(key, JSON.stringify({ ...save, hens: 'calm' }));
+    } catch {
+      return;
+    }
+  }, SAVE_KEY);
 
 export async function open(
   page: Page,
   quality: 'full' | 'lighter' = 'lighter',
   surprise: SurpriseKind | 'none' = 'none',
 ) {
+  await keepCalmHens(page);
   await page.goto(`/?quality=${quality}&surprise=${surprise}`);
   await loaded(page);
 }
@@ -239,16 +280,29 @@ async function follow(page: Page, id: number) {
   }).toPass({ intervals: [50] });
 }
 
+const MOUSE_POINTER_ID = 1;
+
+async function pressYard(page: Page) {
+  await expect(async () => {
+    await page.mouse.down();
+    const heard = await page
+      .locator('#farm')
+      .evaluate((yard, pointer) => yard.hasPointerCapture(pointer), MOUSE_POINTER_ID);
+    if (!heard) await page.mouse.up();
+    expect(heard).toBe(true);
+  }).toPass({ intervals: [50] });
+}
+
 export async function pickByPointer(page: Page, id: number) {
   const count = (await state(page)).picked.length;
   await expect(async () => {
     const { x, y } = (await state(page)).hens[id]!.screen;
     await page.mouse.move(x, y);
-    await page.mouse.down();
+    await pressYard(page);
     if (!(await pickedOrOver(page, count))) {
       await follow(page, id);
       await page.mouse.up();
-      await page.mouse.down();
+      await pressYard(page);
     }
     await page.mouse.up();
     expect(await pickedOrOver(page, count)).toBe(true);
@@ -260,20 +314,20 @@ export async function expectReadable(page: Page) {
   await expect.poll(async () => (await state(page)).width).toBe(size.width);
   const wide = size.width > size.height;
   const count = (await page.locator('#count').boundingBox())!;
-  const panel = await page.locator('#panel').boundingBox();
+  const hint = await page.locator('#hint').boundingBox();
   const room = wide ? HUD_BAR_PX : HUD_BAR_PX + HUD_STRIP_PX;
-  if (panel) expect(panel.y + panel.height).toBeLessThanOrEqual(room);
+  if (hint) expect(hint.y + hint.height).toBeLessThanOrEqual(room);
   for (const line of await page.locator('#bar span:visible').all()) {
     const box = (await line.boundingBox())!;
     expect(box.x + box.width).toBeLessThanOrEqual(size.width - 2 * BUTTON_PX - 16);
     expect(box.y + box.height).toBeLessThanOrEqual(HUD_BAR_PX);
   }
   for (const corner of (await state(page)).corners) expect(corner.y).toBeGreaterThan(room);
-  if (wide && panel) {
-    expect(panel.x).toBeGreaterThanOrEqual(count.x + count.width);
-    expect(panel.x + panel.width).toBeLessThanOrEqual(size.width - 2 * BUTTON_PX);
+  if (wide && hint) {
+    expect(hint.x).toBeGreaterThanOrEqual(count.x + count.width);
+    expect(hint.x + hint.width).toBeLessThanOrEqual(size.width - 2 * BUTTON_PX);
   }
-  for (const text of await page.locator('#bar span:visible, #panel span:visible').all()) {
+  for (const text of await page.locator('#bar span:visible, #hint span:visible').all()) {
     const box = (await text.boundingBox())!;
     const font = await text.evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
     expect(font).toBeGreaterThanOrEqual(SMALLEST_TEXT_PX);

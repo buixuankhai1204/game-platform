@@ -19,12 +19,18 @@ stateDiagram-v2
     Loading --> Unsupported: no WebGL 2
     Loading --> LoadFailed: a picture is missing
     LoadFailed --> Loading: tap or space
-    Loading --> Playing: ready, level reached before
-    Playing --> Paused: P, pause button, tab hidden
-    Paused --> Playing: P, space, tap
-    Paused --> Playing: start from level 1
+    Loading --> Home: ready
+    Home --> Home: open or close levels, settings, how to play, credits
+    Home --> Playing: play, or a level chosen
+    Playing --> Paused: P, Escape, pause button, tab hidden
+    Paused --> Playing: P, Escape, pause button, space, tap, go on
+    Paused --> Playing: start again, same level
+    Paused --> Paused: open or close settings
+    Paused --> Home: home
     Playing --> Won: last new hen picked
     Playing --> Lost: a hen picked twice
     Won --> Playing: tap or space, next level
     Lost --> Playing: tap or space, same level
+    Won --> Home: home, Escape
+    Lost --> Home: home, Escape
 ```

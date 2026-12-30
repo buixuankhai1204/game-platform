@@ -1,0 +1,130 @@
+#how-to ol {
+  max-width: 430px;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 14px;
+  list-style: none;
+}
+
+#how-to li {
+  display: grid;
+  grid-template-columns: 104px 1fr;
+  align-items: center;
+  gap: 14px;
+  font-size: 16px;
+  line-height: 1.3;
+  text-align: left;
+}
+
+#how-to svg {
+  width: 104px;
+  height: 78px;
+  overflow: visible;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#how-to .grass {
+  fill: #a9c25e;
+  stroke: none;
+}
+
+#how-to .ring {
+  stroke: #fffdf5;
+  stroke-width: 3;
+}
+
+#how-to .key {
+  fill: #fffdf5;
+}
+
+#how-to .side {
+  fill: var(--paper-edge);
+}
+
+#how-to .hand {
+  fill: #f3c593;
+}
+
+#how-to .straw {
+  fill: var(--straw-lit);
+}
+
+#how-to .cloth {
+  fill: #3f6fae;
+}
+
+#how-to .feather {
+  fill: #b5552a;
+}
+
+#how-to .wing {
+  fill: #8a3a18;
+}
+
+#how-to .tail,
+#how-to .eye {
+  fill: #33200f;
+}
+
+#how-to .comb,
+#how-to .wrong {
+  fill: #d8402f;
+}
+
+#how-to .right {
+  fill: #4f8a2c;
+}
+
+#how-to .mark {
+  stroke: #fffdf5;
+  stroke-width: 2.6;
+}
+
+@media not all and (max-aspect-ratio: 1/1) {
+  #how-to ol {
+    max-width: 640px;
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  #how-to li {
+    grid-template-columns: 1fr;
+    align-content: start;
+    justify-items: center;
+    gap: 8px;
+    text-align: center;
+  }
+}
+
+@media (min-aspect-ratio: 1/1) and (max-height: 360px) {
+  #how-to li {
+    gap: 4px;
+    font-size: 15px;
+  }
+
+  #how-to svg {
+    height: 66px;
+  }
+}
+
+@media (max-width: 340px) {
+  #how-to ol {
+    gap: 10px;
+  }
+
+  #how-to li {
+    grid-template-columns: 84px 1fr;
+    gap: 10px;
+    font-size: 15px;
+    line-height: 1.25;
+  }
+
+  #how-to svg {
+    width: 84px;
+    height: 63px;
+  }
+}

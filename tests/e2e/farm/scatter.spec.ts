@@ -12,6 +12,7 @@ import {
   skipDrawing,
   state,
   type FarmState,
+  startAgain,
 } from './support';
 
 interface DrawnFrame {
@@ -62,7 +63,7 @@ const watchDrawnHens = (page: Page) =>
     const instanced = (each: Object3D) => (each as InstancedMesh).isInstancedMesh;
     let bodies: InstancedMesh | undefined;
     watched.scene.traverse((each) => {
-      if (each.children.length === 4 && each.children.every(instanced)) {
+      if (each.children.length === 6 && each.children.every(instanced)) {
         bodies = each.children[0] as InstancedMesh;
       }
     });
@@ -148,7 +149,7 @@ test('hens scattered by a fence are drawn facing the way they run', async ({ pag
   await page.keyboard.press('p');
   await frameTakes(page, 0);
   await placeNextHens(page, HENS_BY_THE_FENCE);
-  await page.getByRole('button', { name: 'Start from level 1' }).click();
+  await startAgain(page);
   await expect.poll(async () => (await state(page)).name).toBe('Playing');
   await chanceFrom(page, SEED);
   await page.keyboard.down('ArrowLeft');

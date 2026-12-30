@@ -3,6 +3,7 @@ import { HEN_LENGTH, hensIn, ROUND_OVER_WAIT_SECONDS, YARD } from '../../../src/
 import { SAVE_KEY } from '../../../src/logic/hens/save';
 import { watchForProblems } from '../support';
 import {
+  atHome,
   evidence,
   frames,
   frameTakes,
@@ -12,6 +13,7 @@ import {
   open,
   ownFrameClock,
   pickByKeys,
+  placeByChance,
   skipDrawing,
   state,
   walkByKeys,
@@ -84,8 +86,10 @@ test('wins lead from day to evening to night, with no shader built on the way', 
   expect(problems).toEqual([]);
 });
 
-test('a reload keeps the night and starting from level 1 brings back the day', async ({ page }) => {
+test('a reload keeps the night and winning it brings back the day', async ({ page }) => {
+  test.slow();
   const problems = watchForProblems(page);
+  await ownFrameClock(page);
   await startAt(page, 3);
   await watchLights(page);
   await skipDrawing(page);
@@ -96,11 +100,10 @@ test('a reload keeps the night and starting from level 1 brings back the day', a
   await nextFrames(page);
   const { lights, linked } = await watched(page);
   expect(lights).toEqual(['3 night lit']);
-  await page.keyboard.press('p');
-  await page.getByRole('button', { name: 'Start from level 1' }).click();
-  await expect.poll(async () => (await state(page)).level).toBe(1);
+  await frameTakes(page, 50);
+  await winAndGoOn(page);
   await nextFrames(page);
-  expect(await watched(page)).toEqual({ lights: ['3 night lit', '1 day unlit'], linked });
+  expect(await watched(page)).toEqual({ lights: ['3 night lit', '4 day unlit'], linked });
   expect(problems).toEqual([]);
 });
 
@@ -175,29 +178,30 @@ async function standStill(
   await startAt(page, level);
   await ownFrameClock(page);
   await holdDrawing(page);
-  await page.addInitScript(
+  await page.addInitScript(() => void Object.assign(window, { frameMs: 0 }));
+  await page.goto('/?quality=full&surprise=none');
+  await atHome(page);
+  const standing = [...places, ...FAR_AWAY].slice(0, hensIn(level));
+  await page.evaluate(
     ({ chances, heading }) => {
-      Object.assign(window, { frameMs: 0 });
-      const { random } = Math;
-      const { getItem } = Storage.prototype;
-      Storage.prototype.getItem = function (key) {
-        Storage.prototype.getItem = getItem;
-        Math.random = () => chances.shift() ?? heading;
-        setTimeout(() => (Math.random = random));
-        return getItem.call(this, key);
-      };
+      Object.assign(window, { realRandom: Math.random });
+      Math.random = () => chances.shift() ?? heading;
     },
     {
-      chances: [...places, ...FAR_AWAY]
-        .slice(0, hensIn(level))
-        .flatMap(([x, z]) => [
-          0.5 + x! / (YARD.width - HEN_LENGTH),
-          0.5 + z! / (YARD.length - HEN_LENGTH),
-        ]),
+      chances: standing.flatMap(([x, z]) => [
+        0.5 + x! / (YARD.width - HEN_LENGTH),
+        0.5 + z! / (YARD.length - HEN_LENGTH),
+      ]),
       heading,
     },
   );
-  await open(page, 'full');
+  await loaded(page);
+  await placeByChance(page);
+  for (const [at, hen] of (await state(page)).hens.entries()) {
+    expect(hen.x).toBeCloseTo(standing[at]![0]!);
+    expect(hen.z).toBeCloseTo(standing[at]![1]!);
+    expect(hen).toHaveProperty('heading', expect.closeTo(heading * 2 * Math.PI));
+  }
   const draw = (drawing: boolean) =>
     page.evaluate((drawing) => void Object.assign(window, { drawing }), drawing);
   await draw(true);

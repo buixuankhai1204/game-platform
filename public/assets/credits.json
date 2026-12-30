@@ -36,5 +36,6 @@
   { "path": "audio/lose.wav", "author": "game-platform", "license": "original" },
   { "path": "audio/stone.wav", "author": "game-platform", "license": "original" },
   { "path": "audio/gust.wav", "author": "game-platform", "license": "original" },
-  { "path": "audio/bird.wav", "author": "game-platform", "license": "original" }
+  { "path": "audio/bird.wav", "author": "game-platform", "license": "original" },
+  { "path": "audio/press.wav", "author": "game-platform", "license": "original" }
 ]

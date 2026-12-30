@@ -20,7 +20,7 @@ a finger or the mouse where you want to go. `PORT=9000 npm run dev` uses another
 |---|---|
 | `npm run check` | lint, format, types, assets and maps, unit tests, build |
 | `npm run test:e2e` | plays the built game in the installed Google Chrome, on a port of its own per checkout |
-| `python3 scripts/make-sounds.py` | remakes the farm's six sounds |
+| `python3 scripts/make-sounds.py` | remakes the farm's sounds |
 | `python3 scripts/make-placeholder-art.py` | regenerates the placeholder tiles and room (overwrites Tiled edits) |
 
 Every file in `public/assets/` needs an entry in `public/assets/credits.json`. Levels are

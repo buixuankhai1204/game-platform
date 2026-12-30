@@ -1,0 +1,86 @@
+#levels .grid {
+  display: grid;
+  grid-template-columns: repeat(min(3, var(--tiles)), minmax(0, 92px));
+  grid-auto-rows: 58px;
+  justify-content: center;
+  gap: 9px;
+}
+
+#levels .grid.paged {
+  min-width: min(294px, 100%);
+  grid-template-rows: repeat(4, 58px);
+}
+
+#levels .whose {
+  color: var(--ink-soft);
+  font-size: 15px;
+}
+
+#levels .whose[hidden] {
+  display: none;
+}
+
+#levels .level {
+  height: 100%;
+  padding: 0;
+  font-size: 21px;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+#levels .level span {
+  display: block;
+}
+
+#levels .level .best {
+  color: var(--straw-shine);
+  font-size: 14px;
+}
+
+#levels .level .best:empty {
+  display: none;
+}
+
+#levels .pages {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 16px;
+}
+
+#levels .pages[hidden] {
+  display: none;
+}
+
+#levels .pages button {
+  padding: 0 0 4px;
+  font-size: 32px;
+  line-height: 1;
+}
+
+#levels .pages button[aria-disabled='true'] {
+  --edge: var(--paper-edge);
+  --edges: inset 0 2px 3px rgb(67 38 15 / 25%);
+  color: var(--ink-soft);
+}
+
+#levels .pages button[aria-disabled='true']::before {
+  background: var(--inset);
+}
+
+@media not all and (max-aspect-ratio: 1/1) {
+  #levels .grid {
+    grid-template-columns: repeat(min(6, var(--tiles)), minmax(0, 92px));
+  }
+
+  #levels .grid.paged {
+    min-width: min(597px, 100%);
+    grid-template-rows: repeat(2, 58px);
+  }
+}
+
+@media (min-aspect-ratio: 1/1) and (max-height: 360px) {
+  #levels .grid.paged {
+    grid-template-rows: repeat(2, 50px);
+  }
+}

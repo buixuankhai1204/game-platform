@@ -1,10 +1,17 @@
 import { expect, test, type Page } from '@playwright/test';
 import { keptClear } from '../../../src/logic/hens/framing';
 import { SAVE_KEY } from '../../../src/logic/hens/save';
-import { PICK_GAP_SECONDS, ROUND_OVER_WAIT_SECONDS } from '../../../src/logic/hens/rules';
+import {
+  MODE_SECONDS,
+  PICK_GAP_SECONDS,
+  ROUND_OVER_WAIT_SECONDS,
+} from '../../../src/logic/hens/rules';
 import { STONE_SECONDS } from '../../../src/logic/hens/surprises';
+import { FLOATING_FEATHERS, STARTLED_FEATHERS } from '../../../src/farm/feathers';
+import { MANNERS, type Temper } from '../../../src/logic/hens/tempers';
 import { watchForProblems } from '../support';
 import {
+  keepCalmHens,
   evidence,
   frames,
   frameTakes,
@@ -14,12 +21,15 @@ import {
   open,
   ownFrameClock,
   pickByKeys,
+  placeByChance,
   placeNextHens,
   skipDrawing,
   state,
+  stateApartFromMusic,
   type FarmState,
   type Placed,
   type SeenSurprise,
+  startAgain,
 } from './support';
 
 const PHONE = { width: 375, height: 667 };
@@ -152,7 +162,7 @@ test('a hen is picked while she runs', async ({ page }) => {
   await open(page, 'lighter', 'stone');
   await page.keyboard.press('p');
   await placeNextHens(page, HENS_AROUND_HIM);
-  await page.getByRole('button', { name: 'Start from level 1' }).click();
+  await startAgain(page);
   await frameTakes(page, 50);
   const { pressedFor, picked } = await pickARunningHen(page);
   expect(picked).toEqual([pressedFor]);
@@ -168,7 +178,7 @@ test('a new round clears a stone in flight and waits for its own timer', async (
   await page.keyboard.press('p');
   await expect.poll(async () => (await state(page)).name).toBe('Paused');
   expect((await state(page)).surprise!.stone).toBeDefined();
-  await page.getByRole('button', { name: 'Start from level 1' }).click();
+  await startAgain(page);
   await expect.poll(async () => (await state(page)).name).toBe('Playing');
   await page.waitForTimeout(1500);
   const { surprise, running, milliseconds } = await state(page);
@@ -182,6 +192,7 @@ test('a new round clears a stone in flight and waits for its own timer', async (
   expect(problems).toEqual([]);
 });
 
+const TIME_TO_DRAW_MS = 300_000;
 const FAST_MS = 100;
 const SLOW_MS = 2;
 
@@ -196,10 +207,10 @@ const slowDownAt = (page: Page, seconds: number) =>
     { polling: 'raf' },
   );
 
-const keepLevel = (page: Page, level: number) =>
+const keepLevel = (page: Page, level: number, hens?: Temper) =>
   page.addInitScript(
     ([key, kept]) => localStorage.setItem(key!, kept!),
-    [SAVE_KEY, JSON.stringify({ level })],
+    [SAVE_KEY, JSON.stringify({ level, hens })],
   );
 
 const keepDrawing = (page: Page) =>
@@ -225,8 +236,8 @@ async function pictureOf(page: Page, name: string) {
   await swapDrawing(page);
 }
 
-async function prepareLevel2(page: Page) {
-  await keepLevel(page, 2);
+async function prepareLevel2(page: Page, hens?: Temper) {
+  await keepLevel(page, 2, hens);
   await ownFrameClock(page);
   await keepDrawing(page);
   await skipDrawing(page);
@@ -242,6 +253,7 @@ test('level 2 brings a surprise by chance, 4 to 9 seconds after the timer', asyn
   test.slow();
   const problems = watchForProblems(page);
   await prepareLevel2(page);
+  await keepCalmHens(page);
   await page.goto('/?quality=lighter');
   await loaded(page);
   await startTimer(page);
@@ -274,16 +286,96 @@ for (const [how, pause, resume] of [
     await slowDownAt(page, STONE_SECONDS.throws + 0.1);
     await pause(page);
     await expect.poll(async () => (await state(page)).name).toBe('Paused');
-    const frozen = await state(page);
+    const frozen = await stateApartFromMusic(page);
     expect(frozen.surprise!.stone!.y).toBeGreaterThan(0.1);
     await frameTakes(page, FAST_MS);
     await frames(page, 10);
-    expect(await state(page)).toEqual(frozen);
+    expect(await stateApartFromMusic(page)).toEqual(frozen);
     await resume(page);
     await someRun(page);
     expect(problems).toEqual([]);
   });
 }
+
+const passes = (page: Page, from: FarmState, seconds: number) =>
+  page.waitForFunction(
+    (until) => (JSON.parse(document.body.dataset.state!) as FarmState).wind.seconds >= until,
+    from.wind.seconds + seconds,
+    { polling: 'raf' },
+  );
+
+test('a stone throws feathers and leaves all hens uneasy, but not in a new round', async ({
+  page,
+}) => {
+  test.slow();
+  const problems = watchForProblems(page);
+  await openWithStones(page);
+  await startTimer(page);
+  await frameTakes(page, FAST_MS);
+  await slowDownAt(page, STONE_SECONDS.lands);
+  const landed = await state(page);
+  expect(landed.running.length).toBeGreaterThan(0);
+  expect(landed.feathers).toBe(landed.running.length * STARTLED_FEATHERS);
+  for (const { uneasy } of landed.hens) expect(uneasy).toBeGreaterThan(7.5);
+  await frameTakes(page, FAST_MS);
+  await passes(page, landed, 4);
+  await page.keyboard.press('p');
+  await expect.poll(async () => (await state(page)).name).toBe('Paused');
+  const frozen = await stateApartFromMusic(page);
+  expect(frozen).toMatchObject({ running: [], feathers: 0 });
+  for (const { uneasy } of frozen.hens) expect(uneasy).toBeLessThan(4.5);
+  for (const { uneasy } of frozen.hens) expect(uneasy).toBeGreaterThan(0);
+  await frames(page, 10);
+  expect(await stateApartFromMusic(page)).toEqual(frozen);
+  await startAgain(page);
+  await expect.poll(async () => (await state(page)).name).toBe('Playing');
+  for (const { uneasy } of (await state(page)).hens) expect(uneasy).toBeUndefined();
+  expect(problems).toEqual([]);
+});
+
+test('a wild flock is wild again 8 seconds after a stone', async ({ page }) => {
+  test.slow();
+  const problems = watchForProblems(page);
+  await prepareLevel2(page, 'wild');
+  await page.goto('/?quality=lighter');
+  await loaded(page);
+  await placeNextHens(page, []);
+  await startTimer(page);
+  await frameTakes(page, FAST_MS);
+  await slowDownAt(page, 0);
+  await placeByChance(page);
+  expect((await state(page)).surprise!.kind).toBe('stone');
+  await frameTakes(page, FAST_MS);
+  await slowDownAt(page, STONE_SECONDS.lands);
+  const landed = await state(page);
+  for (const { uneasy } of landed.hens) expect(uneasy).toBeGreaterThan(7.5);
+  await frameTakes(page, FAST_MS);
+  await passes(page, landed, 8.2);
+  await frameTakes(page, SLOW_MS);
+  const { hensAre, hens, running } = await state(page);
+  expect({ hensAre, running }).toEqual({ hensAre: 'wild', running: [] });
+  expect(hens.filter(({ uneasy }) => uneasy !== undefined)).toEqual([]);
+  const paces = hens.flatMap(({ pace }) => pace ?? []);
+  const [slowest, fastest] = MANNERS.wild.onTheWay!.pace;
+  expect(paces.length).toBeGreaterThan(0);
+  expect(Math.min(...paces)).toBeGreaterThanOrEqual(slowest);
+  expect(Math.max(...paces)).toBeLessThanOrEqual(fastest);
+  expect(problems).toEqual([]);
+});
+
+test('wild hens stand no longer after a gust than wild hens do', async ({ page }) => {
+  const problems = watchForProblems(page);
+  await prepareLevel2(page, 'wild');
+  await open(page, 'lighter', 'gust');
+  await startTimer(page);
+  await frameTakes(page, FAST_MS);
+  await slowDownAt(page, 1);
+  const { hens, running } = await state(page);
+  expect(running).toHaveLength(hens.length);
+  const longest = MODE_SECONDS.wanderer.stand[1] * MANNERS.wild.stopsLast;
+  for (const { left } of hens) expect(left).toBeLessThanOrEqual(longest);
+  expect(problems).toEqual([]);
+});
 
 async function loseDuringThrow(page: Page) {
   await openWithStones(page);
@@ -432,4 +524,28 @@ test.describe('pictures', () => {
       expect(problems).toEqual([]);
     });
   }
+
+  test('pictures stone-lands and stone-two-seconds-later', async ({ page }) => {
+    test.setTimeout(TIME_TO_DRAW_MS);
+    const problems = watchForProblems(page);
+    await ownFrameClock(page);
+    await keepLevel(page, 11);
+    await page.setViewportSize(PHONE);
+    await page.goto('/?quality=full&surprise=stone');
+    await loaded(page, TIME_TO_DRAW_MS / 2);
+    await frameTakes(page, FAST_MS);
+    await startTimer(page);
+    await slowDownAt(page, STONE_SECONDS.lands + 0.1);
+    const landed = await state(page);
+    expect(landed.feathers).toBeGreaterThan(0);
+    await evidence(page, 'stone-lands');
+    await frameTakes(page, FAST_MS);
+    await passes(page, landed, 2 - 0.1);
+    await frameTakes(page, SLOW_MS);
+    const later = await state(page);
+    expect(later.feathers).toBe(landed.running.length * FLOATING_FEATHERS);
+    for (const { uneasy } of later.hens) expect(uneasy).toBeGreaterThan(5);
+    await evidence(page, 'stone-two-seconds-later');
+    expect(problems).toEqual([]);
+  });
 });

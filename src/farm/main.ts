@@ -3,21 +3,24 @@ import {
   FARMER_START,
   frighten,
   isFrightened,
+  shortenWalks,
   startingFlock,
   stepFlock,
   type Hen,
 } from '../logic/hens/flock';
 import {
   advance,
+  escapeMeans,
   levelReached,
   soundAfter,
   startLoading,
+  takesPress,
   type GameEvent,
 } from '../logic/hens/game';
 import { marks, ringedHen, touchedHen } from '../logic/hens/picking';
 import { HEN_LENGTH, YARD } from '../logic/hens/rules';
 import { startQuality, watchFrame } from '../logic/hens/quality';
-import { changeSave, keepWin, readSave, type Save } from '../logic/hens/save';
+import { bestsOf, changeSave, keepWin, readSave, type Save } from '../logic/hens/save';
 import { steps, turned, walk, walkTowards, type Spot } from '../logic/hens/steering';
 import {
   askedSurprise,
@@ -31,6 +34,7 @@ import { windStrength } from '../logic/hens/wind';
 import { fromKeys } from '../logic/movement';
 import { createHud } from './hud';
 import { createInput, type Input } from './input';
+import { createMenus } from './menu/menus';
 import { createSounds } from './sound';
 import { createView, HEN_MIDDLE_HEIGHT, type View } from './view';
 
@@ -110,6 +114,7 @@ const storage = () => localStorage;
 const NAMES = {
   loading: 'Loading',
   loadFailed: 'LoadFailed',
+  home: 'Home',
   playing: 'Playing',
   paused: 'Paused',
   won: 'Won',
@@ -131,29 +136,66 @@ function open(container: HTMLElement) {
     return;
   }
   const hud = createHud(element('hud'), loading, element('failed'), {
-    pause: () => dispatch({ type: 'pause' }),
-    restart: () => dispatch({ type: 'restart' }),
+    pause: (time) => pauseOrGoOn(time),
     sound: () => toggleSound(),
   });
   let save = readSave(storage);
   const sounds = createSounds();
-  sounds.setMuted(!save.sound);
-  const adopt = (next: Save) => {
-    save = next;
+  const hearSave = () => {
+    sounds.setVolumes(save);
     sounds.setMuted(!save.sound);
   };
-  const keep = (change: Partial<Save>) => adopt(changeSave(storage, save, change));
+  hearSave();
+  const adopt = (next: Save) => {
+    save = next;
+    hearSave();
+  };
+  const keep = (part: Partial<Save>) => adopt(changeSave(storage, save, part));
+  const change = (part: Partial<Save>) => {
+    keep(part);
+    if (game.name === 'home' && save.hens !== hensAre) {
+      hensAre = save.hens;
+      hens = shortenWalks(hens, Math.random);
+    }
+    show();
+  };
   for (const type of ['keydown', 'pointerup']) {
     window.addEventListener(type, () => sounds.unlock(), true);
   }
   const toggleSound = () => {
-    keep({ sound: !save.sound });
+    change({ sound: !save.sound });
     sounds.unlock();
+  };
+  const choose = (event: GameEvent) => {
+    dispatch(event);
     show();
   };
+  const goHome = (time: number) => {
+    keep({});
+    choose({ type: 'home', level: save.level, time });
+  };
+  const menus = createMenus(element('menu'), {
+    play: (level) => choose({ type: 'play', level }),
+    open: (panel) => choose({ type: 'open', panel }),
+    back: () => choose({ type: 'back' }),
+    home: goHome,
+    goOn: (time) => choose({ type: 'press', time }),
+    restart: () => choose({ type: 'restart' }),
+    change(part) {
+      change(part);
+      if (part.sound) sounds.play('press');
+    },
+    pressed(time) {
+      if (takesPress(game, time)) sounds.play('press');
+    },
+    held(event, from) {
+      if (game.name === 'playing') input.hold(event, from);
+    },
+  });
   let game = startLoading(save.level);
   let timer = NEW_TIMER;
   let newBest = false;
+  let hensAre = save.hens;
   let farmer = FARMER_START;
   let hens = startingFlock(game.round.hens, Math.random);
   const surprisesAt = (level: number) => startSurprises({ level, asked, random: Math.random });
@@ -173,27 +215,33 @@ function open(container: HTMLElement) {
     }
     const heard = soundAfter(game, event, next);
     if (heard) sounds.play(heard);
-    if (next.name === 'paused') sounds.stop();
     if (event.type === 'pick' && next.round !== game.round) timer = startTimer(timer);
     if (event.type !== 'pick' && next.round !== game.round) {
       farmer = FARMER_START;
+      hensAre = save.hens;
       hens = startingFlock(next.round.hens, Math.random);
       surprises = surprisesAt(next.level);
       view.light(lightOf(next.level));
+      sounds.setSky(lightOf(next.level).sky);
       view.reset();
+      input.letGo();
       timer = NEW_TIMER;
       newBest = false;
     }
     if (next.name === 'won' && game.name !== 'won') {
-      const { bests } = readSave(storage, save);
+      const bests = bestsOf(readSave(storage, save), hensAre);
       const kept = keepBest(bests, next.level, timer.milliseconds);
       newBest = kept.isNew;
-      adopt(keepWin(storage, save, levelReached(next), kept.bests));
+      adopt(keepWin(storage, save, levelReached(next), kept.bests, hensAre));
     }
-    if (event.type === 'restart' && next !== game) keep({ level: next.level });
-    if ((next.name === 'paused') !== (game.name === 'paused')) input.forget();
+    if (event.type === 'restart' && next !== game) keep({});
     if (next.name === 'loading' && game.name === 'loadFailed') load();
-    if (next.name === 'playing' && game.name === 'loading') input.unuse();
+    const comesFromHome = next.name === 'playing' && game.name === 'home';
+    const pauses = (next.name === 'paused') !== (game.name === 'paused');
+    if (comesFromHome || pauses) input.forget();
+    if (event.type === 'loaded') sounds.setSky(lightOf(next.level).sky);
+    if (pauses) sounds.setPaused(next.name === 'paused');
+    if (pauses && next.name === 'paused') sounds.stop();
     game = next;
   };
   const load = () =>
@@ -210,9 +258,14 @@ function open(container: HTMLElement) {
       },
     );
   const seen = () => hens.map((hen) => asSeen(view, hen));
+  const pauseOrGoOn = (time: number) =>
+    dispatch(game.name === 'paused' ? { type: 'press', time } : { type: 'pause' });
   const input = createInput(container, {
-    pause(time) {
-      dispatch(game.name === 'paused' ? { type: 'press', time } : { type: 'pause' });
+    pause: pauseOrGoOn,
+    escape(time) {
+      const type = escapeMeans(game);
+      if (type === 'home') goHome(time);
+      else choose({ type, time });
     },
     sound: toggleSound,
     space(time) {
@@ -231,20 +284,26 @@ function open(container: HTMLElement) {
     },
   });
   const show = () => {
-    const rings = marks(game.round, ringedHen(onGround(farmer), seen())?.id);
+    const near = game.name === 'home' ? null : ringedHen(onGround(farmer), seen());
+    const rings = marks(game.round, near?.id);
     if (game.name !== 'loading' && game.name !== 'loadFailed') {
       view.draw(farmer, hens, rings, surprises.going, wind());
     }
-    const clock = { milliseconds: timer.milliseconds, best: save.bests[game.level], newBest };
-    hud.show(game, !input.used(), clock, save.sound);
+    const best = bestsOf(save, hensAre)[game.level];
+    const clock = { milliseconds: timer.milliseconds, best, newBest };
+    hud.show(game, !timer.started, clock, save.sound);
+    menus.show(game, save, clock);
     report(() => ({
       name: NAMES[game.name],
+      panel: game.panel,
       level: game.level,
+      hensAre,
       picked: game.round.picked,
       rings,
       quality: quality.picture,
       soundOn: save.sound,
       lastSound: sounds.last(),
+      ...sounds.heard(),
       ...clock,
       ...measure(view, container, farmer, hens),
       sky: view.lit().sky,
@@ -255,8 +314,8 @@ function open(container: HTMLElement) {
     }));
   };
   document.addEventListener('visibilitychange', () => {
+    sounds.setHidden(document.hidden);
     if (!document.hidden) return;
-    sounds.stop();
     dispatch({ type: 'pause' });
     last = undefined;
     show();
@@ -280,11 +339,11 @@ function open(container: HTMLElement) {
       const stepped = stepSurprises(surprises, round, step, Math.random);
       surprises = stepped.surprises;
       if (stepped.sound) sounds.play(stepped.sound);
-      for (const scare of stepped.scares) hens = frighten(hens, scare, Math.random);
-      if (over) continue;
+      for (const scare of stepped.scares) hens = frighten(hens, scare, Math.random, hensAre);
+      if (over && game.name !== 'home') continue;
       timer = runTimer(timer, step);
-      farmer = move(farmer, hens, input, view, step);
-      hens = stepFlock(hens, farmer, step, Math.random);
+      if (!over) farmer = move(farmer, hens, input, view, step);
+      hens = stepFlock(hens, farmer, step, Math.random, hensAre);
     }
     last = now;
     show();

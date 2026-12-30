@@ -7,12 +7,14 @@ import {
 import { SAVE_KEY } from '../../../src/logic/hens/save';
 import { watchForProblems } from '../support';
 import {
+  atHome,
   evidence,
   expectReadable,
   loaded,
   nextFrames,
   open,
   pickByPointer,
+  playButton,
   state,
   walkUpAndTap,
   skipDrawing,
@@ -56,13 +58,15 @@ test.beforeEach(async ({ page }) => {
   if (!process.env.EVIDENCE_DIR) await skipDrawing(page);
 });
 
-test('a win is kept, so a reload starts at the next level', async ({ page }) => {
+test('a win is kept, so after a reload home offers the next level', async ({ page }) => {
   test.slow();
   const problems = watchForProblems(page);
   await open(page);
   await winLevel1(page);
-  await expect(page.getByText('Tap or space for level 2')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Next level' })).toBeVisible();
   await page.reload();
+  await atHome(page);
+  await expect(playButton(page)).toHaveText('Play level 2');
   await loaded(page);
   await expect.poll(() => now(page)).toEqual(playing(2, 6));
   expect(problems).toEqual([]);

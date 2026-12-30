@@ -5,9 +5,9 @@ export type Mode = 'walk' | 'stand' | 'peck';
 
 export const NEXT_MODE: Record<Mode, Mode> = { walk: 'peck', peck: 'stand', stand: 'walk' };
 
-type Span = readonly [shortest: number, longest: number];
+export type Span = readonly [shortest: number, longest: number];
 
-const within = ([shortest, longest]: Span, random: () => number) =>
+export const within = ([shortest, longest]: Span, random: () => number) =>
   shortest + random() * (longest - shortest);
 
 export function modeSeconds(kind: Kind, mode: Mode, random: () => number): number {

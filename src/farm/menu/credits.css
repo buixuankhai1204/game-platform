@@ -1,0 +1,34 @@
+#credits ul {
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px 32px;
+  line-height: 1.25;
+  list-style: none;
+}
+
+#credits li {
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+#credits small {
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+
+#credits li:last-child {
+  padding-top: 10px;
+  border-top: 2px dashed var(--paper-edge);
+  font-size: 15px;
+}
+
+@media not all and (max-aspect-ratio: 1/1) {
+  #credits ul {
+    grid-template-columns: auto auto;
+  }
+
+  #credits li:last-child {
+    grid-column: 1 / -1;
+  }
+}

@@ -3,6 +3,7 @@ import { SAVE_KEY } from '../../../src/logic/hens/save';
 import type { SurpriseKind } from '../../../src/logic/hens/surprises';
 import { watchForProblems } from '../support';
 import {
+  keepCalmHens,
   evidence,
   frameTakes,
   loaded,
@@ -17,7 +18,7 @@ const PHONE = { width: 375, height: 667 };
 const WIDE = { width: 1440, height: 900 };
 const NIGHT = 3;
 const CROWDED_EVENING = 26;
-const STEP_SECONDS = 0.3;
+const STEP_SECONDS = 0.1;
 const FAST_MS = 50;
 const DRAWN_WITHIN_MS = 120_000;
 
@@ -73,6 +74,7 @@ for (const kind of ['stone', 'gust', 'bird'] satisfies SurpriseKind[]) {
       await countPrograms(page);
       await skipDrawing(page);
       await page.setViewportSize(PHONE);
+      await keepCalmHens(page);
       await page.goto(`/?quality=${quality}&surprise=${kind}`);
       await loaded(page);
       expect((await state(page)).sky).toBe('night');
@@ -93,6 +95,7 @@ test('the wind is stronger in a gust than before it, and calm again after', asyn
   await ownFrameClock(page);
   await skipDrawing(page);
   await page.setViewportSize(PHONE);
+  await keepCalmHens(page);
   await page.goto('/?quality=lighter&surprise=gust');
   await loaded(page);
   const strongest = page.evaluate(
@@ -154,10 +157,9 @@ test.describe('pictures', () => {
     await keepLevel(page, level);
     await drawWhenAsked(page);
     await page.setViewportSize(size);
+    await keepCalmHens(page);
     await page.goto(address);
-    await expect
-      .poll(async () => (await state(page)).name, { timeout: DRAWN_WITHIN_MS })
-      .toBe('Playing');
+    await loaded(page, DRAWN_WITHIN_MS);
     await drawing(page, false);
     await startTimer(page);
   }
@@ -170,11 +172,6 @@ test.describe('pictures', () => {
     ['gust-coming-0.95-375', 'gust', 'full', PHONE, CROWDED_EVENING, 0.95],
     ['gust-coming-0.7-lighter-375', 'gust', 'lighter', PHONE, CROWDED_EVENING, 0.7],
     ['gust-coming-0.95-lighter-375', 'gust', 'lighter', PHONE, CROWDED_EVENING, 0.95],
-    ['bird-wide', 'bird', 'full', WIDE, 1, 1.6],
-    ['bird-375', 'bird', 'full', PHONE, 1, 1.6],
-    ['bird-evening-375', 'bird', 'full', PHONE, 2, 1.6],
-    ['bird-night-375', 'bird', 'full', PHONE, NIGHT, 1.6],
-    ['bird-lighter-375', 'bird', 'lighter', PHONE, 1, 1.6],
   ] as const) {
     test(`pictures ${name}`, async ({ page }) => {
       const problems = watchForProblems(page);
@@ -185,25 +182,87 @@ test.describe('pictures', () => {
     });
   }
 
-  test('pictures of the bird step by step', async ({ page }) => {
-    const problems = watchForProblems(page);
-    await openDrawn(page, '/?quality=full&surprise=bird', 1, { width: 1920, height: 1200 });
-    const pictures: string[] = [];
-    for (let step = 1; step <= 8; step++) {
-      const seconds = 0.3 + step * STEP_SECONDS;
-      await drawnAt(page, seconds);
-      const { x, y } = (await state(page)).surprise!.bird!.screen;
-      const clip = { x: Math.max(x - 120, 0), y: Math.max(y - 120, 0), width: 240, height: 240 };
-      const image = (await page.screenshot({ clip })).toString('base64');
-      pictures.push(
-        `<div><img src="data:image/png;base64,${image}" width="300" style="display:block">${step}: ${seconds.toFixed(1)} s</div>`,
-      );
-    }
-    expect(problems).toEqual([]);
-    await page.setViewportSize({ width: 1200, height: 640 });
-    await page.setContent(
-      `<body style="margin:0;display:grid;grid-template-columns:repeat(4,300px);font:16px sans-serif">${pictures.join('')}</body>`,
+  type Moment = 'glides' | 'drops' | 'lowest' | 'climbs';
+
+  const eagleDrawnWhenIt = async (page: Page, moment: Moment) => {
+    await drawing(page, false);
+    await frameTakes(page, 1000 / 60);
+    await page.waitForFunction(
+      (wanted) => {
+        const { surprise }: FarmState = JSON.parse(document.body.dataset.state!);
+        if (!surprise?.bird) return false;
+        const seen = window as unknown as { lowest?: number };
+        const height = surprise.bird.y;
+        const { x, y } = surprise.bird.screen;
+        const rising = height > (seen.lowest ?? Infinity);
+        seen.lowest = Math.min(height, seen.lowest ?? Infinity);
+        const there = {
+          glides: x > 60 && x < innerWidth - 60 && y > 120 && y < innerHeight - 60,
+          drops: !rising && height < 3.6,
+          lowest: rising,
+          climbs: rising && height > 3,
+        }[wanted];
+        if (there) Object.assign(window, { frameMs: 0 });
+        return there;
+      },
+      moment,
+      { polling: 'raf' },
     );
-    await evidence(page, 'bird-steps');
-  });
+    await drawing(page, true);
+    await nextFrames(page);
+  };
+
+  for (const [name, moment, quality, size, level] of [
+    ['eagle-glides', 'glides', 'full', WIDE, 1],
+    ['eagle-drops', 'drops', 'full', WIDE, 1],
+    ['eagle-lowest', 'lowest', 'full', WIDE, 1],
+    ['eagle-climbs', 'climbs', 'full', WIDE, 1],
+    ['eagle-375', 'lowest', 'full', PHONE, 1],
+    ['eagle-lighter-375', 'lowest', 'lighter', PHONE, 1],
+    ['eagle-evening-crowd-375', 'lowest', 'full', PHONE, CROWDED_EVENING],
+    ['eagle-night-375', 'lowest', 'full', PHONE, NIGHT],
+  ] as const) {
+    test(`pictures ${name}`, async ({ page }) => {
+      const problems = watchForProblems(page);
+      await openDrawn(page, `/?quality=${quality}&surprise=bird`, level, size);
+      await eagleDrawnWhenIt(page, moment);
+      await evidence(page, name);
+      expect(problems).toEqual([]);
+    });
+  }
+
+  for (const [name, size, around] of [
+    ['eagle-steps', WIDE, 80],
+    ['eagle-steps-375', PHONE, 50],
+  ] as const) {
+    test(`pictures ${name}`, async ({ page }) => {
+      const problems = watchForProblems(page);
+      await openDrawn(page, '/?quality=full&surprise=bird', 1, size);
+      const pictures: string[] = [];
+      for (let seconds = 0.1; seconds < 2.9; seconds += STEP_SECONDS) {
+        await drawnAt(page, seconds);
+        const { surprise } = await state(page);
+        if (!surprise?.bird) break;
+        const { x, y } = surprise.bird.screen;
+        const kept = (at: number, most: number) =>
+          Math.min(Math.max(at - around, 0), most - 2 * around);
+        const clip = {
+          x: kept(x, size.width),
+          y: kept(y, size.height),
+          width: 2 * around,
+          height: 2 * around,
+        };
+        const image = (await page.screenshot({ clip })).toString('base64');
+        pictures.push(
+          `<div><img src="data:image/png;base64,${image}" width="240" style="display:block">${pictures.length + 1}: ${surprise.seconds.toFixed(2)} s</div>`,
+        );
+      }
+      expect(problems).toEqual([]);
+      await page.setViewportSize({ width: 1680, height: 1040 });
+      await page.setContent(
+        `<body style="margin:0;display:grid;grid-template-columns:repeat(7,240px);font:16px sans-serif">${pictures.join('')}</body>`,
+      );
+      await evidence(page, name);
+    });
+  }
 });

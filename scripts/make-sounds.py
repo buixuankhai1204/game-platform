@@ -70,6 +70,35 @@ def wind(seconds, calm, strong, noise):
     return samples
 
 
+def scream(seconds, high, low, noise):
+    samples, phase, rough = [], 0.0, 0.0
+    count = int(seconds * RATE)
+    for i in range(count):
+        along, time = i / count, i / RATE
+        pitch = high * (low / high) ** (along ** 1.3) * min(1, 0.8 + 0.2 * time / 0.05)
+        rough += 0.06 * (noise.uniform(-1, 1) - rough)
+        phase += 2 * math.pi * pitch * (1 + 0.12 * rough) / RATE
+        tone = math.sin(phase) + 0.45 * math.sin(2 * phase + 0.6) + 0.2 * math.sin(3 * phase)
+        rasp = 1 - (0.25 + 0.3 * along) * (0.5 + 0.5 * math.sin(2 * math.pi * 83 * time + 9 * rough))
+        breath = 0.22 * noise.uniform(-1, 1)
+        envelope = min(1, time / 0.03) * min(1, (1 - along) / 0.4) ** 1.3
+        samples.append(envelope * rasp * (tone + breath))
+    return samples
+
+
+def wing_beat(seconds, noise):
+    samples, low, band = [], 0.0, 0.0
+    count = int(seconds * RATE)
+    for i in range(count):
+        along = i / count
+        stroke = math.sin(math.pi * along ** 0.6) ** 2
+        cutoff = 2 * math.sin(math.pi * (80 + 130 * stroke) / RATE)
+        low += cutoff * band
+        band += cutoff * (noise.uniform(-1, 1) - low - 0.7 * band)
+        samples.append(stroke * (low + 0.4 * band))
+    return samples
+
+
 def mix(seconds, peak, parts):
     total = [0.0] * int(seconds * RATE)
     for start, loudness, samples in parts:
@@ -105,12 +134,19 @@ def lose():
 
 def stone():
     noise = random.Random(4)
-    return mix(0.84, 0.7, [
+    return mix(1.32, 0.7, [
         (0.0, 1.0, thud(0.26, noise)),
-        (0.2, 0.6, voice(0.1, (520, 800, 450), 0.35, 0.6, noise)),
-        (0.34, 0.75, voice(0.12, (600, 930, 480), 0.4, 0.6, noise)),
-        (0.45, 0.5, voice(0.1, (480, 740, 420), 0.35, 0.6, noise)),
-        (0.58, 0.8, voice(0.24, (620, 980, 430), 0.45, 0.7, noise)),
+        (0.2, 0.45, voice(0.1, (470, 740, 400), 0.35, 0.4, noise)),
+        (0.29, 0.6, voice(0.14, (560, 900, 440), 0.45, 0.4, noise)),
+        (0.38, 0.4, voice(0.1, (420, 650, 360), 0.35, 0.4, noise)),
+        (0.46, 0.65, voice(0.22, (520, 860, 380), 0.5, 0.4, noise)),
+        (0.56, 0.4, voice(0.11, (620, 980, 480), 0.4, 0.4, noise)),
+        (0.65, 0.4, voice(0.1, (440, 690, 370), 0.35, 0.4, noise)),
+        (0.72, 0.7, voice(0.32, (580, 980, 370), 0.55, 0.45, noise)),
+        (0.84, 0.4, voice(0.12, (490, 760, 400), 0.4, 0.4, noise)),
+        (0.95, 0.4, voice(0.1, (640, 1010, 500), 0.4, 0.4, noise)),
+        (1.02, 0.6, voice(0.29, (500, 840, 340), 0.5, 0.45, noise)),
+        (1.1, 0.3, voice(0.12, (430, 670, 360), 0.35, 0.4, noise)),
     ])
 
 
@@ -120,13 +156,17 @@ def gust():
 
 def bird():
     noise = random.Random(6)
-    return mix(0.84, 0.6, [
-        (0.0, 0.7, voice(0.2, (1900, 2350, 2000), 0.35, 0.12, noise)),
-        (0.24, 1.0, voice(0.58, (2000, 2400, 1750), 0.45, 0.15, noise)),
+    return mix(1.32, 0.6, [
+        (0.0, 1.0, scream(0.95, 3100, 1650, noise)),
+        (1.0, 0.75, wing_beat(0.32, noise)),
     ])
 
 
-SOUNDS = {"pick": pick, "win": win, "lose": lose, "stone": stone, "gust": gust, "bird": bird}
+def press():
+    return mix(0.12, 0.55, [(0.0, 1.0, wood(0.12, 392.0))])
+
+
+SOUNDS = {"pick": pick, "win": win, "lose": lose, "stone": stone, "gust": gust, "bird": bird, "press": press}
 
 
 def write(path, samples):
