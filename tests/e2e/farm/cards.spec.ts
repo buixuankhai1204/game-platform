@@ -21,6 +21,7 @@ import {
   state,
   walkByKeys,
   walkUpAndTap,
+  writeWide,
 } from './support';
 
 const PHONE = { width: 375, height: 667 };
@@ -338,7 +339,7 @@ const roomBesideLongest = (page: Page, title: string) =>
         one.checkVisibility({ visibilityProperty: true }),
       );
       const ends = written.map((one) => one.getBoundingClientRect().right);
-      const whole = card.left >= 0 && card.right <= at('#buttons').getBoundingClientRect().left;
+      const whole = card.left >= 0 && card.right <= at('#sound').getBoundingClientRect().left;
       return { whole, room: card.left - Math.max(0, ...ends) };
     },
     { ...LONGEST, '#result-card h2': title },
@@ -383,7 +384,7 @@ async function expectWhole(page: Page, name: string, buttons: number) {
       }
       await nextFrames(page);
     }
-    const others = wide ? '#bar span:visible, #buttons button' : '#buttons button';
+    const others = wide ? '#bar span:visible, #buttons button:visible' : '#buttons button:visible';
     for (const other of await page.locator(others).all()) {
       const box = (await other.boundingBox())!;
       const beside = box.x + box.width <= outer.x || box.x >= outer.x + outer.width;
@@ -392,24 +393,28 @@ async function expectWhole(page: Page, name: string, buttons: number) {
   }
 }
 
-test('both cards are whole in every window, and a result covers no hen', async ({ page }) => {
-  test.slow();
-  const problems = watchForProblems(page);
-  await open(page);
-  await pause(page);
-  await expectWhole(page, 'Paused', 4);
-  await page.setViewportSize(PHONE);
-  await page.keyboard.press('p');
-  await win(page);
-  await expectWhole(page, 'Result', 2);
-  await page.setViewportSize(PHONE);
-  await wait(page, ROUND_OVER_WAIT_SECONDS);
-  await page.keyboard.press('Space');
-  await expectNamed(page, 'Playing');
-  await lose(page);
-  await expectWhole(page, 'Result', 2);
-  expect(problems).toEqual([]);
-});
+for (const letters of ['its own', 'wide'])
+  test(`both cards in ${letters} letters are whole in every window, and a result covers no hen`, async ({
+    page,
+  }) => {
+    test.slow();
+    const problems = watchForProblems(page);
+    await open(page);
+    if (letters === 'wide') await writeWide(page);
+    await pause(page);
+    await expectWhole(page, 'Paused', 4);
+    await page.setViewportSize(PHONE);
+    await page.keyboard.press('p');
+    await win(page);
+    await expectWhole(page, 'Result', 2);
+    await page.setViewportSize(PHONE);
+    await wait(page, ROUND_OVER_WAIT_SECONDS);
+    await page.keyboard.press('Space');
+    await expectNamed(page, 'Playing');
+    await lose(page);
+    await expectWhole(page, 'Result', 2);
+    expect(problems).toEqual([]);
+  });
 
 test('a hold right after Go on walks once the double press is ruled out, and picks nothing', async ({
   page,
