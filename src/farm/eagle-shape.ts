@@ -99,7 +99,7 @@ const SHOULDER: [number, number] = [0.055, 0.095];
 const BONES = { arm: 0.14, forearm: 0.215, hand: 0.13 };
 const JOINTS = { elbow: 0.3, wrist: 0.72 };
 const FRONT = { root: 0.075, wrist: 0.032, tip: 0.024 };
-const PRIMARIES = [0.27, 0.285, 0.305, 0.335, 0.365, 0.395, 0.41, 0.4, 0.365, 0.29];
+const PRIMARIES = [0.27, 0.287, 0.312, 0.35, 0.39, 0.43, 0.45, 0.435, 0.395, 0.31];
 const SECONDARIES = 17;
 const TAIL = { count: 12, long: 0.295, wide: 0.058, closed: 5, spread: 38, foot: -0.185 };
 const NECK = { from: 0.1, to: 0.21, pivot: 0.13 };
@@ -109,16 +109,16 @@ const BEND_STEPS = 48;
 const BEND_REACH = 1.1;
 
 const COLOURS = {
-  back: new Color(0x4a3120),
+  back: new Color(0x533825),
   shoulder: new Color(0x5a3d27),
-  covert: new Color(0x76542f),
-  greater: new Color(0x4b3423),
-  secondary: new Color(0x46352a),
-  primary: new Color(0x3a2b20),
-  tip: new Color(0x1f1712),
-  tail: new Color(0x5b493b),
+  covert: new Color(0x6d4d2d),
+  greater: new Color(0x563c28),
+  secondary: new Color(0x54402f),
+  primary: new Color(0x47352a),
+  tip: new Color(0x271c15),
+  tail: new Color(0x68533f),
   nape: new Color(0xa87840),
-  crown: new Color(0x7d5530),
+  crown: new Color(0x6b4727),
   beak: new Color(0x25231f),
   cere: new Color(0xd9a520),
   foot: new Color(0xd8a118),
@@ -261,7 +261,7 @@ function frontEdge(s: number, wing: Wing): [number, number] {
 
 function wingSkin(top: boolean): Sheet<Wing> {
   const cover = (s: number) => lerp(0.075, 0.06, s);
-  const thick = (s: number) => (top ? lerp(0.044, 0.013, s ** 0.8) : -lerp(0.03, 0.004, s ** 0.8));
+  const thick = (s: number) => (top ? lerp(0.044, 0.004, s ** 0.8) : -lerp(0.03, 0.004, s ** 0.8));
   return {
     down: 24,
     across: top ? 7 : 3,
@@ -271,14 +271,19 @@ function wingSkin(top: boolean): Sheet<Wing> {
       const rear = step(boneAt(s, wing), featherWay(s, wing), cover(s));
       const [x, z] = mix(front, rear, back);
       const bulge = Math.sqrt(back) * (1 - back) * 2.4;
-      return [x, thick(s) * bulge + (top ? 0.0135 : -0.006) * smoothstep(back, 0, 0.12), z];
+      return [
+        x,
+        thick(s) * bulge +
+          (top ? 0.0135 - 0.006 * s : -0.006 * (1 - s)) * smoothstep(back, 0, 0.35),
+        z,
+      ];
     },
     look(s, side) {
       const back = top ? (1 + side) / 2 : (1 - side) / 2;
       const color = COLOURS.back.clone().lerp(COLOURS.shoulder, smoothstep(back, 0, 0.4));
       color.lerp(COLOURS.covert, smoothstep(s, 0.05, 0.3) * smoothstep(back, 0.2, 0.9));
       color.lerp(COLOURS.greater, smoothstep(s, 0.68, 0.95));
-      return [color, CELL.plumage + 0.02 + s * 0.46, 0.02 + back * 0.5];
+      return [mottled(color, s * 5 + back, 0.7), CELL.plumage + 0.02 + s * 0.46, 0.02 + back * 0.5];
     },
   };
 }
@@ -321,9 +326,9 @@ function wingSheets(): Sheet<Wing>[] {
       return wingFeather(s, {
         long: lerp(0.13, 0.115, t),
         wide: 0.046,
-        height: 0.0095 - t * 0.002,
+        height: 0.0095 - t * 0.005,
         color: mottled(greater.clone().lerp(primary, smoothstep(s, 0.72, 0.95) * 0.7), t, 0.3),
-        tip: mottled(greater, t, 0.3),
+        tip: mottled(greater, t, 0.5),
         cell: CELL.plain,
         rows: 4,
       });
@@ -333,9 +338,13 @@ function wingSheets(): Sheet<Wing>[] {
       return wingFeather(s, {
         long: lerp(0.098, 0.075, t),
         wide: 0.044,
-        height: 0.0125 - t * 0.001,
-        color: mottled(covert.clone().lerp(greater, smoothstep(s, 0.6, 0.9)), t, 0.4),
-        tip: mottled(covert.clone().lerp(greater, 0.6), t, 0.4),
+        height: 0.0125 - t * 0.006,
+        color: mottled(
+          covert.clone().lerp(greater, lerp(0.35, 1, smoothstep(s, 0.6, 0.9))),
+          t,
+          0.7,
+        ),
+        tip: mottled(greater, t, 0.7),
         cell: CELL.plain,
         rows: 4,
       });
@@ -419,9 +428,9 @@ function bodyShape(): BufferGeometry {
       loft(
         [
           [0.013, 0.292, 0.006, 0.008],
-          [0.018, 0.278, 0.022, 0.022],
-          [0.022, 0.25, 0.034, 0.03],
-          [0.02, 0.215, 0.04, 0.036],
+          [0.019, 0.28, 0.0225, 0.022],
+          [0.023, 0.255, 0.0355, 0.0305],
+          [0.02, 0.218, 0.0375, 0.034],
           [0.013, 0.175, 0.054, 0.046],
           [0.004, 0.12, 0.08, 0.062],
           [-0.004, 0.04, 0.092, 0.072],
@@ -430,12 +439,13 @@ function bodyShape(): BufferGeometry {
           [0.002, -0.215, 0.03, 0.016],
           [0.002, -0.24, 0.004, 0.004],
         ],
-        ({ y, z }) =>
+        ({ x, y, z }) =>
           back
             .clone()
             .lerp(shoulder, smoothstep(-z, 0.02, 0.16))
-            .lerp(nape, smoothstep(z, 0.12, 0.19) * smoothstep(y, -0.01, 0.03))
-            .lerp(crown, smoothstep(z, 0.235, 0.275)),
+            .lerp(nape, smoothstep(z, 0.11, 0.2) * smoothstep(y, -0.01, 0.03))
+            .lerp(crown, smoothstep(z, 0.225, 0.265))
+            .multiplyScalar(1 + 0.5 * (grain(x * 40, z * 9) - 0.5)),
         [1, 1.7],
         18,
       ),
@@ -644,7 +654,7 @@ function plumage(u: number, v: number) {
   const row = Math.floor(v * rows);
   const own = scale(row);
   const { x, y, id } = own.y >= 0 ? own : scale(row - 1);
-  const tint = 0.3 * (grain(id * 0.13, row * 0.37) - 0.5);
+  const tint = 0.42 * (grain(id * 0.13, row * 0.37) - 0.5);
   const barb = 0.03 * Math.sin((Math.abs(x) * 7 - y * 9) * 3);
   return 0.8 + tint + barb - 0.34 * Math.exp(-y * 4) + 0.1 * smoothstep(y, 0.5, 1.4);
 }
@@ -672,7 +682,107 @@ export function eagleMaterial() {
     bumpMap: map,
     bumpScale: 0.8,
     roughness: 0.82,
-    emissive: 0x0b0806,
+    emissive: 0x1a130d,
     side: DoubleSide,
   });
+}
+
+type Track = readonly (readonly [along: number, value: number])[];
+
+const FLIGHT = {
+  drawn: [
+    [0.2, 0],
+    [0.3, 0.72],
+    [0.39, 1],
+    [0.49, -0.75],
+    [0.55, -0.9],
+    [0.62, -0.15],
+    [0.8, 0],
+  ],
+  raised: [
+    [0.2, 6],
+    [0.3, 12],
+    [0.39, 3],
+    [0.49, 16],
+    [0.55, 34],
+    [0.6, 7],
+    [0.8, 6],
+  ],
+  twist: [
+    [0.4, 1],
+    [0.48, 11],
+    [0.55, 3],
+    [0.62, 1],
+  ],
+  curl: [
+    [0.2, 0.22],
+    [0.33, 0.05],
+    [0.42, 0.05],
+    [0.5, 0.5],
+    [0.62, 0.25],
+  ],
+  tail: [
+    [0.2, 0.4],
+    [0.3, 0],
+    [0.42, 0],
+    [0.5, 1],
+    [0.56, 0.9],
+    [0.66, 0.4],
+    [0.85, 0.35],
+  ],
+  tailDown: [
+    [0.42, 0],
+    [0.5, 22],
+    [0.62, 4],
+    [0.8, 0],
+  ],
+  feet: [
+    [0.4, 0],
+    [0.49, 1],
+    [0.54, 1],
+    [0.64, 0],
+  ],
+  tilt: [
+    [0.2, 0],
+    [0.33, -28],
+    [0.41, -22],
+    [0.5, 26],
+    [0.56, 24],
+    [0.72, 14],
+    [0.86, 0],
+  ],
+} satisfies Record<string, Track>;
+
+const BEATS = { from: 0.55, to: 0.75, count: 2, up: 29, easing: 0.05 };
+
+function tracked(track: Track, along: number): number {
+  const next = track.findIndex(([until]) => until > along);
+  if (next === 0) return track[0]![1];
+  if (next < 0) return track.at(-1)![1];
+  const [[since, from], [until, to]] = [track[next - 1]!, track[next]!];
+  return lerp(from, to, smoothstep(along, since, until));
+}
+
+export function eaglePose(along: number, seconds: number): EaglePose {
+  const { from, to, count, up, easing } = BEATS;
+  const force = smoothstep(along, from, from + easing) * (1 - smoothstep(along, to - easing, to));
+  const turn = (2 * Math.PI * count * (along - from)) / (to - from);
+  const [height, downwards] = [force * Math.cos(turn), force * Math.sin(turn)];
+  const folding = Math.max(-downwards, 0);
+  const wave = (perSecond: number, late = 0) => Math.sin(seconds * perSecond + late);
+  const calm = 1 - force;
+  const at = (key: keyof typeof FLIGHT) => tracked(FLIGHT[key], along);
+  return {
+    drawn: at('drawn') + 0.42 * folding + 0.04 * wave(2.3),
+    raised: at('raised') + up * height + 1.5 * calm * wave(3.1),
+    hand: 4 + (downwards > 0 ? 14 : 30) * downwards + 2.5 * calm * wave(4.3, 1),
+    twist: at('twist') - 9 * downwards + 1.5 * wave(2.7, 2),
+    curl: at('curl') + 0.3 * downwards + 0.05 * wave(5.1),
+    tail: clamp(at('tail') + 0.08 * wave(2.9, 1), 0, 1),
+    tailDown: at('tailDown') - 4 * height + 2 * wave(3.7),
+    feet: at('feet'),
+    tilt: at('tilt') + 3 * downwards,
+    bank: (6 * wave(1.9) + 2 * wave(4.1, 1)) * calm,
+    gaze: 16 * wave(2.1, 2) * (1 - smoothstep(along, 0.2, 0.3)) + 4 * wave(3.3),
+  };
 }
