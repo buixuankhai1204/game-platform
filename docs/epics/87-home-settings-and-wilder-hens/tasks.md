@@ -386,3 +386,5 @@ takes at most a second: split it by seed, count of hens and temper.
   as many with both (wild about 130 a minute, 65 before T16): a known price of the fix, left as a minor finding.
 - 2026-12-30: the user heard two recordings and chose the softer tune: the tune is turned down by about 4 dB, the
   Music slider still starts at 5.
+- 2026-12-30: the pause button in the bar goes on with the round while paused and shows a play sign then (T12). Before,
+  it did nothing while paused. The flow in design.md says so now. No requirement changed.

@@ -30,7 +30,7 @@ stateDiagram-v2
     Home --> Home: open or close levels, settings, how to play, credits (new)
     Home --> Playing: play, or a level chosen (new)
     Playing --> Paused: P, Escape, pause button, tab hidden
-    Paused --> Playing: P, Escape, space, tap, go on
+    Paused --> Playing: P, Escape, space, tap, pause button, go on
     Paused --> Playing: start again, same level (new)
     Paused --> Paused: open or close settings (new)
     Paused --> Home: home (new)
