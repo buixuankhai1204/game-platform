@@ -1,5 +1,6 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { farmyardLoop, type Loop } from '../../../src/farm/farmyard';
+import { tuneLoop } from '../../../src/farm/music';
 
 interface FakeNode {
   kind: string;
@@ -26,6 +27,7 @@ function heardIn({ seconds, ringsOn, draw }: Loop) {
       until: Infinity,
       gain: param(),
       frequency: param(),
+      setPeriodicWave() {},
       connect: (next: unknown) => (node.next = next),
       start: (at: number) => (node.from = at),
       stop: (at: number) => (node.until = at),
@@ -36,6 +38,7 @@ function heardIn({ seconds, ringsOn, draw }: Loop) {
   draw({
     sampleRate: 100,
     destination: speaker,
+    createPeriodicWave: () => ({}),
     createGain: () => add('gain'),
     createBiquadFilter: () => add('filter'),
     createOscillator: () => add('voice'),
@@ -72,4 +75,12 @@ it('draws many chirps by day, few and one cricket in the evening, only crickets 
   expect(evening!.chirps).toBeGreaterThan(0);
   expect(day!.chirps).toBeGreaterThan(evening!.chirps * 2);
   expect(night!.crickets).toBeGreaterThan(1);
+});
+
+it('leaves the dice of the game alone, so that sound changes no round', () => {
+  const dice = vi.spyOn(Math, 'random');
+  const farmyards = (['day', 'evening', 'night'] as const).map((sky) => farmyardLoop(sky));
+  for (const loop of [tuneLoop(), ...farmyards]) heardIn(loop);
+  expect(dice).not.toHaveBeenCalled();
+  dice.mockRestore();
 });

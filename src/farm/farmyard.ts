@@ -1,4 +1,5 @@
 import type { Sky } from '../logic/hens/daylight';
+import { chances } from '../logic/hens/planting';
 import { farmyardOf, type FarmyardSound } from '../logic/hens/tune';
 
 export interface Loop {
@@ -30,6 +31,7 @@ const PULSE = 0.018;
 const PULSE_EVERY = 0.034;
 const BREEZE = { loudness: 0.16, swell: 0.07, hertz: 420 };
 const CURVE_STEPS = 64;
+const BREEZE_SEED = 87;
 
 const trill = (at: number, hertz: number, times: number, loudness: number): Chirp[] =>
   Array.from({ length: times }, (_, i) => ({
@@ -135,7 +137,7 @@ function drawBreeze(context: BaseAudioContext, seconds: number, random: () => nu
   swell.start(0);
 }
 
-export function farmyardLoop(sky: Sky, random: () => number = Math.random): Loop {
+export function farmyardLoop(sky: Sky, random = chances(BREEZE_SEED)): Loop {
   const seconds = SECONDS[sky];
   const drawn: Record<FarmyardSound, (context: BaseAudioContext) => void> = {
     birdsong: (context) => BIRDSONG.forEach((chirp) => drawChirp(context, chirp)),

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Route } from '@playwright/test';
 import { resolve } from 'node:path';
 import { build, type Rolldown } from 'vite';
 import type * as Farmyard from '../../../src/farm/farmyard';
@@ -223,6 +223,39 @@ test('the tune plays from the first press on, softer in a pause, never in a hidd
   await page.keyboard.press('p');
   await pressApart(page, button(page, 'Home'));
   await expectHeard(page, 0.5, 'day');
+  expect(problems).toEqual([]);
+});
+
+test('a press while the farm loads is silent until it has loaded, then all is heard', async ({
+  page,
+}) => {
+  const problems = watchForProblems(page);
+  await skipDrawing(page);
+  await page.addInitScript(() => {
+    const rendered = { loops: 0 };
+    Object.assign(window, { rendered });
+    const { startRendering } = OfflineAudioContext.prototype;
+    OfflineAudioContext.prototype.startRendering = function () {
+      rendered.loops++;
+      return startRendering.call(this);
+    };
+  });
+  const loops = () =>
+    page.evaluate(() => (window as unknown as { rendered: { loops: number } }).rendered.loops);
+  let held: Route | undefined;
+  await page.route('**/sky.hdr', (route) => {
+    held = route;
+  });
+  await page.goto('/?quality=lighter&surprise=none');
+  await expect.poll(() => held).toBeDefined();
+  await expect.poll(async () => (await state(page)).name).toBe('Loading');
+  await page.keyboard.press('ArrowLeft');
+  expect(await loops()).toBe(0);
+  expect(await state(page)).toMatchObject({ name: 'Loading', ...SILENT });
+  await held!.continue();
+  await atHome(page);
+  await expectHeard(page, 0.5, 'day');
+  expect(await loops()).toBe(4);
   expect(problems).toEqual([]);
 });
 
