@@ -300,3 +300,8 @@ takes at most a second: split it by seed, count of hens and temper.
   requirement changed.
 - 2026-12-30: T1 has 632 changed lines, 332 of them tests, and was taken whole: half of it would still pass 400, and
   T6 and T7 wait for it. It adds `src/farm/menu/parts.ts` and changes a line of `src/farm/hud.ts`, both unlisted.
+- 2026-12-30: the review of T2 added the 0.5 metre rule to D5. Calm hens turn aside at the fence at a place that
+  depends on the frame rate, as they do today. R22 keeps them so, and "the same way at any frame rate" of R23 is held
+  for lively, wild and uneasy hens.
+- 2026-12-30: T6 also settles four minor findings of T1, two of them about double taps, and T11 two of T5. T10 adds
+  `src/farm/menu/credits.css`, unlisted.
