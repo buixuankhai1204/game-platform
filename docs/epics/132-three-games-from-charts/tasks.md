@@ -4,13 +4,13 @@
 
 | ID | Title | Area | Kind | Depends on | Wave | Size | Reviewers | Issue |
 |---|---|---|---|---|---|---|---|---|
-| T1 | Let a game add only new files | tooling | tooling | — | 1 | S | — | |
-| T2 | Decide a round of the starter | gameplay | logic | — | 1 | S | — | |
-| T3 | Make the starter playable | gameplay | scene | T1, T2 | 2 | M | game-reviewer | |
-| T4 | Copy the starter into a new game | tooling | tooling | T3 | 3 | S | — | |
-| T5 | Measure which casual games are new and growing | tooling | tooling | — | 1 | M | — | |
-| T6 | Teach the agents about small games and originality | tooling | docs | T1 | 2 | S | — | |
-| T7 | Write the clones command | tooling | docs | T4, T5, T6 | 4 | M | — | |
+| T1 | Let a game add only new files | tooling | tooling | — | 1 | S | — | #134 |
+| T2 | Decide a round of the starter | gameplay | logic | — | 1 | S | — | #135 |
+| T3 | Make the starter playable | gameplay | scene | T1, T2 | 2 | M | game-reviewer | #136 |
+| T4 | Copy the starter into a new game | tooling | tooling | T3 | 3 | S | — | #137 |
+| T5 | Measure which casual games are new and growing | tooling | tooling | — | 1 | M | — | #138 |
+| T6 | Teach the agents about small games and originality | tooling | docs | T1 | 2 | S | — | #139 |
+| T7 | Write the clones command | tooling | docs | T4, T5, T6 | 4 | M | — | #140 |
 
 Kinds: `logic`, `scene`, `level`, `asset`, `tooling`, `docs`. `verifier` and `code-reviewer` always run.
 
