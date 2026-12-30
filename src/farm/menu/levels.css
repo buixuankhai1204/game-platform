@@ -50,9 +50,12 @@
 }
 
 #levels .pages button[aria-disabled='true'] {
+  --edge: var(--paper-edge);
   --edges: inset 0 2px 3px rgb(67 38 15 / 25%);
-  border-color: var(--paper-edge);
   color: var(--ink-soft);
+}
+
+#levels .pages button[aria-disabled='true']::before {
   background: var(--inset);
 }
 

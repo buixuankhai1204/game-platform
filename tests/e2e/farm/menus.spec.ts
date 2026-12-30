@@ -1,5 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
-import { DOUBLE_PRESS_SECONDS } from '../../../src/logic/hens/presses';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   PICK_GAP_SECONDS,
   ROUND_OVER_WAIT_SECONDS,
@@ -62,8 +61,10 @@ const writtenIn = (page: Page, screen: string) =>
     const colours = (css: string) =>
       [...css.matchAll(/rgba?\(([^)]+)\)/g)].map(([, inside]) => inside!.split(', ').map(Number));
     const opaque = (css: string) => colours(css).filter(([, , , share = 1]) => share === 1);
+    const drawnBehind = (one: Element) =>
+      getComputedStyle(one, one.matches('button') ? '::before' : null);
     const groundsOf = (one: Element): number[][] => {
-      const { backgroundImage, backgroundColor } = getComputedStyle(one);
+      const { backgroundImage, backgroundColor } = drawnBehind(one);
       const painted = opaque(backgroundImage);
       if (painted.length > 0) return painted;
       const plain = opaque(backgroundColor);
@@ -98,7 +99,7 @@ const writtenIn = (page: Page, screen: string) =>
       const one = texts.currentNode.parentElement!;
       const range = document.createRange();
       range.selectNodeContents(texts.currentNode);
-      const { color, fontSize, backgroundSize } = getComputedStyle(one);
+      const { color, fontSize } = getComputedStyle(one);
       const holder = one.closest('button, .paper');
       written.push({
         text: texts.currentNode.textContent!,
@@ -108,7 +109,9 @@ const writtenIn = (page: Page, screen: string) =>
         words: edgesOf(range.getBoundingClientRect()),
         within: [edgesOf(one.getBoundingClientRect()), ...(holder ? [contentOf(holder)] : [])],
         zoom: one.currentCSSZoom,
-        knotAtRight: backgroundSize.startsWith('34px') ? one.getBoundingClientRect().right : null,
+        knotAtRight: drawnBehind(one).backgroundSize.startsWith('34px')
+          ? one.getBoundingClientRect().right
+          : null,
       });
     }
     return written;
@@ -342,26 +345,105 @@ test('a new player sees the paper shrink to a single level', async ({ page }) =>
   }
 });
 
-test('a button that sinks under the finger still takes a press on its very edge', async ({
-  page,
-}) => {
-  await openHome(page);
-  const pressEdge = async (name: string, below: number) => {
-    await settled(page);
-    const { x, y, width, height } = (await button(page, name).boundingBox())!;
-    await wait(page, DOUBLE_PRESS_SECONDS);
-    await page.mouse.move(x + width / 2, below < 0 ? y + height + below : y + below);
-    await page.mouse.down();
-    await page.waitForTimeout(100);
-    await page.mouse.up();
-  };
-  await pressEdge('Credits', 1);
-  await expect(page.getByRole('heading', { name: 'Credits' })).toBeVisible();
-  await pressEdge('Back', -1);
-  await playButton(page).press('Enter');
-  await expectNamed(page, 'Playing');
+type Hold = (x: number, y: number) => Promise<void>;
+
+const HELD_MS = 150;
+const INSIDE_PX = 0.5;
+
+async function holdsOf(page: Page): Promise<Hold[]> {
+  const touch = await page.context().newCDPSession(page);
+  return [
+    async (x, y) => {
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.waitForTimeout(HELD_MS);
+      await page.mouse.up();
+    },
+    async (x, y) => {
+      const touchPoints = [{ x, y }];
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints });
+      await page.waitForTimeout(HELD_MS);
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    },
+  ];
+}
+
+async function atBothEdges(
+  page: Page,
+  one: Locator,
+  press: (hold: () => Promise<void>) => unknown,
+) {
+  await settled(page);
+  const { x, y, width, height } = (await one.boundingBox())!;
+  for (const hold of await holdsOf(page)) {
+    for (const edge of [y + INSIDE_PX, y + height - INSIDE_PX]) {
+      await press(() => hold(x + width / 2, edge));
+    }
+  }
+}
+
+async function expectEdgesTaken(page: Page, first: RegExp = /./) {
+  const buttons = page.locator('#menu button:visible').filter({ hasText: first });
+  for (const one of await buttons.all()) {
+    await one.evaluate((pressed) => {
+      pressed.dataset.taken = '0';
+      pressed.addEventListener(
+        'click',
+        (event) => {
+          pressed.dataset.taken = String(Number(pressed.dataset.taken) + 1);
+          event.stopImmediatePropagation();
+        },
+        true,
+      );
+    });
+    let taken = 0;
+    await atBothEdges(page, one, async (hold) => {
+      await hold();
+      await expect.soft(one).toHaveAttribute('data-taken', String(++taken), { timeout: 1000 });
+    });
+  }
+}
+
+test('every button of home and the panels takes a held press on its edges', async ({ page }) => {
+  test.slow();
+  const problems = watchForProblems(page);
+  await openHome(page, { level: 24 });
+  for (const [name, first] of [
+    ['Levels', /^(1|‹|›|Back)$/],
+    ['Settings', /./],
+  ] as const) {
+    await button(page, name).press('Enter');
+    await expectEdgesTaken(page, first);
+    await page.keyboard.press('Escape');
+  }
+  await expectEdgesTaken(page);
+  expect(problems).toEqual([]);
+});
+
+test('every button of the bar and the cards takes a held press on its edges', async ({ page }) => {
+  test.slow();
+  const problems = watchForProblems(page);
+  await open(page);
+  let soundOn = true;
+  await atBothEdges(page, button(page, 'Sound'), async (hold) => {
+    await hold();
+    soundOn = !soundOn;
+    await expect.poll(async () => (await state(page)).soundOn).toBe(soundOn);
+  });
+  await atBothEdges(page, button(page, 'Pause'), async (hold) => {
+    await hold();
+    await expectNamed(page, 'Paused');
+    await page.keyboard.press('p');
+    await expectNamed(page, 'Playing');
+  });
   await page.keyboard.press('p');
   await expect(button(page, 'Go on')).toBeVisible();
-  await pressEdge('Home', 1);
-  await expectNamed(page, 'Home');
+  await expectEdgesTaken(page);
+  await page.keyboard.press('p');
+  await walkUpAndTap(page);
+  await wait(page, PICK_GAP_SECONDS);
+  await walkUpAndTap(page);
+  await expectNamed(page, 'Lost');
+  await expectEdgesTaken(page);
+  expect(problems).toEqual([]);
 });

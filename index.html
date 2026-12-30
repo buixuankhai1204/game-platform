@@ -52,16 +52,7 @@
         display: flex;
         gap: 8px;
       }
-      #pause::before {
-        content: '';
-        display: block;
-        width: 6px;
-        height: 20px;
-        margin: auto;
-        border: solid var(--cream);
-        border-width: 0 6px;
-      }
-      #sound svg {
+      #buttons svg {
         display: block;
         width: 26px;
         height: 26px;
@@ -73,7 +64,7 @@
         stroke-linejoin: round;
         pointer-events: none;
       }
-      #sound .speaker {
+      #buttons .solid {
         fill: var(--cream);
       }
       #sound[aria-pressed='true'] .cross,
@@ -130,10 +121,14 @@
         <span>or hold + tap</span>
       </p>
       <div id="buttons">
-        <button id="pause" type="button" aria-label="Pause"></button>
+        <button id="pause" type="button" aria-label="Pause">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path class="solid" d="M4.5 4h4v16h-4zM15.5 4h4v16h-4z" />
+          </svg>
+        </button>
         <button id="sound" type="button" aria-label="Sound" aria-pressed="true">
           <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path class="speaker" d="M3 9h4l5-4v14l-5-4H3z" />
+            <path class="solid" d="M3 9h4l5-4v14l-5-4H3z" />
             <path class="waves" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />
             <path class="cross" d="m15.5 9 6 6m0-6-6 6" />
           </svg>
