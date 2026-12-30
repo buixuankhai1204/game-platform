@@ -2,11 +2,11 @@
 id: 87-home-settings-and-wilder-hens
 title: Home, Settings and Wilder Hens
 issue: 87
-status: in-review
+status: running
 merge_policy: human
-approved_by:
-approved_at:
-approved_spec_sha:
+approved_by: buixuankhai1204
+approved_at: 2026-12-30T02:23:43Z
+approved_spec_sha: 16201f776f91e56a03b9f219d89b25ddc52e1536
 ---
 
 # Home, Settings and Wilder Hens
