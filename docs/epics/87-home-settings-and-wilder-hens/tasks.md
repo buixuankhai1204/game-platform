@@ -17,7 +17,8 @@
 | T10 | Choose a level, learn to play, name the makers | gameplay | scene | T6, T7 | 3 | M | game-reviewer | #100 |
 | T14 | Build one sound system for tune, farmyard and short sounds | gameplay | scene | T5 | 3 | M | — | #112 |
 | T11 | Play music and farmyard | gameplay | scene | T14, T8, T9 | 4 | M | game-reviewer, asset-reviewer | #99 |
-| T12 | Give every menu its look | gameplay | scene | T10, T11 | 5 | M | game-reviewer | #101 |
+| T15 | Paint the title, buttons, cards and panels | gameplay | scene | T6, T10 | 4 | M | game-reviewer | #114 |
+| T12 | Give every menu its look | gameplay | scene | T15, T8, T11 | 5 | M | game-reviewer | #101 |
 
 Kinds: `logic`, `scene`, `level`, `asset`, `tooling`, `docs`. `verifier` and `code-reviewer` always run.
 
@@ -280,6 +281,25 @@ takes at most a second: split it by seed, count of hens and temper.
 - **Evidence:** none (sound)
 - **Out of scope:** other new sounds
 
+## T15 - Paint the title, buttons, cards and panels
+
+- **Goal:** title, buttons, cards and panels wear one hand-made look, in every menu but settings.
+- **Requirements:** R9, R10, R31 (size)
+- **Flows:** D1, D2
+- **Skill:** none
+- **Files:** `index.html`, `src/farm/hud.ts`, `src/farm/menu/*.ts` and `*.css` but `settings.*` and `menus.ts`,
+  `src/farm/menu/*.svg` (new), `tests/contrast.ts` (new), `tests/unit/farm/menu-colours.test.ts` (new),
+  `tests/e2e/farm/menus.spec.ts` (new), `tests/e2e/farm/cards.spec.ts`, `tests/e2e/farm/pause.spec.ts`
+- **Done when:**
+  - [ ] the Look table holds for name, buttons, cards, panels, home, focus, bar and movement; the loading and
+        failure screens wear it too
+  - [ ] every menu but settings fits the four windows without scrolling, with the sizes and contrast of R10
+  - [ ] on a phone held upright the home screen leaves the farmer and most of the yard in view
+  - [ ] less motion is respected; the download stays within 6 MB
+- **Verify:** `npm run check`, `npm run test:e2e`
+- **Evidence:** none here; T12 adds the tests that draw it
+- **Out of scope:** the settings panel, a whole visit by keyboard and touch, the eagle's tests: T12
+
 ## T12 - Give every menu its look
 
 - **Goal:** all menus look like one finished game in the four windows.
@@ -333,3 +353,5 @@ takes at most a second: split it by seed, count of hens and temper.
   changes `parts.ts` and the home, levels and round specs, all unlisted.
 - 2026-12-30: T11 passed 400 lines before it reached `main.ts` and was split. T14 holds the sound system, T11 the
   calls from the game and `press.wav`. No requirement changed.
+- 2026-12-30: T12 passed 1,000 lines and was split. T15 holds the look of every menu but settings; T12 keeps
+  the settings panel, the whole visits, the evidence and the eagle's tests. No requirement changed.
