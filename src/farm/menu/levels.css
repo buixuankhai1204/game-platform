@@ -1,0 +1,49 @@
+#levels .grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 92px));
+  grid-auto-rows: 56px;
+  gap: 8px;
+}
+
+#levels .grid.paged {
+  grid-template-rows: repeat(4, 56px);
+}
+
+#levels .level {
+  height: 100%;
+  padding: 0;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+#levels .level span {
+  display: block;
+}
+
+#levels .level .best {
+  font-size: 14px;
+}
+
+#levels .pages {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+#levels .pages[hidden] {
+  display: none;
+}
+
+#levels .pages button:disabled {
+  opacity: 0.4;
+}
+
+@media not all and (max-aspect-ratio: 1/1) {
+  #levels .grid {
+    grid-template-columns: repeat(6, minmax(0, 92px));
+  }
+
+  #levels .grid.paged {
+    grid-template-rows: repeat(2, 56px);
+  }
+}
