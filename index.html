@@ -93,14 +93,14 @@
       @media not all and (max-aspect-ratio: 1/1) {
         #hud {
           display: grid;
-          grid-template: 64px / auto 1fr 112px;
+          grid-template: 64px / auto minmax(0, 1fr) 112px;
           align-content: start;
           background: linear-gradient(var(--bar), var(--bar)) top / 100% 64px no-repeat;
         }
         #bar {
           padding-right: 4px;
           background: none;
-          font-size: clamp(14px, 2.5vw, 18px);
+          font-size: clamp(14px, 2.3vw, 18px);
         }
         #hint {
           grid-column: 2;

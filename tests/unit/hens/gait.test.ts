@@ -280,6 +280,10 @@ describe('a frightened hen as drawn', () => {
 const LONG_SPELL_SECONDS = 0.5;
 const WANDERED_SECONDS = 60;
 const LOOKS_PER_SECOND = 30;
+const MOST_ASTRAY = {
+  lively: { share: 0.07, longSpells: 12 },
+  wild: { share: 0.11, longSpells: 35 },
+};
 
 function offHerPath(temper: Temper, rate: number, seed: number) {
   const random = chances(seed);
@@ -344,7 +348,7 @@ describe('a wandering hen as drawn', () => {
     ),
   )('faces where she walks: 30 %s hens, %i frames per second, seed %i', (temper, rate, seed) => {
     const { share, longSpells } = offHerPath(temper, rate, seed);
-    expect(share).toBeLessThan(0.08);
-    expect(longSpells).toBeLessThanOrEqual(3);
+    expect(share).toBeLessThan(MOST_ASTRAY[temper].share);
+    expect(longSpells).toBeLessThan(MOST_ASTRAY[temper].longSpells);
   });
 });

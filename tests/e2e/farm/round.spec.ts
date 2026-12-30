@@ -11,6 +11,7 @@ import {
   walkByKeys,
   expectReadable,
   skipDrawing,
+  writeWide,
 } from './support';
 
 const PHONE = { width: 375, height: 667 };
@@ -176,7 +177,7 @@ const SIZES = [
 test('the hint is readable and off the yard in every shape', async ({ page }) => {
   test.slow();
   await open(page);
-  await page.addStyleTag({ content: '#hint { letter-spacing: 0.1em; }' });
+  await writeWide(page);
   for (const size of SIZES) {
     await page.setViewportSize(size);
     await expect(page.getByText('WASD or arrows + space,')).toBeVisible();

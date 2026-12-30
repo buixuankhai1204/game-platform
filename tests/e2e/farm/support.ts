@@ -309,6 +309,9 @@ export async function pickByPointer(page: Page, id: number) {
   }).toPass();
 }
 
+export const writeWide = (page: Page) =>
+  page.addStyleTag({ content: ":root { --letters: 18px/1.4 Verdana, 'DejaVu Sans' !important; }" });
+
 export async function expectReadable(page: Page) {
   const size = page.viewportSize()!;
   await expect.poll(async () => (await state(page)).width).toBe(size.width);
