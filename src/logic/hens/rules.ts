@@ -24,7 +24,6 @@ export const TURN_AWAY_DISTANCE = 0.9;
 export const FENCE_ROOM = 0.1;
 export const SHY_DISTANCE = 2;
 export const KEEP_APART = 0.7;
-export const HEN_ROOM = 0.5;
 export const FARMER_ROOM = 0.5;
 export const HEADING_HELD_SECONDS = 0.4;
 export const HEADING_KEPT_SECONDS = 0.2;

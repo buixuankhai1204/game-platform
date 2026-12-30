@@ -17,7 +17,6 @@ import {
   HEADING_HELD_SECONDS,
   HEADING_KEPT_SECONDS,
   HEN_LENGTH,
-  HEN_ROOM,
   HEN_SPEEDS,
   KEEP_APART,
   REACH,
@@ -132,6 +131,7 @@ const SIDEWAYS = [1, 2, 3].flatMap((part) => [(part * Math.PI) / 6, (-part * Mat
 const NO_TIME = 1e-9;
 const LOOK_AHEAD = 0.3;
 const PART_EARLY = 0.05;
+const HAIR = 1e-6;
 
 function clear(hen: FlockHen, others: readonly FlockHen[], heading: number): boolean {
   const ahead = {
@@ -244,7 +244,7 @@ function parted(
 function bumps(hen: FlockHen, to: Spot, others: readonly FlockHen[]): boolean {
   return others.some((other) => {
     const gap = apart(to, other);
-    return other.id !== hen.id && gap < HEN_ROOM && gap < apart(hen, other);
+    return other.id !== hen.id && gap < KEEP_APART && gap < apart(hen, other);
   });
 }
 
@@ -260,9 +260,32 @@ function strolled(
   return hen.pace !== undefined && bumps(hen, on, others) ? hen : on;
 }
 
-function momentsAhead(hen: FlockHen, seconds: number): number[] {
+function untilSeen(hen: FlockHen, other: Spot): number {
+  const [x, z] = [Math.sin(hen.heading), Math.cos(hen.heading)];
+  const from = { x: hen.x + x * LOOK_AHEAD - other.x, z: hen.z + z * LOOK_AHEAD - other.z };
+  const nearing = -(from.x * x + from.z * z);
+  const inside = nearing ** 2 - Math.hypot(from.x, from.z) ** 2 + (TURN_AWAY_DISTANCE - HAIR) ** 2;
+  return inside < 0 ? Infinity : nearing - Math.sqrt(inside);
+}
+
+function momentsAhead(hen: FlockHen, others: readonly FlockHen[], seconds: number): number[] {
   if (hen.mode !== 'walk' || hen.turnIn === undefined) return [];
-  return [hen.turnIn, hen.due + seconds, hen.held + seconds].filter((moment) => moment > NO_TIME);
+  const room = roomAhead(hen, hen.heading);
+  const seen = others.filter(({ id }) => id !== hen.id).map((other) => untilSeen(hen, other));
+  const places = [room - LOOK_AHEAD + HAIR, room - HAIR, ...seen];
+  const moments = places.map((distance) => distance / speedOf(hen));
+  return [hen.turnIn, hen.due + seconds, hen.held + seconds, ...moments].filter(
+    (moment) => moment > NO_TIME,
+  );
+}
+
+function offTheFence(hen: FlockHen): FlockHen {
+  if (roomAhead(hen, hen.heading) > 2 * HAIR) return hen;
+  const back = (at: number, edge: number, way: number) =>
+    at * way > 0 && Math.abs(at) + Math.abs(way) * 2 * HAIR >= edge ? -way : way;
+  const x = back(hen.x, EDGE.x, Math.sin(hen.heading));
+  const z = back(hen.z, EDGE.z, Math.cos(hen.heading));
+  return { ...hen, heading: Math.atan2(x, z) };
 }
 
 function changedHerMind(
@@ -274,12 +297,14 @@ function changedHerMind(
   manner: Manner,
 ): FlockHen {
   if (hen.mode !== 'walk' || hen.turnIn === undefined || !manner.onTheWay) return hen;
-  const hungry = hen.due + seconds <= NO_TIME;
-  if (!hungry && hen.turnIn > NO_TIME) return hen;
-  if (hen.held + seconds > NO_TIME || urge(hen, others, farmer) !== undefined) return hen;
-  if (hungry) return begun(hen, 'peck', random, manner);
-  const heading = hen.heading + (random() * 2 - 1) * manner.onTheWay.widestTurn;
-  return detoured(paced({ ...hen, heading }, random, manner), others, random, manner);
+  const held = hen.held + seconds > NO_TIME;
+  if (held || urge(hen, others, farmer) !== undefined) return offTheFence(hen);
+  if (hen.due + seconds <= NO_TIME) return begun(hen, 'peck', random, manner);
+  const swing = () => (random() * 2 - 1) * manner.onTheWay!.widestTurn;
+  const turned =
+    hen.turnIn > NO_TIME ? hen : paced({ ...hen, heading: hen.heading + swing() }, random, manner);
+  const chosen = detoured(turned, others, random, manner);
+  return chosen === turned ? turned : { ...chosen, held: chosen.held - seconds };
 }
 
 function lived(
@@ -291,7 +316,7 @@ function lived(
   manner: Manner,
 ): FlockHen {
   const hen = changedHerMind(before, others, farmer, seconds, random, manner);
-  const spent = Math.min(seconds, hen.left, ...momentsAhead(hen, seconds));
+  const spent = Math.min(seconds, hen.left, ...momentsAhead(hen, others, seconds));
   const walking = hen.mode === 'walk' ? strolled(hen, others, farmer, spent) : hen;
   const turnIn = hen.turnIn === undefined ? undefined : hen.turnIn - spent;
   const after = { ...walking, left: hen.left - spent, turnIn };
@@ -300,7 +325,8 @@ function lived(
   }
   const mode = NEXT_MODE[hen.mode];
   const heading = mode === 'walk' ? roomiestWay(after, random, manner) : after.heading;
-  const due = hen.mode === 'peck' ? secondsUntilPeckIsDue(random) : after.due;
+  const rest = manner.onTheWay ? seconds - spent : 0;
+  const due = hen.mode === 'peck' ? secondsUntilPeckIsDue(random) - rest : after.due;
   const left = lasting(hen, mode, random, manner);
   const begins = { ...after, mode, heading, due, left };
   const next = mode === 'walk' ? paced(begins, random, manner) : begins;
@@ -442,7 +468,7 @@ export function stepFlock(
       const ready = steered(suited(hen, random, manner), hens, farmer, random, manner);
       const aged = { ...ready, due: ready.due - step, held: ready.held - step };
       const after = lived(aged, hens, farmer, step, random, manner);
-      const setsOut = ready.mode !== 'walk' && after.mode === 'walk';
+      const setsOut = !manner.onTheWay && ready.mode !== 'walk' && after.mode === 'walk';
       hens[at] = setsOut ? detoured(after, hens, random, manner) : after;
     });
   }
