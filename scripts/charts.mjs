@@ -47,7 +47,7 @@ function chartIds(data) {
 }
 
 function lookupResults(data) {
-  if (!Array.isArray(data?.results)) throw new Error('no results in the answer');
+  if (!data?.results?.length) throw new Error('no games in the answer');
   return data.results;
 }
 
@@ -118,7 +118,7 @@ function measure(id, readings, today) {
     ageDays,
     countries: listed.map(({ country }) => country),
     bestRank: Math.min(...listed.map(({ ranks }) => ranks.get(id))),
-    ratingsPerDay: Math.round((ratings / Math.max(1, ageDays)) * 10) / 10,
+    ratingsPerDay: ratings / Math.max(1, ageDays),
     genreIds: app.genreIds ?? [],
     summary: [...(app.description ?? '')].slice(0, SUMMARY_LENGTH).join(''),
   };
@@ -141,7 +141,8 @@ export async function scan({ countries, days, limit, known }, today, read) {
     .filter((game) => game && game.ageDays >= 0 && game.ageDays <= days)
     .filter(({ genreIds }) => genreIds.some((genre) => CASUAL_GENRES.includes(genre)))
     .sort(byGrowth)
-    .slice(0, limit);
+    .slice(0, limit)
+    .map((game) => ({ ...game, ratingsPerDay: Math.round(game.ratingsPerDay * 10) / 10 }));
   return {
     games,
     failed: readings.flatMap(({ failed }) => failed),

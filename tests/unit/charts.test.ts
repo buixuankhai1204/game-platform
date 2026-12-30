@@ -29,6 +29,24 @@ it('orders new casual games by countries, then ratings per day, unrated last', a
   expect(await names()).toEqual(['Moss Parade', 'Kettle Tower', 'Paper Comet', 'Lantern Nap']);
 });
 
+it('ranks a game with very few ratings above an unrated one at a better place', async () => {
+  const app = { releaseDate: '2026-09-21T08:00:00Z', genreIds: ['7003'] };
+  const { games } = await scan({ ...options, countries: ['us'] }, today, async (url) =>
+    url.includes('/rss/')
+      ? { feed: { entry: ['1', '2'].map((id) => ({ id: { attributes: { 'im:id': id } } })) } }
+      : {
+          results: [
+            { ...app, trackId: 1 },
+            { ...app, trackId: 2, userRatingCount: 4 },
+          ],
+        },
+  );
+  expect(games.map(({ id, ratingsPerDay }) => [id, ratingsPerDay])).toEqual([
+    ['2', 0],
+    ['1', 0],
+  ]);
+});
+
 it('makes one entry of a game in several charts and adds up its ratings by country', async () => {
   const { games, failed } = await scan(options, today, store());
   expect(failed).toEqual([]);
@@ -76,6 +94,14 @@ it('names a chart or a lookup that failed and goes on with the rest', async () =
 it('names a chart whose answer holds no games', async () => {
   const { failed } = await scan(options, today, async () => ({ feed: {} }));
   expect(failed).toHaveLength(4);
+});
+
+it('names a lookup that knows none of the games in the chart', async () => {
+  const { failed, measured } = await scan(options, today, async (url) =>
+    url.includes('/rss/') ? charts['us 7003'] : { results: [] },
+  );
+  expect(failed.map((reason) => reason.split(':')[0])).toEqual(['lookup us', 'lookup gb']);
+  expect(measured).toBe(false);
 });
 
 it('says nothing was measured when every chart or every lookup fails', async () => {
