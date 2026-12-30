@@ -21,6 +21,8 @@
 | T15 | Paint the title, buttons, cards and panels | gameplay | scene | T6, T10 | 4 | M | game-reviewer | #114 |
 | T12 | Give every menu its look | gameplay | scene | T15, T8, T11 | 5 | M | game-reviewer | #101 |
 | T17 | Give the eagle single feathers, a strong head and shoulders | gameplay | scene | T4 | 6 | M | game-reviewer | #122 |
+| T18 | Mend what the test of the whole game found in the menus | gameplay | scene | T12 | 6 | M | game-reviewer | #123 |
+| T19 | Make hens flee from a stone like frightened hens | gameplay | logic | T9, T16 | 6 | M | game-reviewer | #124 |
 
 Kinds: `logic`, `scene`, `level`, `asset`, `tooling`, `docs`. `verifier` and `code-reviewer` always run.
 
@@ -372,6 +374,48 @@ takes at most a second: split it by seed, count of hens and temper.
 - **Evidence:** none here; pictures before and after for the review
 - **Out of scope:** the path of the flight, light and shadow, sound, a Blender model
 
+## T18 - Mend what the test of the whole game found in the menus
+
+- **Goal:** no press is lost or taken for another, old best times are not missed, and the libraries' licences ship.
+- **Requirements:** R3, R9, R10, R14, R17, R32
+- **Flows:** D1, D2
+- **Skill:** testing
+- **Files:** `src/farm/hud.ts`, `src/farm/input.ts`, `src/farm/main.ts`, `src/farm/menu/*.ts` and `*.css`,
+  `vite.config.ts`, `tests/e2e/farm/*.spec.ts` but `nature`, `surprises` and `night`, `tests/unit/farm/`
+- **Done when:**
+  - [ ] a pause button held while the tab hides does not go on with the round at its release
+  - [ ] a finger or mouse held on the yard right after "Go on" walks the farmer as soon as the double-press guard ends,
+        without a second press; a true double tap still does nothing more
+  - [ ] Levels names the hens its best times belong to, so that a player with times from before finds them
+  - [ ] the build ships the licence texts of three.js and Phaser, and a check fails when they are missing
+  - [ ] the visit by touch no longer depends on where a hen stands
+  - [ ] tests measure the visible focus of slider, switch, hens, level tiles and result card (R9), the drawn contrast of
+        the settings panel and of a lost card on a phone (R10), and a real AudioContext suspended in a hidden tab (R17)
+- **Verify:** `npm run check`, `npm run test:e2e`
+- **Evidence:** none new
+- **Out of scope:** hens, eagle, feathers, the tune
+
+## T19 - Make hens flee from a stone like frightened hens
+
+- **Goal:** who sees a stone land sees frightened hens: they flee from it, look it, and lose feathers.
+- **Requirements:** R24, R25; R22, R23 and R26 as they are
+- **Flows:** D6
+- **Skill:** three, testing
+- **Files:** `src/logic/hens/flock.ts`, `src/logic/hens/gait.ts`, `src/farm/feathers.ts`, the file that poses the hens,
+  `tests/unit/hens/fright.test.ts`, `tests/unit/hens/gait.test.ts`, `tests/unit/farm/feathers.test.ts`
+- **Done when:**
+  - [ ] with 30 lively hens at most 10% of the hens that run from a stone end nearer to it than they began (21% now, 9%
+        on main), and none turns back towards it but round the fence, a hen or the farmer
+  - [ ] a running hen stretches neck and body forward and lifts her wings a little, and eases in and out of it; gusts and
+        the eagle use the same pose
+  - [ ] feathers are small and in the hen's own browns and cream, none blue or orange; a few float down to the ground,
+        the rest go as before
+  - [ ] a test proves that an uneasy hen turns more often than a calm one (R25)
+  - [ ] calm hens that nothing frightens move exactly as before; frames with 30 hens are no longer
+- **Verify:** `npm run check`, `npm run test:e2e`
+- **Evidence:** none here; pictures before and after for the review
+- **Out of scope:** how far wild hens range and their quick turns, for the user to judge; sounds
+
 ## Change log
 
 - 2026-12-30: T5 passed 400 lines and was split. T13 holds the score and the farmyard sounds, T5 the player. No
@@ -410,3 +454,7 @@ takes at most a second: split it by seed, count of hens and temper.
   it did nothing while paused. The flow in design.md says so now. No requirement changed.
 - 2026-12-30: T17 added from the test of the whole game: in a large still picture the eagle still looks like a model, not
   like an eagle (smooth wings, thin head, seams at shoulder and tail). No requirement changed.
+- 2026-12-30: T18 added from the test of the whole game: small faults in the menus, the missing licence texts (on main
+  already) and tests that proved less than R9, R10 and R17 say. No requirement changed.
+- 2026-12-30: T19 added from the test of the whole game: some hens ran back to the stone, ran in the pose of a stroll, and
+  the feathers looked like leaves. No requirement changed.
