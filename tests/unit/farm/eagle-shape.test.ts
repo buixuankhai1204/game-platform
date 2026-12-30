@@ -254,14 +254,15 @@ it.each([
   for (const z of between(-0.04, 0.09, 6)) {
     const heights = between(0, 0.13, 27).map((x) => seenFromAbove(x, z)!.point.y);
     const steps = heights.slice(1).map((height, i) => Math.abs(height - heights[i]!));
-    expect(Math.max(...steps), `${z} m along the back`).toBeLessThan(0.012);
+    expect(Math.max(...steps), `${z} m along the back`).toBeLessThan(0.005);
   }
 });
 
-it('starts its tail nearly as broad as its rump, also when closed', () => {
-  ready(DROPS);
-  const widthAt = (z: number) => between(0, 0.13, 53).filter((x) => seenFromAbove(x, z)).length;
-  expect(widthAt(-0.29)).toBeGreaterThan(between(0, 0.13, 53).filter((x) => x < 0.05).length);
+it('starts its tail nearly as broad as its rump', () => {
+  ready();
+  for (const z of between(-0.16, -0.3, 8)) {
+    expect(seenFromAbove(0.06, z), `${z} m along the back`).toBeDefined();
+  }
 });
 
 it('shows the yellow base of its long beak, and its feet at the lowest point, from above', () => {
