@@ -1,33 +1,88 @@
 #how-to ol {
-  max-width: 420px;
+  max-width: 430px;
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 16px;
+  gap: 14px;
   list-style: none;
 }
 
 #how-to li {
   display: grid;
-  grid-template-columns: 88px 1fr;
+  grid-template-columns: 104px 1fr;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
   font-size: 16px;
+  line-height: 1.3;
   text-align: left;
 }
 
 #how-to svg {
-  width: 88px;
-  height: 66px;
+  width: 104px;
+  height: 78px;
+  overflow: visible;
   fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
+  stroke: var(--ink);
+  stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
-#how-to svg .solid {
-  fill: currentColor;
+#how-to .grass {
+  fill: #a9c25e;
+  stroke: none;
+}
+
+#how-to .ring {
+  stroke: #fffdf5;
+  stroke-width: 3;
+}
+
+#how-to .key {
+  fill: #fffdf5;
+}
+
+#how-to .side {
+  fill: var(--paper-edge);
+}
+
+#how-to .hand {
+  fill: #f3c593;
+}
+
+#how-to .straw {
+  fill: var(--straw-lit);
+}
+
+#how-to .cloth {
+  fill: #3f6fae;
+}
+
+#how-to .feather {
+  fill: #b5552a;
+}
+
+#how-to .wing {
+  fill: #8a3a18;
+}
+
+#how-to .tail,
+#how-to .eye {
+  fill: #33200f;
+}
+
+#how-to .comb,
+#how-to .wrong {
+  fill: #d8402f;
+}
+
+#how-to .right {
+  fill: #4f8a2c;
+}
+
+#how-to .mark {
+  stroke: #fffdf5;
+  stroke-width: 2.6;
 }
 
 @media not all and (max-aspect-ratio: 1/1) {
@@ -42,5 +97,16 @@
     justify-items: center;
     gap: 8px;
     text-align: center;
+  }
+}
+
+@media (min-aspect-ratio: 1/1) and (max-height: 360px) {
+  #how-to li {
+    gap: 4px;
+    font-size: 15px;
+  }
+
+  #how-to svg {
+    height: 66px;
   }
 }

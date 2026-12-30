@@ -3,59 +3,64 @@ import { createPanel, type Menu, type MenuActions } from './parts';
 
 const hen = (x: number, y: number) => `
   <g transform="translate(${x} ${y})">
-    <path d="M2 11c4 3 9 3 13-1 1-6 4-9 8-9 4 0 6 3 6 6l5 2-5 2c1 9-4 15-12 15C8 26 2 20 2 11z" />
-    <path d="M14 26v6h4M21 25v7h4" />
-    <circle class="solid" cx="24" cy="7" r="1" />
+    <path d="M15 28v6h4M21 28v6h4" />
+    <path class="tail" d="M10 20C2 18 0 10 2 4c4 1 6 4 7 8 0-4 2-7 5-8 2 5 1 10-1 14z" />
+    <path class="comb" d="M23 6c-3-4 1-6 3-3 0-4 4-4 4-1 3-2 5 2 2 5zM32 14c3 1 3 5 0 5-2 0-2-4 0-5z" />
+    <path class="straw" d="m32 9 6 3-6 2z" />
+    <path class="feather" d="M8 17c4 2 9 1 11-3 2-6 4-9 8-9s6 4 6 8c0 9-6 17-16 17-8 0-12-7-9-13z" />
+    <path class="wing" d="M11 19c4 2 8 1 12-2 0 6-3 9-7 9-3 0-5-3-5-7z" />
+    <circle class="eye" cx="28.5" cy="10" r="0.8" />
   </g>`;
 
-const key = (x: number, y: number, arrow: string) => `
-  <rect x="${x}" y="${y}" width="15" height="15" rx="3" />
-  <path d="${arrow}" />`;
-
-const fingertip = (x: number, y: number) => `
+const key = (x: number, y: number, wide: number, sign: string) => `
   <g transform="translate(${x} ${y})">
-    <path d="M6 40V10a4 4 0 0 1 8 0v14l8 3c3 1 4 3 4 6v7" />
-    <path d="M0 10a10 10 0 0 1 20 0" />
+    <rect class="side" y="3" width="${wide}" height="17" rx="4" />
+    <rect class="key" width="${wide}" height="16" rx="4" />
+    <path d="${sign}" />
+  </g>`;
+
+const hand = (x: number, y: number) => `
+  <g transform="translate(${x} ${y})">
+    <path d="M1 8a9 9 0 0 1 18 0" />
+    <path class="hand" d="M6 27V8a4 4 0 0 1 8 0v11l8 2c3 1 4 3 4 6 0 6-2 10-4 14H11C8 36 3 32 1 28c-1-3 3-5 5-1z" />
   </g>`;
 
 const FARMER = `
-  <path d="M2 10h18M6 10c0-9 10-9 10 0" />
-  <path d="M7 10c0 8 8 8 8 0M11 16v14M4 26l7-6 7 6M6 42l5-12 5 12" />`;
+  <path class="hand" d="M7 14a5 5 0 0 0 10 0zM5 23l-3 9M19 23l3 9" />
+  <path class="cloth" d="M6 20h12l1 25h-5l-2-12-2 12H5z" />
+  <path class="straw" d="M7 11C7 1 17 1 17 11c4 0 6 2 6 3H1c0-1 2-3 6-3z" />`;
 
-const SPACE_BAR = `
-  <rect x="2" y="50" width="48" height="14" rx="3" />
-  <path d="M17 55v4h18v-4" />`;
-
-const markedHen = (x: number, y: number) => `
-  ${hen(x, y)}
-  <path class="solid" transform="translate(${x} ${y})" d="M8 16c3 2 6 1 9-2 0 7-7 8-9 2z" />`;
+const badge = (x: number, kind: 'right' | 'wrong', sign: string) => `
+  <circle class="${kind}" cx="${x}" cy="13" r="9" />
+  <path class="mark" d="${sign}" />`;
 
 const STEPS = [
   {
     picture: `
-      ${key(19, 13, 'm23 22 3.5-4 3.5 4')}
-      ${key(2, 30, 'm11 34-4 3.5 4 3.5')}
-      ${key(19, 30, 'm23 36 3.5 4 3.5-4')}
-      ${key(36, 30, 'm42 34 4 3.5-4 3.5')}
-      ${fingertip(60, 18)}`,
+      ${key(19, 14, 17, 'm5 10 3.5-4 3.5 4')}
+      ${key(0, 36, 17, 'm10 4.5-4 3.5 4 3.5')}
+      ${key(19, 36, 17, 'm5 6 3.5 4 3.5-4')}
+      ${key(38, 36, 17, 'm7 4.5 4 3.5-4 3.5')}
+      ${hand(61, 16)}`,
     text: 'Walk with the arrow keys or WASD, or hold a finger or the mouse on the yard.',
   },
   {
     picture: `
-      ${FARMER}
-      <ellipse cx="42" cy="37" rx="17" ry="7" />
-      ${hen(26, 5)}
-      ${SPACE_BAR}
-      ${fingertip(61, 24)}`,
+      <ellipse class="grass" cx="40" cy="38" rx="40" ry="10" />
+      <ellipse class="ring" cx="42" cy="38" rx="17" ry="6" />
+      <g transform="translate(0 -1)">${FARMER}</g>
+      ${hen(23, 3)}
+      ${key(4, 45, 52, 'M17 6v4h18V6')}
+      ${hand(61, 22)}`,
     text: 'Pick a hen close to you: press Space, or tap or click her.',
   },
   {
     picture: `
-      ${markedHen(0, 30)}
-      ${markedHen(52, 30)}
-      <path d="M38 48h10m-4-4 4 4-4 4" />
-      <path d="m6 9 4-3v13m7-6 4 5 9-11" />
-      <path d="M58 9c0-5 8-5 8 0 0 3-8 6-8 10h8m6-12 11 11m0-11L72 18" />`,
+      <ellipse class="grass" cx="44" cy="55" rx="44" ry="10" />
+      ${hen(1, 22)}
+      ${hen(48, 22)}
+      ${badge(16, 'right', 'm11.5 13 3.5 3.5 6-7')}
+      ${badge(64, 'wrong', 'm60 9 8 8m0-8-8 8')}`,
     text: 'Remember her: pick each hen once, and never the same hen twice.',
   },
 ];

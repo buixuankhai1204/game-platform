@@ -19,6 +19,7 @@ export function createPauseCard({ goOn, restart, open, home }: MenuActions): Men
   );
   const element = createSection('Paused', createTitle('h2', 'Paused'), buttons);
   element.id = 'pause-card';
+  element.className = 'paper';
   return { element, first, show() {} };
 }
 
@@ -31,6 +32,7 @@ export function createResultCard({ goOn, home }: MenuActions): Menu {
   const first = createButton('', goOn);
   const element = createSection('Result', words, first, createExactButton('Home', home));
   element.id = 'result-card';
+  element.className = 'paper';
   return {
     element,
     first,

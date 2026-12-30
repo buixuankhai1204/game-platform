@@ -1,6 +1,7 @@
 import type { Game, Panel } from '../../logic/hens/game';
 import type { Save } from '../../logic/hens/save';
 import type { Clock } from '../hud';
+import titlePicture from './title.svg';
 
 export interface MenuActions {
   play(level: number): void;
@@ -39,7 +40,9 @@ export function createExactButton(text: string, press: (time: number) => void) {
 
 export function createTitle(level: 'h1' | 'h2', text: string): HTMLElement {
   const title = document.createElement(level);
-  title.textContent = text;
+  if (level === 'h2') title.textContent = text;
+  else
+    title.append(Object.assign(new Image(), { className: 'title', src: titlePicture, alt: text }));
   return title;
 }
 
@@ -54,5 +57,6 @@ export function createSection(name: string, ...parts: HTMLElement[]): HTMLElemen
 export function createPanel(title: string, { back }: MenuActions): Menu {
   const first = createButton('Back', back);
   const element = createSection(title, createTitle('h2', title), first);
+  element.className = 'panel paper';
   return { element, first, show() {} };
 }
