@@ -8,9 +8,10 @@ import {
   MeshStandardMaterial,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { grain, loft, pattern } from './hen-model';
+import { bodyPlace, CELLS, PLAIN_PLACE, plumage, vanePlace, wingPlace } from './eagle-plumage';
+import { grain, loft } from './hen-model';
 
-const { clamp, degToRad, lerp, smoothstep } = MathUtils;
+const { degToRad, lerp, smoothstep } = MathUtils;
 
 export interface EaglePose {
   drawn: number;
@@ -99,33 +100,38 @@ const SHOULDER: [number, number] = [0.055, 0.095];
 const BONES = { arm: 0.14, forearm: 0.215, hand: 0.13 };
 const JOINTS = { elbow: 0.3, wrist: 0.72 };
 const FRONT = { root: 0.075, wrist: 0.032, tip: 0.024 };
-const PRIMARIES = [0.27, 0.287, 0.312, 0.35, 0.39, 0.43, 0.45, 0.435, 0.395, 0.31];
-const SECONDARIES = 17;
-const TAIL = { count: 12, long: 0.295, wide: 0.058, closed: 5, spread: 38, foot: -0.185 };
+const PRIMARIES = [0.265, 0.28, 0.305, 0.345, 0.4, 0.44, 0.462, 0.44, 0.385, 0.285];
+const SECONDARIES = 14;
+const TAIL = {
+  count: 12,
+  long: 0.295,
+  wide: 0.058,
+  closed: 5,
+  spread: 38,
+  foot: -0.185,
+  root: 0.034,
+};
 const NECK = { from: 0.1, to: 0.21, pivot: 0.13 };
-const HIP = { x: 0.043, y: -0.035, z: -0.02 };
-const LEG = { tucked: 84, forward: -48 };
+const HIP = { x: 0.043, y: -0.035, z: -0.02, ahead: 0.045 };
+const LEG = { tucked: 84, forward: -52 };
 const BEND_STEPS = 48;
 const BEND_REACH = 1.1;
 
-const COLOURS = {
-  back: new Color(0x533825),
-  shoulder: new Color(0x5a3d27),
-  covert: new Color(0x6d4d2d),
-  greater: new Color(0x563c28),
-  secondary: new Color(0x5a3f29),
-  primary: new Color(0x4b3423),
-  tip: new Color(0x271c15),
-  tail: new Color(0x68533f),
-  nape: new Color(0xb08048),
-  crown: new Color(0x6b4727),
+export const COLOURS = {
+  secondary: new Color(0x67533f),
+  primary: new Color(0x524336),
+  tip: new Color(0x271f1a),
+  greater: new Color(0x6a4f39),
+  tawny: new Color(0xb58a5a),
+  scapular: new Color(0x5f4633),
+  tail: new Color(0x8d7862),
+  rump: new Color(0x6a4f39),
   beak: new Color(0x25231f),
-  cere: new Color(0xd9a520),
-  foot: new Color(0xd8a118),
-  thigh: new Color(0x53381f),
+  horn: new Color(0x6a6a66),
+  cere: new Color(0xa67022),
+  foot: new Color(0xe2a91a),
+  thigh: new Color(0x573c26),
 };
-
-const CELL = { plain: 0, barred: 0.25, plumage: 0.5 };
 
 const alongX = (degrees: number) => Math.cos(degToRad(degrees));
 const alongZ = (degrees: number) => -Math.sin(degToRad(degrees));
@@ -181,7 +187,7 @@ interface Vane {
   rows: number;
 }
 
-const FINGER_FROM = 0.4;
+const FINGER_FROM = 0.31;
 const TIP = 0.86;
 
 const towardsTip = (along: number) => 1 - (1 - along) ** 1.7;
@@ -196,22 +202,23 @@ function halfWidth(along: number, side: number, { wide, finger = 0 }: Vane): num
 const SHINGLE = 0.075;
 
 const mottled = (color: Color, at: number, most: number) =>
-  color.clone().multiplyScalar(1 + most * (grain(at, at * 0.7) - 0.5));
+  color.clone().multiplyScalar(1 + most * (grain(at * 3.7, at * 1.9) - 0.5));
 
 function lookOf({ color, tip, cell }: Vane, part: number, side: number): Look {
   const along = towardsTip(part);
-  const shade = lerp(0.55, 1, smoothstep(along, 0.1, 0.5)) * (side < 0 ? 0.72 : 1);
-  const painted = color
-    .clone()
-    .lerp(tip, smoothstep(along, 0.5, 0.97))
-    .multiplyScalar(shade);
-  return [painted, cell + 0.125 + side * 0.115, 0.01 + along * 0.98];
+  return [
+    color
+      .clone()
+      .lerp(tip, smoothstep(along, 0.55, 0.97))
+      .multiplyScalar(lerp(0.6, 1, smoothstep(along, 0.1, 0.45))),
+    ...vanePlace(cell, side, along),
+  ];
 }
 
 function wingFeather(wing: Wing, s: number, vane: Vane): Sheet {
   const { long, height, finger = 0, rows } = vane;
   const chance = grain(s * 3.1, long * 7) - 0.5;
-  const reached = long * (1 + chance * 0.05);
+  const reached = long * (1 + chance * (vane.cell === CELLS.covert ? 0.22 : 0.05));
   return {
     down: rows,
     across: 2,
@@ -275,6 +282,7 @@ function placeFrontEdge(s: number, wing: Wing, into: Float64Array, at: number) {
   }
 }
 
+const WHITE = new Color(0xffffff);
 const SKIN_ROWS = 24;
 
 function wingSkin(wing: Wing, top: boolean): Sheet {
@@ -305,93 +313,119 @@ function wingSkin(wing: Wing, top: boolean): Sheet {
     },
     look(s, side) {
       const back = top ? (1 + side) / 2 : (1 - side) / 2;
-      const color = COLOURS.back.clone().lerp(COLOURS.shoulder, smoothstep(back, 0, 0.4));
-      color.lerp(COLOURS.covert, smoothstep(s, 0.05, 0.3) * smoothstep(back, 0.2, 0.9));
-      color.lerp(COLOURS.greater, smoothstep(s, 0.68, 0.95));
-      return [mottled(color, s * 5 + back, 0.5), CELL.plumage + 0.02 + s * 0.46, 0.02 + back * 0.5];
+      return [WHITE, ...wingPlace(s, back)];
+    },
+  };
+}
+
+const MANTLE = { rows: 12, across: 6, out: 0.27, from: 0.135, to: -0.19 };
+
+function mantle(wing: Wing): Sheet {
+  const { rows, across, out, from, to } = MANTLE;
+  return {
+    down: rows,
+    across,
+    rows: Array.from({ length: rows + 1 }, (_, i): PlaceRow => {
+      const back = i / rows;
+      const inset = lerp(0.12, 1, back);
+      return (into, at) => {
+        const way = featherWay(out, wing.plan);
+        placeFrontEdge(out, wing, into, at);
+        const endX = lerp(into[at]!, boneAt(out, X, wing) + alongX(way) * 0.1, inset);
+        const endZ = lerp(into[at + 1]!, boneAt(out, Z, wing) + alongZ(way) * 0.1, inset);
+        into[at] = 0;
+        into[at + 1] = lerp(from, to, back);
+        into[at + 2] = endX;
+        into[at + 3] = endZ - into[at + 1]!;
+      };
+    }),
+    at(back, side) {
+      const away = (1 + side) / 2;
+      const ridge = lerp(0.066, 0.03, back ** 2) * smoothstep(back, -0.35, 0.3);
+      const onWing = 0.006 + 0.034 * Math.sqrt(back) * (1 - back * 0.7);
+      return [away, 0, lerp(ridge, onWing, smoothstep(away, 0, 0.95)), 0];
+    },
+    look(back, side) {
+      const away = (1 + side) / 2;
+      const { from: front, to: rear } = MANTLE;
+      return [WHITE, ...bodyPlace(0.25 - away * 0.24, Math.min(lerp(front, rear, back), 0.09))];
     },
   };
 }
 
 function wingSheets(wing: Wing): Sheet[] {
-  const { secondary, primary, tip, greater, covert, back, shoulder } = COLOURS;
+  const { secondary, primary, tip, greater, tawny, scapular } = COLOURS;
   const row = <T>(count: number, make: (t: number, i: number) => T) =>
     Array.from({ length: count }, (_, i) => make(i / (count - 1), i));
   return [
     ...PRIMARIES.map((long, i) => {
       const t = i / (PRIMARIES.length - 1);
-      const s = lerp(JOINTS.wrist + 0.01, 1, t);
-      const finger = 0.5 * smoothstep(i, 2, 5);
-      const height = 0.001 - i * 0.0012;
-      const color = secondary.clone().lerp(primary, smoothstep(t, 0, 0.5));
-      return wingFeather(wing, s, {
+      return wingFeather(wing, lerp(JOINTS.wrist + 0.01, 1, t), {
         long,
         wide: lerp(0.1, 0.076, smoothstep(i, 2, 6)),
-        height,
-        color,
+        height: 0.001 - i * 0.0012,
+        color: mottled(secondary.clone().lerp(primary, smoothstep(t, 0, 0.5)), t, 0.3),
         tip,
-        cell: CELL.plain,
-        finger,
+        cell: i < 3 ? CELLS.flight : CELLS.finger,
+        finger: 0.62 * smoothstep(i, 2, 5),
         rows: 10,
       });
     }),
     ...row(SECONDARIES, (t, i) =>
       wingFeather(wing, lerp(0.05, JOINTS.wrist, t), {
         long: 0.236 + 0.03 * Math.sin(Math.PI * t ** 0.8),
-        wide: 0.062,
+        wide: 0.066,
         height: 0.003 + (1 - t) * 0.004 + (i % 2) * 0.0002,
-        color: mottled(secondary, t, 0.24),
+        color: mottled(secondary, t, 0.45),
         tip,
-        cell: CELL.plain,
+        cell: CELLS.flight,
         rows: 6,
       }),
     ),
-    ...row(22, (t) => {
+    ...row(18, (t) => {
       const s = lerp(0.08, 0.97, t);
       return wingFeather(wing, s, {
-        long: lerp(0.13, 0.115, t),
-        wide: 0.046,
+        long: lerp(0.15, 0.17, smoothstep(s, 0.66, 0.9)) - 0.05 * smoothstep(s, 0.85, 1),
+        wide: lerp(0.052, 0.04, smoothstep(s, 0.6, 0.85)),
         height: 0.0095 - t * 0.005,
-        color: mottled(greater.clone().lerp(primary, smoothstep(s, 0.72, 0.95) * 0.7), t, 0.3),
-        tip: mottled(greater, t, 0.5),
-        cell: CELL.plain,
+        color: mottled(greater.clone().lerp(primary, smoothstep(s, 0.72, 0.95) * 0.7), t, 0.45),
+        tip: mottled(greater, t, 0.4),
+        cell: CELLS.covert,
         rows: 4,
       });
     }),
-    ...row(20, (t) => {
+    ...row(17, (t) => {
       const s = lerp(0.1, 0.95, t);
+      const pale = smoothstep(s, 0.05, 0.2) * (1 - smoothstep(s, 0.6, 0.8));
       return wingFeather(wing, s, {
-        long: lerp(0.098, 0.075, t),
-        wide: 0.044,
+        long: lerp(0.105, 0.085, t),
+        wide: lerp(0.05, 0.036, smoothstep(s, 0.6, 0.85)),
         height: 0.0125 - t * 0.006,
-        color: mottled(
-          covert.clone().lerp(greater, lerp(0.35, 1, smoothstep(s, 0.6, 0.9))),
-          t,
-          0.5,
-        ),
-        tip: mottled(greater, t, 0.7),
-        cell: CELL.plain,
+        color: mottled(greater.clone().lerp(tawny, pale * 0.55), t, 0.9),
+        tip: mottled(greater.clone().lerp(tawny, pale * 0.6), t, 0.9),
+        cell: CELLS.covert,
         rows: 4,
       });
     }),
     ...row(8, (t, i) =>
-      wingFeather(wing, lerp(0.02, 0.22, t), {
-        long: lerp(0.19, 0.1, t) * (i % 2 === 0 ? 1 : 0.72),
-        wide: 0.05,
-        height: 0.024 - t * 0.008 + (i % 2) * 0.004,
-        color: mottled(shoulder, t, 0.3),
-        tip: mottled(back, t, 0.3),
-        cell: CELL.plain,
+      wingFeather(wing, lerp(0.02, 0.24, t), {
+        long: lerp(0.21, 0.13, t) * (i % 2 === 0 ? 1 : 0.8),
+        wide: 0.056,
+        height: 0.026 - t * 0.008 + (i % 2) * 0.004,
+        color: mottled(scapular, t, 0.4),
+        tip: mottled(scapular, t, 0.3),
+        cell: CELLS.covert,
         rows: 5,
       }),
     ),
     wingSkin(wing, true),
     wingSkin(wing, false),
+    mantle(wing),
   ];
 }
 
 function tailSheets(tailNow: { opened: number }): Sheet[] {
-  const { tail, tip, back, shoulder } = COLOURS;
+  const { tail, tip, rump } = COLOURS;
   const fan = (count: number, vane: Vane, foot: number, spread: number) =>
     Array.from({ length: count }, (_, i): Sheet => {
       const aside = (i / (count - 1)) * 2 - 1;
@@ -402,7 +436,7 @@ function tailSheets(tailNow: { opened: number }): Sheet[] {
         rows: [
           (into, at) => {
             const turn = aside * lerp(TAIL.closed, TAIL.spread * spread, tailNow.opened);
-            into[at] = aside * 0.02;
+            into[at] = aside * TAIL.root;
             into[at + 1] = foot;
             into[at + 2] = Math.sin(degToRad(turn));
             into[at + 3] = -Math.cos(degToRad(turn));
@@ -414,17 +448,27 @@ function tailSheets(tailNow: { opened: number }): Sheet[] {
           return [
             along * vane.long * (1 - 0.05 * Math.abs(aside)),
             wide,
-            height - wide * SHINGLE * Math.sign(aside) - Math.abs(side) * 0.0012,
+            height + wide * SHINGLE * Math.sign(aside) - Math.abs(side) * 0.0012,
             0,
           ];
         },
-        look: (along, side) => lookOf(vane, along, side * -Math.sign(aside)),
+        look(part, side) {
+          const outwards = side * Math.sign(aside);
+          const seen = Math.abs(aside) < 2 / count ? 0.7 + 0.2 * outwards : outwards;
+          const [painted] = lookOf(vane, part, seen);
+          const chance = grain(i * 0.37, count * 0.11);
+          const along = towardsTip(part) * 0.9 + 0.09 * chance;
+          return [
+            painted.multiplyScalar(0.92 + 0.16 * chance),
+            ...vanePlace(vane.cell, seen, along),
+          ];
+        },
       };
     });
   return [
     ...fan(
       TAIL.count,
-      { long: TAIL.long, wide: TAIL.wide, height: 0, color: tail, tip, cell: CELL.barred, rows: 8 },
+      { long: TAIL.long, wide: TAIL.wide, height: 0, color: tail, tip, cell: CELLS.tail, rows: 8 },
       TAIL.foot,
       1,
     ),
@@ -434,9 +478,9 @@ function tailSheets(tailNow: { opened: number }): Sheet[] {
         long: 0.12,
         wide: 0.05,
         height: 0.014,
-        color: back,
-        tip: shoulder,
-        cell: CELL.plain,
+        color: rump,
+        tip: rump,
+        cell: CELLS.covert,
         rows: 5,
       },
       TAIL.foot + 0.03,
@@ -445,55 +489,62 @@ function tailSheets(tailNow: { opened: number }): Sheet[] {
   ];
 }
 
-function plumed(shape: BufferGeometry): BufferGeometry {
+function feathered(shape: BufferGeometry): BufferGeometry {
   const uv = shape.getAttribute('uv');
+  const position = shape.getAttribute('position');
   for (let i = 0; i < uv.count; i++) {
-    uv.setXY(i, CELL.plumage + 0.02 + uv.getX(i) * 0.46, 0.02 + uv.getY(i));
+    uv.setXY(i, ...bodyPlace(uv.getX(i), position.getZ(i)));
   }
   return shape;
 }
 
+function plain(shape: BufferGeometry): BufferGeometry {
+  const uv = shape.getAttribute('uv');
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, ...PLAIN_PLACE);
+  return shape;
+}
+
 function bodyShape(): BufferGeometry {
-  const { back, shoulder, nape, crown, beak, cere } = COLOURS;
+  const { horn, beak, cere } = COLOURS;
   return mergeGeometries([
-    plumed(
+    feathered(
       loft(
         [
-          [0.013, 0.292, 0.006, 0.008],
-          [0.019, 0.28, 0.0225, 0.022],
-          [0.023, 0.255, 0.0355, 0.0305],
-          [0.02, 0.218, 0.0375, 0.034],
-          [0.013, 0.175, 0.054, 0.046],
-          [0.004, 0.12, 0.08, 0.062],
-          [-0.004, 0.04, 0.092, 0.072],
-          [-0.004, -0.06, 0.078, 0.06],
-          [0, -0.15, 0.052, 0.036],
-          [0.002, -0.215, 0.03, 0.016],
-          [0.002, -0.24, 0.004, 0.004],
+          [0.012, 0.3, 0.012, 0.012],
+          [0.018, 0.286, 0.028, 0.025],
+          [0.022, 0.258, 0.042, 0.034],
+          [0.019, 0.22, 0.047, 0.038],
+          [0.012, 0.175, 0.066, 0.048],
+          [0.003, 0.12, 0.09, 0.058],
+          [-0.004, 0.04, 0.098, 0.064],
+          [-0.004, -0.06, 0.087, 0.056],
+          [0, -0.15, 0.07, 0.036],
+          [0.001, -0.215, 0.055, 0.017],
+          [0.001, -0.25, 0.03, 0.005],
         ],
-        ({ x, y, z }) =>
-          back
-            .clone()
-            .lerp(shoulder, smoothstep(-z, 0.02, 0.16))
-            .lerp(nape, smoothstep(z, 0.11, 0.2) * smoothstep(y, -0.01, 0.03))
-            .lerp(crown, smoothstep(z, 0.225, 0.265))
-            .multiplyScalar(1 + 0.5 * (grain(x * 40, z * 9) - 0.5)),
-        [1, 1.7],
+        WHITE,
+        [1, 1],
         18,
       ),
     ),
-    loft(
-      [
-        [0.016, 0.276, 0.0175, 0.018],
-        [0.017, 0.29, 0.014, 0.0155],
-        [0.0155, 0.302, 0.0115, 0.013],
-        [0.01, 0.316, 0.008, 0.009],
-        [-0.003, 0.324, 0.003, 0.004],
-        [-0.009, 0.323, 0, 0],
-      ],
-      ({ z }) => cere.clone().lerp(beak, smoothstep(z, 0.291, 0.297)),
-      undefined,
-      8,
+    plain(
+      loft(
+        [
+          [0.015, 0.284, 0.024, 0.021],
+          [0.017, 0.3, 0.0195, 0.02],
+          [0.0165, 0.318, 0.015, 0.0165],
+          [0.012, 0.336, 0.0105, 0.012],
+          [0, 0.35, 0.005, 0.0065],
+          [-0.012, 0.351, 0, 0],
+        ],
+        ({ z }) =>
+          cere
+            .clone()
+            .lerp(horn, smoothstep(z, 0.313, 0.318))
+            .lerp(beak, smoothstep(z, 0.32, 0.335)),
+        undefined,
+        8,
+      ),
     ),
   ]);
 }
@@ -650,7 +701,7 @@ export function createEagleShape() {
   const tail = compiled(tailParts);
   const right = flatShape(wingParts, false);
   const body = bodyShape();
-  const leg = legShape();
+  const leg = plain(legShape());
   const inWing = right.index!.count;
   const shape = mergeGeometries([
     right,
@@ -753,21 +804,26 @@ export function createEagleShape() {
 
   function swingLeg({ feet }: EaglePose, side: number, from: number) {
     const swing = degToRad(lerp(LEG.tucked, LEG.forward, feet));
-    const size = lerp(0.6, 1, smoothstep(feet, 0, 0.4));
+    const size = lerp(0.6, 1.25, smoothstep(feet, 0, 0.4));
     const cos = Math.cos(swing) * size;
     const sin = Math.sin(swing) * size;
     for (let k = 0; k < stillLeg.length; k += 3) {
       const y = stillLeg[k + 1]!;
       const z = stillLeg[k + 2]!;
-      position[from + k] = side * (HIP.x * size - y * 0.25 * feet) + stillLeg[k]! * size;
+      position[from + k] = side * (HIP.x * size - y * 0.36 * feet) + stillLeg[k]! * size;
       position[from + k + 1] = HIP.y * size + y * cos - z * sin;
-      position[from + k + 2] = HIP.z + y * sin + z * cos;
+      position[from + k + 2] = HIP.z + HIP.ahead * feet + y * sin + z * cos;
     }
   }
 
   const tailFrom = wings.count * 6;
   const bodyFrom = tailFrom + tail.count * 3;
   const legsFrom = bodyFrom + stillBody.length;
+
+  const ridge = Array.from(
+    { length: MANTLE.rows + 1 },
+    (_, i) => (wings.count - (i + 1) * (MANTLE.across + 1)) * 3,
+  );
 
   function pose(now: EaglePose) {
     foldWing(wing, now.drawn);
@@ -790,6 +846,15 @@ export function createEagleShape() {
       normal[half + k + 1] = normal[k + 1]!;
       normal[half + k + 2] = normal[k + 2]!;
     }
+    for (const k of ridge) {
+      const [up, ahead] = [normal[k + 1]!, normal[k + 2]!];
+      const size = Math.hypot(up, ahead) || 1;
+      for (const at of [k, half + k]) {
+        normal[at] = 0;
+        normal[at + 1] = up / size;
+        normal[at + 2] = ahead / size;
+      }
+    }
     positions.needsUpdate = true;
     normals.needsUpdate = true;
   }
@@ -798,38 +863,8 @@ export function createEagleShape() {
   return { shape, pose };
 }
 
-function plumage(u: number, v: number) {
-  const rows = 21;
-  const scale = (row: number) => {
-    const across = (u - CELL.plumage) * 48 + (row & 1) / 2;
-    const x = (across - Math.floor(across) - 0.5) * 2;
-    return { x, y: v * rows - row - 0.95 * (1 - Math.abs(x) ** 1.7), id: Math.floor(across) };
-  };
-  const row = Math.floor(v * rows);
-  const own = scale(row);
-  const { x, y, id } = own.y >= 0 ? own : scale(row - 1);
-  const tint = 0.42 * (grain(id * 0.13, row * 0.37) - 0.5);
-  const barb = 0.03 * Math.sin((Math.abs(x) * 7 - y * 9) * 3);
-  return 0.8 + tint + barb - 0.34 * Math.exp(-y * 4) + 0.1 * smoothstep(y, 0.5, 1.4);
-}
-
-function vane(u: number, v: number, barred: boolean) {
-  const x = (u - 0.125) / 0.115;
-  const barb = 0.05 * Math.sin((v * 60 - Math.abs(x) * 9) * 2) + 0.05 * (grain(u, v) - 0.5);
-  const shaft = 0.16 * Math.exp(-((x / 0.07) ** 2));
-  const wave = v * 5.4 + 0.07 * Math.sin(x * 4);
-  const bar = barred ? 0.36 * smoothstep(Math.sin(wave * 2 * Math.PI), -0.1, 0.5) : 0;
-  return 0.88 + barb + shaft - bar * smoothstep(v, 0.2, 0.4);
-}
-
-function texel(u: number, v: number) {
-  const tone = u >= CELL.plumage ? plumage(u, v) : vane(u % CELL.barred, v, u >= CELL.barred);
-  const shade = clamp(tone, 0, 1) * 255;
-  return [shade, shade, shade];
-}
-
 export function eagleMaterial() {
-  const map = pattern(512, texel);
+  const map = plumage();
   return new MeshStandardMaterial({
     vertexColors: true,
     map,

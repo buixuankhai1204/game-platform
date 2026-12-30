@@ -11,6 +11,8 @@ import {
 } from 'three';
 import { expect, it } from 'vitest';
 import { createBird, eaglePose } from '../../../src/farm/bird';
+import { CELLS } from '../../../src/farm/eagle-plumage';
+import { COLOURS } from '../../../src/farm/eagle-shape';
 import { createHenFlock } from '../../../src/farm/hen-model';
 import {
   begunBird,
@@ -104,10 +106,8 @@ it('draws in to drop, reaches out at the lowest point, then beats its wings and 
   expect(Math.min(...climb)).toBeLessThan(-15);
 });
 
-const FOOT = new Color(0xd8a118);
-const THIGH = new Color(0x53381f);
-const BEAK = new Color(0x25231f);
-const BARRED = { from: 0.25, to: 0.5 };
+const { foot: FOOT, thigh: THIGH, beak: BEAK } = COLOURS;
+const BARRED = { from: CELLS.tail, to: CELLS.covert };
 
 type Part = 'toes' | 'hips' | 'beak' | 'tail' | 'wingTips';
 
@@ -125,7 +125,7 @@ function partsOf(geometry: BufferGeometry): Record<Part, number[]> {
     hips: painted(THIGH),
     beak: painted(BEAK),
     tail: all.filter(
-      (i) => uvs.getX(i) > BARRED.from && uvs.getX(i) < BARRED.to && uvs.getY(i) > 0.95,
+      (i) => uvs.getX(i) > BARRED.from && uvs.getX(i) < BARRED.to && uvs.getY(i) > 0.9,
     ),
     wingTips: all.filter((i) => Math.abs(place[i * 3]!) > 0.8),
   };
@@ -189,7 +189,14 @@ it('hands every new pose to the graphics card, lit as its faces lie', () => {
   expect(normal!.version).toBeGreaterThan(before[1]!);
   const faces = flyer!.geometry.clone();
   faces.computeVertexNormals();
-  expect(farthestMove(normal!.array, faces.getAttribute('normal').array)).toBeLessThan(1e-4);
+  const lit = faces.getAttribute('normal');
+  for (let i = 0; i < position!.count; i++) {
+    if (position!.getX(i) !== 0) continue;
+    const [up, ahead] = [lit.getY(i), lit.getZ(i)];
+    const size = Math.hypot(up, ahead);
+    lit.setXYZ(i, 0, up / size, ahead / size);
+  }
+  expect(farthestMove(normal!.array, lit.array)).toBeLessThan(1e-4);
 });
 
 type Flat = [x: number, y: number];
