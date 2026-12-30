@@ -11,7 +11,7 @@ import {
   Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BIRD_HEIGHT, crossingPlace } from '../logic/hens/crossings';
+import { crossingPlace } from '../logic/hens/crossings';
 import { ball, loft } from './hen-model';
 import { createSpot } from './spots';
 import type { SurprisePart } from './surprises';
@@ -272,11 +272,10 @@ export function createBird(): SurprisePart {
   const below = SPOTS.map(({ wide, long }) => {
     const spot = createSpot(wide);
     spot.scale.z = long;
-    spot.position.y -= BIRD_HEIGHT;
-    return spot;
+    return { spot, rise: spot.position.y };
   });
   const object = new Group();
-  object.add(flyer, ...below);
+  object.add(flyer, ...below.map(({ spot }) => spot));
   object.visible = false;
 
   return {
@@ -289,7 +288,10 @@ export function createBird(): SurprisePart {
       flyer.rotation.z = roll;
       object.position.copy(crossingPlace(surprise));
       object.rotation.y = surprise.way;
-      for (const spot of below) spot.visible = picture === 'lighter';
+      for (const { spot, rise } of below) {
+        spot.visible = picture === 'lighter';
+        spot.position.y = rise - object.position.y;
+      }
     },
   };
 }
