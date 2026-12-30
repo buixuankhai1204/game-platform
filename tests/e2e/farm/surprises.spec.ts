@@ -20,6 +20,7 @@ import {
   type FarmState,
   type Placed,
   type SeenSurprise,
+  startAgain,
 } from './support';
 
 const PHONE = { width: 375, height: 667 };
@@ -152,7 +153,7 @@ test('a hen is picked while she runs', async ({ page }) => {
   await open(page, 'lighter', 'stone');
   await page.keyboard.press('p');
   await placeNextHens(page, HENS_AROUND_HIM);
-  await page.getByRole('button', { name: 'Start from level 1' }).click();
+  await startAgain(page);
   await frameTakes(page, 50);
   const { pressedFor, picked } = await pickARunningHen(page);
   expect(picked).toEqual([pressedFor]);
@@ -168,7 +169,7 @@ test('a new round clears a stone in flight and waits for its own timer', async (
   await page.keyboard.press('p');
   await expect.poll(async () => (await state(page)).name).toBe('Paused');
   expect((await state(page)).surprise!.stone).toBeDefined();
-  await page.getByRole('button', { name: 'Start from level 1' }).click();
+  await startAgain(page);
   await expect.poll(async () => (await state(page)).name).toBe('Playing');
   await page.waitForTimeout(1500);
   const { surprise, running, milliseconds } = await state(page);

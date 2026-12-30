@@ -22,6 +22,7 @@ import {
   skipDrawing,
   state,
   walkUpAndTap,
+  startAgain,
 } from './support';
 
 const PHONE = { width: 375, height: 667 };
@@ -91,7 +92,7 @@ async function expectReadableAtEverySize(page: Page) {
 }
 
 async function expectClearOfTheBarEdges(page: Page) {
-  for (const line of await page.locator('#bar span:visible, #panel span:visible').all()) {
+  for (const line of await page.locator('#bar span:visible, #hint span:visible').all()) {
     const box = (await line.boundingBox())!;
     expect(box.y).toBeGreaterThanOrEqual(BAR_MARGIN_PX);
     expect(box.y + box.height).toBeLessThanOrEqual(HUD_BAR_PX - BAR_MARGIN_PX);
@@ -122,7 +123,7 @@ test('the timer starts with the first move and stands still while paused', async
 async function dealOneHenHeadingForHer(page: Page) {
   await page.keyboard.press('p');
   await placeNextHens(page, ONE_HEN_HEADING_FOR_HER);
-  await page.getByRole('button', { name: 'Start from level 1' }).tap();
+  await startAgain(page);
   await placeByChance(page);
 }
 
@@ -179,11 +180,8 @@ test('a first win stops the timer and is kept as the best of its level', async (
   await loaded(page);
   await expect(page.getByText('Level 2 · Picked 0/6')).toBeVisible();
   await expect(page.getByText('Best ')).toBeHidden();
-  await page.getByRole('button', { name: 'Pause' }).tap();
-  await page.getByRole('button', { name: 'Start from level 1' }).tap();
-  await expect(page.getByText(`Best ${timeText(best)}`)).toBeVisible();
   await expect(page.getByText('0:00.0', { exact: true })).toBeVisible();
-  expect(await kept(page)).toMatchObject({ level: 1, bests: { 1: best }, sound: true });
+  expect(await kept(page)).toMatchObject({ level: 2, bests: { 1: best }, sound: true });
   await walkUpAndTap(page);
   await expect.poll(() => time(page)).toBeGreaterThan(0);
   await evidence(page, 'timer-375');
@@ -196,7 +194,7 @@ test('a slower win and a loss leave the best as it was', async ({ page }) => {
   await open(page);
   await keepElsewhere(page, { level: 1, bests: { 1: 1 } });
   await winLevel1(page);
-  await expect(page.getByText('Tap or space for level 2')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Next level' })).toBeVisible();
   await expect(page.getByText('New best!')).toBeHidden();
   expect(await kept(page)).toMatchObject({ level: 2, bests: { 1: 1 }, sound: true });
 
@@ -214,13 +212,13 @@ test('a slower win and a loss leave the best as it was', async ({ page }) => {
 
 test('starting again keeps a best that another tab has stored since', async ({ page }) => {
   const problems = watchForProblems(page);
-  await keepOnce(page, { level: 2, bests: { 1: 9_000 } });
+  await keepOnce(page, { level: 1, bests: { 1: 9_000 } });
   await open(page);
   await keepElsewhere(page, { level: 2, bests: { 1: 500 } });
   await page.getByRole('button', { name: 'Pause' }).tap();
-  await page.getByRole('button', { name: 'Start from level 1' }).tap();
+  await startAgain(page);
   await expect(page.getByText('Best 0:00.5')).toBeVisible();
-  expect(await kept(page)).toMatchObject({ level: 1, bests: { 1: 500 }, sound: true });
+  expect(await kept(page)).toMatchObject({ level: 2, bests: { 1: 500 }, sound: true });
   expect(problems).toEqual([]);
 });
 

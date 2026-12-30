@@ -300,3 +300,14 @@ takes at most a second: split it by seed, count of hens and temper.
   requirement changed.
 - 2026-12-30: T1 has 632 changed lines, 332 of them tests, and was taken whole: half of it would still pass 400, and
   T6 and T7 wait for it. It adds `src/farm/menu/parts.ts` and changes a line of `src/farm/hud.ts`, both unlisted.
+- 2026-12-30: the review of T2 added the 0.7 metre rule to D5. Calm hens turn aside at the fence at a place that
+  depends on the frame rate, as they do today. R22 keeps them so, and "the same way at any frame rate" of R23 is held
+  for lively, wild and uneasy hens.
+- 2026-12-30: T6 also settles four minor findings of T1, two of them about double taps, and T11 two of T5. T10 adds
+  `src/farm/menu/credits.css`, unlisted.
+- 2026-12-30: T4 has 1,456 changed lines and was taken whole: 688 are the eagle's shape file, most of the rest removes
+  the old bird, and half an eagle cannot be judged. T8 may change one line of `src/farm/menu/menus.ts`, so that the
+  arrows treat the three kinds of hen as one control.
+- 2026-12-30: T6 has 925 changed lines, 507 of them tests, and was taken whole: T8, T9 and T10 wait for it, and no
+  split came under 400. It adds `src/logic/hens/presses.ts` with its test and `src/farm/menu/double-press.ts`, and
+  changes `parts.ts` and the home, levels and round specs, all unlisted.

@@ -15,6 +15,7 @@ import {
   skipDrawing,
   state,
   type FarmState,
+  startAgain,
 } from './support';
 
 const PHONE = { width: 375, height: 667 };
@@ -42,10 +43,10 @@ const HENS_OUT_OF_HIS_WAY = [
   [3, 3.5],
 ];
 
-const startAgain = async (page: Page) => {
+const startClearOfHens = async (page: Page) => {
   await page.keyboard.press('p');
   await placeNextHens(page, HENS_OUT_OF_HIS_WAY);
-  await page.getByRole('button', { name: 'Start from level 1' }).click();
+  await startAgain(page);
   await placeByChance(page);
   await nextFrames(page);
 };
@@ -76,7 +77,7 @@ for (const [size, name, axis, length] of [
     await page.setViewportSize(size);
     if (!process.env.EVIDENCE_DIR) await skipDrawing(page);
     await open(page);
-    await startAgain(page);
+    await startClearOfHens(page);
     const { farmer: start, hens } = await state(page);
     expect(hens).toHaveLength(5);
     await watchFirstStretch(page, start.screen.y);
@@ -196,7 +197,7 @@ test('W, A, S and D walk him on the screen as the arrows do, upright and sideway
     await page.setViewportSize(size);
     await expect.poll(async () => (await state(page)).width).toBe(size.width);
     for (const { codes, across, down } of LETTER_WALKS) {
-      await startAgain(page);
+      await startClearOfHens(page);
       for (const code of codes) await page.keyboard.down(code);
       const gone = await walked(page);
       for (const code of codes) await page.keyboard.up(code);
@@ -205,7 +206,7 @@ test('W, A, S and D walk him on the screen as the arrows do, upright and sideway
       expect(gone.speed).toBeCloseTo(FARMER_SPEED);
     }
   }
-  await startAgain(page);
+  await startClearOfHens(page);
   await page.evaluate(() => {
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW', key: 'z' }));
   });
@@ -256,7 +257,7 @@ test('held keys count one by one, not with modifiers, and are forgotten', async 
     () => page.evaluate(() => window.dispatchEvent(new Event('blur'))),
   ];
   for (const forgetHeldKeys of forgetters) {
-    await startAgain(page);
+    await startClearOfHens(page);
     await page.keyboard.down('KeyA');
     expect((await walked(page)).across).toBeLessThan(0);
     await forgetHeldKeys();
