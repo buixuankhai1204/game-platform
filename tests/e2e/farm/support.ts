@@ -43,7 +43,7 @@ export interface FarmState {
   corners: { x: number; y: number }[];
   farHenLength: number;
   farmer: Placed;
-  hens: (Placed & { id: number; lift: number; pace?: number })[];
+  hens: (Placed & { id: number; lift: number; left: number; pace?: number; uneasy?: number })[];
   level: number;
   hensAre: Save['hens'];
   picked: number[];

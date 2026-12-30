@@ -321,7 +321,7 @@ function open(container: HTMLElement) {
       const stepped = stepSurprises(surprises, round, step, Math.random);
       surprises = stepped.surprises;
       if (stepped.sound) sounds.play(stepped.sound);
-      for (const scare of stepped.scares) hens = frighten(hens, scare, Math.random);
+      for (const scare of stepped.scares) hens = frighten(hens, scare, Math.random, hensAre);
       if (over && game.name !== 'home') continue;
       timer = runTimer(timer, step);
       if (!over) farmer = move(farmer, hens, input, view, step);

@@ -12,6 +12,13 @@ export interface Manner {
 const QUARTER = Math.PI / 2;
 const THIRD = (2 * Math.PI) / 3;
 
+export const UNEASY: Manner = {
+  walksLast: 1.5,
+  stopsLast: 0.3,
+  waysLookedAt: 2,
+  onTheWay: { pace: [1.5, 2.4], turnEvery: [0.4, 1], widestTurn: THIRD },
+};
+
 export const MANNERS: Record<Temper, Manner> = {
   calm: { walksLast: 1, stopsLast: 1, waysLookedAt: 1 },
   lively: {
