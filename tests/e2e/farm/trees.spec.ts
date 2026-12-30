@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { watchForProblems } from '../support';
 import {
+  keepCalmHens,
   evidence,
   frameTakes,
   loaded,
@@ -41,6 +42,7 @@ test.describe('on a slow device', () => {
     await ownFrameClock(page);
     await countPrograms(page);
     await skipDrawing(page);
+    await keepCalmHens(page);
     await page.goto('/?surprise=none');
     await loaded(page);
     const built = await linked(page);

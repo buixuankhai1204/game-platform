@@ -4,6 +4,7 @@ import { plantGarden } from '../../../src/logic/hens/planting';
 import { HEN_SPEED_LIMIT } from '../../../src/logic/hens/rules';
 import { watchForProblems } from '../support';
 import {
+  keepCalmHens,
   evidence,
   frames,
   frameTakes,
@@ -32,6 +33,7 @@ test('slow play makes the picture lighter and keeps the round, a pause does not'
   test.slow();
   const problems = watchForProblems(page);
   if (!process.env.EVIDENCE_DIR) await skipDrawing(page);
+  await keepCalmHens(page);
   await page.goto('/');
   await loaded(page);
   await walkUpAndTap(page);
@@ -90,6 +92,7 @@ test.describe('counting frames', () => {
         read.apply(this, given as Parameters<typeof read>);
       };
     });
+    await keepCalmHens(page);
     await page.goto('/');
     await loaded(page);
     await page.waitForFunction(
@@ -105,6 +108,7 @@ test.describe('counting frames', () => {
   });
 
   test('a long wait in a hidden tab does not count as slow play', async ({ page }) => {
+    await keepCalmHens(page);
     await page.goto('/');
     await loaded(page);
     const quality = await page.evaluate(async (slow) => {
@@ -157,6 +161,7 @@ test('the lighter picture alone draws a soft spot under each hen and the farmer'
     await frames(page, 2);
     return page.evaluate(() => [...(window as unknown as { spots: Set<number> }).spots]);
   };
+  await keepCalmHens(page);
   await page.goto('/');
   await loaded(page);
   const underAll = (await state(page)).hens.length + 1;
@@ -183,6 +188,7 @@ test('the lighter picture is ready before play and smooths its edges', async ({ 
     };
   });
   const programs = () => page.evaluate(() => (window as unknown as { programs: number }).programs);
+  await keepCalmHens(page);
   await page.goto('/');
   await loaded(page);
   await frames(page, 2);
