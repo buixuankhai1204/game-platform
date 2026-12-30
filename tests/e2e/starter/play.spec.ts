@@ -175,11 +175,13 @@ test('the game plays on when storage refuses', async ({ page }) => {
   expect(problems).toEqual([]);
 });
 
-test('turning the phone in a round keeps every text on the screen', async ({ page }) => {
+test('turning the phone in a round keeps the game in the middle', async ({ page }) => {
   await start(page);
   await tap(page);
   await page.setViewportSize({ width: PHONE.height, height: PHONE.width });
   await page.clock.runFor(1000);
   await expectTextsOnScreen(page);
+  const [score] = (await state(page)).texts;
+  expect((score!.left + score!.right) / 2).toBeCloseTo(0.5);
   expect(await phase(page)).toBe('playing');
 });
