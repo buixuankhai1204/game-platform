@@ -374,7 +374,7 @@ describe('a stone', () => {
     ['a stone', stoneAt({ x: 0, z: -1 })],
     ['the eagle', { from: { x: 0, z: -1 }, within: 2 }],
   ])('never turns a hen back to %s but by the fence', (_, scare) => {
-    for (let seed = 1; seed <= 60; seed++) {
+    for (let seed = 1; seed <= 400; seed++) {
       const seen = wholeRun(frighten([resting()], scare, seeded(seed)), AWAY);
       for (const [at, [hen]] of seen.slice(1).entries()) {
         const [last] = seen[at]!;
