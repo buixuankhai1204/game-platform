@@ -48,17 +48,17 @@ it('is much narrower with its wings drawn in, and fans its tail when it throws t
 });
 
 it.each([
-  ['glides', {}],
-  ['drops', DROPS],
-  ['is half drawn in', { drawn: 0.5 }],
-  ['throws its wings open', LANDS],
-] as const)('has no gap between body, wing and feathers when it %s', (_, change) => {
+  ['glides', {}, 0.3],
+  ['drops', DROPS, 0.3],
+  ['is half drawn in', { drawn: 0.5 }, 0.3],
+  ['throws its wings open, behind its feet', LANDS, 0.17],
+] as const)('has no gap between body, wing and feathers when it %s', (_, change, front) => {
   ready(change);
   const half = shape.boundingBox!.max.x;
   for (let x = 0; x < half * 0.55; x += 0.03) {
-    const hits = Array.from({ length: 18 }, (_, i) => 0.17 - i * 0.015).filter((z) => {
-      return seenFromAbove(x, z) !== undefined;
-    });
+    const hits = between(front, -0.09, Math.round((front + 0.09) / 0.015) + 1).filter(
+      (z) => seenFromAbove(x, z) !== undefined,
+    );
     const span = hits[0]! - hits.at(-1)!;
     expect(hits.length, `${x} m from the middle`).toBe(Math.round(span / 0.015) + 1);
   }
@@ -267,18 +267,18 @@ it('starts its tail nearly as broad as its rump', () => {
 
 it('shows the yellow base of its long beak, and its feet at the lowest point, from above', () => {
   ready();
-  const cere = cornersOf(COLOURS.cere).map((i) => shape.getAttribute('position').getZ(i));
+  const isYellow = (x: number, z: number) => {
+    const hit = seenFromAbove(x, z);
+    const seen = hit && new Color().fromBufferAttribute(shape.getAttribute('color'), hit.face!.a);
+    return seen !== undefined && seen.r > 0.5 && seen.b < 0.1;
+  };
+  const base = between(0.28, 0.36, 81).filter((z) => isYellow(0, z));
   const tip = Math.max(...beak().map((i) => shape.getAttribute('position').getZ(i)));
-  expect(tip - Math.min(...cere)).toBeGreaterThan(0.06);
-  expect(Math.max(...cere) - Math.min(...cere)).toBeGreaterThan(0.018);
+  expect(base.length).toBeGreaterThan(14);
+  expect(tip - base[0]!).toBeGreaterThan(0.05);
   ready(LANDS);
-  const colors = shape.getAttribute('color');
-  const yellow = between(0.06, 0.2, 29).flatMap((x) =>
-    between(0.17, 0.32, 31).filter((z) => {
-      const hit = seenFromAbove(x, z);
-      const seen = hit && new Color().fromBufferAttribute(colors, hit.face!.a);
-      return seen && seen.r > 0.5 && seen.b < 0.1;
-    }),
+  const feet = between(0.06, 0.2, 29).flatMap((x) =>
+    between(0.17, 0.32, 31).filter((z) => isYellow(x, z)),
   );
-  expect(yellow.length).toBeGreaterThan(10);
+  expect(feet.length).toBeGreaterThan(10);
 });

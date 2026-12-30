@@ -191,8 +191,10 @@ it('hands every new pose to the graphics card, lit as its faces lie', () => {
   faces.computeVertexNormals();
   const lit = faces.getAttribute('normal');
   for (let i = 0; i < position!.count; i++) {
-    if (Math.abs(position!.getX(i)) < 1e-6)
-      lit.setXYZ(i, normal!.getX(i), normal!.getY(i), normal!.getZ(i));
+    if (position!.getX(i) !== 0) continue;
+    const [up, ahead] = [lit.getY(i), lit.getZ(i)];
+    const size = Math.hypot(up, ahead);
+    lit.setXYZ(i, 0, up / size, ahead / size);
   }
   expect(farthestMove(normal!.array, lit.array)).toBeLessThan(1e-4);
 });

@@ -837,11 +837,12 @@ export function createEagleShape() {
       normal[half + k + 2] = normal[k + 2]!;
     }
     for (const k of ridge) {
-      const size = Math.hypot(normal[k + 1]!, normal[k + 2]!) || 1;
+      const [up, ahead] = [normal[k + 1]!, normal[k + 2]!];
+      const size = Math.hypot(up, ahead) || 1;
       for (const at of [k, half + k]) {
         normal[at] = 0;
-        normal[at + 1] = normal[k + 1]! / size;
-        normal[at + 2] = normal[k + 2]! / size;
+        normal[at + 1] = up / size;
+        normal[at + 2] = ahead / size;
       }
     }
     positions.needsUpdate = true;
