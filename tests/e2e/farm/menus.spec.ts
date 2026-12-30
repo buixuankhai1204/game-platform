@@ -350,56 +350,58 @@ type Hold = (x: number, y: number) => Promise<void>;
 const HELD_MS = 150;
 const INSIDE_PX = 0.5;
 
-async function holdsOf(page: Page): Promise<Hold[]> {
+async function holdsOf(page: Page): Promise<Record<string, Hold>> {
   const touch = await page.context().newCDPSession(page);
-  return [
-    async (x, y) => {
+  return {
+    mouse: async (x, y) => {
       await page.mouse.move(x, y);
       await page.mouse.down();
       await page.waitForTimeout(HELD_MS);
       await page.mouse.up();
     },
-    async (x, y) => {
+    touch: async (x, y) => {
       const touchPoints = [{ x, y }];
       await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints });
       await page.waitForTimeout(HELD_MS);
       await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     },
-  ];
+  };
 }
 
 async function atBothEdges(
   page: Page,
   one: Locator,
-  press: (hold: () => Promise<void>) => unknown,
+  press: (hold: () => Promise<void>, where: string) => unknown,
 ) {
   await settled(page);
   const { x, y, width, height } = (await one.boundingBox())!;
-  for (const hold of await holdsOf(page)) {
-    for (const edge of [y + INSIDE_PX, y + height - INSIDE_PX]) {
-      await press(() => hold(x + width / 2, edge));
+  const edges = { top: y + INSIDE_PX, bottom: y + height - INSIDE_PX };
+  for (const [by, hold] of Object.entries(await holdsOf(page))) {
+    for (const [edge, at] of Object.entries(edges)) {
+      await press(() => hold(x + width / 2, at), `${by} at the ${edge}`);
     }
   }
 }
 
-async function expectEdgesTaken(page: Page, first: RegExp = /./) {
-  const buttons = page.locator('#menu button:visible').filter({ hasText: first });
+async function expectEdgesTaken(page: Page, wanted: RegExp = /./) {
+  const buttons = page.locator('#menu button:visible').filter({ hasText: wanted });
   for (const one of await buttons.all()) {
-    await one.evaluate((pressed) => {
-      pressed.dataset.taken = '0';
+    const name = await one.evaluate((pressed) => {
       pressed.addEventListener(
         'click',
         (event) => {
-          pressed.dataset.taken = String(Number(pressed.dataset.taken) + 1);
+          pressed.dataset.taken = 'yes';
           event.stopImmediatePropagation();
         },
         true,
       );
+      return pressed.textContent;
     });
-    let taken = 0;
-    await atBothEdges(page, one, async (hold) => {
+    await atBothEdges(page, one, async (hold, where) => {
+      await one.evaluate((pressed) => (pressed.dataset.taken = 'no'));
       await hold();
-      await expect.soft(one).toHaveAttribute('data-taken', String(++taken), { timeout: 1000 });
+      const taken = expect.soft(one, `${name} by ${where}`);
+      await taken.toHaveAttribute('data-taken', 'yes', { timeout: 1000 });
     });
   }
 }
@@ -425,10 +427,10 @@ test('every button of the bar and the cards takes a held press on its edges', as
   const problems = watchForProblems(page);
   await open(page);
   let soundOn = true;
-  await atBothEdges(page, button(page, 'Sound'), async (hold) => {
+  await atBothEdges(page, button(page, 'Sound'), async (hold, where) => {
     await hold();
     soundOn = !soundOn;
-    await expect.poll(async () => (await state(page)).soundOn).toBe(soundOn);
+    await expect.poll(async () => (await state(page)).soundOn, `Sound by ${where}`).toBe(soundOn);
   });
   await atBothEdges(page, button(page, 'Pause'), async (hold) => {
     await hold();
