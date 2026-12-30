@@ -40,13 +40,15 @@ export const GLIDING: EaglePose = {
   gaze: 0,
 };
 
-type Flat = [x: number, height: number, z: number];
+type Local = [reach: number, aside: number, height: number, curled: number];
 type Look = [color: Color, u: number, v: number];
+type PlaceRow = (into: Float64Array, at: number) => void;
 
-interface Sheet<Form> {
+interface Sheet {
   down: number;
   across: number;
-  at(along: number, side: number, form: Form): Flat;
+  rows: PlaceRow[];
+  at(along: number, side: number): Local;
   look(along: number, side: number): Look;
 }
 
@@ -60,11 +62,9 @@ interface Plan {
   last: number;
 }
 
-interface Wing extends Plan {
-  elbow: [number, number];
-  wrist: [number, number];
-  tip: [number, number];
-  curl: number;
+interface Wing {
+  plan: Plan;
+  joints: Float64Array;
 }
 
 const GLIDE: Plan = {
@@ -127,59 +127,47 @@ const COLOURS = {
 
 const CELL = { plain: 0, barred: 0.25, plumage: 0.5 };
 
-const towards = (degrees: number, length: number): [number, number] => [
-  Math.cos(degToRad(degrees)) * length,
-  -Math.sin(degToRad(degrees)) * length,
-];
+const alongX = (degrees: number) => Math.cos(degToRad(degrees));
+const alongZ = (degrees: number) => -Math.sin(degToRad(degrees));
 
-function step([x, z]: [number, number], degrees: number, length: number): [number, number] {
-  const [dx, dz] = towards(degrees, length);
-  return [x + dx, z + dz];
-}
+const X = 0;
+const Z = 1;
 
-function planned(drawn: number): Plan {
+function foldWing({ plan, joints }: Wing, drawn: number) {
   const other = drawn > 0 ? STOOP : OPEN;
   const share = Math.abs(drawn);
-  const between = (key: keyof Plan) => lerp(GLIDE[key], other[key], share);
-  return {
-    arm: between('arm'),
-    forearm: between('forearm'),
-    hand: between('hand'),
-    inner: between('inner'),
-    outer: between('outer'),
-    first: between('first'),
-    last: between('last'),
-  };
+  plan.arm = lerp(GLIDE.arm, other.arm, share);
+  plan.forearm = lerp(GLIDE.forearm, other.forearm, share);
+  plan.hand = lerp(GLIDE.hand, other.hand, share);
+  plan.inner = lerp(GLIDE.inner, other.inner, share);
+  plan.outer = lerp(GLIDE.outer, other.outer, share);
+  plan.first = lerp(GLIDE.first, other.first, share);
+  plan.last = lerp(GLIDE.last, other.last, share);
+  joints[0] = SHOULDER[0];
+  joints[1] = SHOULDER[1];
+  joints[2] = joints[0] + alongX(plan.arm) * BONES.arm;
+  joints[3] = joints[1] + alongZ(plan.arm) * BONES.arm;
+  joints[4] = joints[2] + alongX(plan.forearm) * BONES.forearm;
+  joints[5] = joints[3] + alongZ(plan.forearm) * BONES.forearm;
+  joints[6] = joints[4] + alongX(plan.hand) * BONES.hand;
+  joints[7] = joints[5] + alongZ(plan.hand) * BONES.hand;
 }
 
-function wingOf({ drawn, curl }: EaglePose): Wing {
-  const plan = planned(drawn);
-  const elbow = step(SHOULDER, plan.arm, BONES.arm);
-  const wrist = step(elbow, plan.forearm, BONES.forearm);
-  return { ...plan, elbow, wrist, tip: step(wrist, plan.hand, BONES.hand), curl };
+function boneAt(s: number, axis: number, { joints }: Wing): number {
+  const { elbow, wrist } = JOINTS;
+  const bone = s < elbow ? 0 : s < wrist ? 1 : 2;
+  const from = bone === 0 ? 0 : bone === 1 ? elbow : wrist;
+  const to = bone === 0 ? elbow : bone === 1 ? wrist : 1;
+  const joint = bone * 2 + axis;
+  return lerp(joints[joint]!, joints[joint + 2]!, (s - from) / (to - from));
 }
 
-const mix = (a: [number, number], b: [number, number], t: number): [number, number] => [
-  lerp(a[0], b[0], t),
-  lerp(a[1], b[1], t),
-];
-
-function boneAt(s: number, { elbow, wrist, tip }: Wing): [number, number] {
-  const { elbow: bent, wrist: end } = JOINTS;
-  if (s < bent) return mix(SHOULDER, elbow, s / bent);
-  if (s < end) return mix(elbow, wrist, (s - bent) / (end - bent));
-  return mix(wrist, tip, (s - end) / (1 - end));
-}
-
-function featherWay(s: number, { inner, outer, first, last }: Wing): number {
+function featherWay(s: number, { inner, outer, first, last }: Plan): number {
   const { wrist } = JOINTS;
   if (s < wrist) return lerp(inner, outer, s / wrist);
   const hand = (s - wrist) / (1 - wrist);
-  return lerp(
-    lerp(outer, first, Math.min(hand * 4, 1)),
-    lerp(first, last, hand),
-    Math.min(hand * 4, 1),
-  );
+  const past = Math.min(hand * 4, 1);
+  return lerp(lerp(outer, first, past), lerp(first, last, hand), past);
 }
 
 interface Vane {
@@ -220,62 +208,79 @@ function lookOf({ color, tip, cell }: Vane, part: number, side: number): Look {
   return [painted, cell + 0.125 + side * 0.115, 0.01 + along * 0.98];
 }
 
-function wingFeather(s: number, vane: Vane, foot = 0): Sheet<Wing> {
+function wingFeather(wing: Wing, s: number, vane: Vane): Sheet {
   const { long, height, finger = 0, rows } = vane;
   const chance = grain(s * 3.1, long * 7) - 0.5;
+  const reached = long * (1 + chance * 0.05);
   return {
     down: rows,
     across: 2,
-    at(part, side, wing) {
+    rows: [
+      (into, at) => {
+        const way = featherWay(s, wing.plan) + chance * 3;
+        into[at] = boneAt(s, X, wing);
+        into[at + 1] = boneAt(s, Z, wing);
+        into[at + 2] = alongX(way);
+        into[at + 3] = alongZ(way);
+      },
+    ],
+    at(part, side) {
       const along = towardsTip(part);
-      const way = featherWay(s, wing) + chance * 3;
-      const [ahead, aside] = towards(way, 1);
-      const [x, z] = boneAt(s, wing);
-      const reach = foot + along * long * (1 + chance * 0.05);
       const wide = side * halfWidth(along, side, vane);
-      const lift = finger * wing.curl * long * Math.max(along - 0.25, 0) ** 2 * 1.6;
       return [
-        x + ahead * reach - aside * wide,
-        height + lift + wide * SHINGLE - Math.abs(side) * 0.0012,
-        z + aside * reach + ahead * wide,
+        along * reached,
+        wide,
+        height + wide * SHINGLE - Math.abs(side) * 0.0012,
+        finger * long * Math.max(along - 0.25, 0) ** 2 * 1.6,
       ];
     },
     look: (along, side) => lookOf(vane, along, side),
   };
 }
 
-function frontEdge(s: number, wing: Wing): [number, number] {
-  const root: [number, number] = [SHOULDER[0] - 0.03, SHOULDER[1] + FRONT.root];
+function placeFrontEdge(s: number, wing: Wing, into: Float64Array, at: number) {
   const { wrist } = JOINTS;
+  const { plan, joints } = wing;
+  const aheadX = alongX(plan.hand - 90);
+  const aheadZ = alongZ(plan.hand - 90);
   if (s >= wrist) {
-    const [x, z] = boneAt(s, wing);
-    const hand = (s - wrist) / (1 - wrist);
-    const [dx, dz] = towards(wing.hand - 90, lerp(FRONT.wrist, FRONT.tip, hand));
-    return [x + dx, z + dz];
+    const wide = lerp(FRONT.wrist, FRONT.tip, (s - wrist) / (1 - wrist));
+    into[at] = boneAt(s, X, wing) + aheadX * wide;
+    into[at + 1] = boneAt(s, Z, wing) + aheadZ * wide;
+    return;
   }
-  const [dx, dz] = towards(wing.hand - 90, FRONT.wrist);
   const t = s / wrist;
-  const [x, z] = mix(root, [wing.wrist[0] + dx, wing.wrist[1] + dz], t);
-  return [x, z - 0.02 * Math.sin(Math.PI * t) * (1 - t * 0.6)];
+  const hollow = 0.02 * Math.sin(Math.PI * t) * (1 - t * 0.6);
+  into[at] = lerp(SHOULDER[0] - 0.03, joints[4]! + aheadX * FRONT.wrist, t);
+  into[at + 1] = lerp(SHOULDER[1] + FRONT.root, joints[5]! + aheadZ * FRONT.wrist, t) - hollow;
 }
 
-function wingSkin(top: boolean): Sheet<Wing> {
+const SKIN_ROWS = 24;
+
+function wingSkin(wing: Wing, top: boolean): Sheet {
   const cover = (s: number) => lerp(0.075, 0.06, s);
   const thick = (s: number) => (top ? lerp(0.044, 0.004, s ** 0.8) : -lerp(0.03, 0.004, s ** 0.8));
   return {
-    down: 24,
+    down: SKIN_ROWS,
     across: top ? 7 : 3,
-    at(s, side, wing) {
+    rows: Array.from({ length: SKIN_ROWS + 1 }, (_, i): PlaceRow => {
+      const s = i / SKIN_ROWS;
+      return (into, at) => {
+        const way = featherWay(s, wing.plan);
+        placeFrontEdge(s, wing, into, at);
+        into[at + 2] = boneAt(s, X, wing) + alongX(way) * cover(s) - into[at]!;
+        into[at + 3] = boneAt(s, Z, wing) + alongZ(way) * cover(s) - into[at + 1]!;
+      };
+    }),
+    at(s, side) {
       const back = top ? (1 + side) / 2 : (1 - side) / 2;
-      const front = frontEdge(s, wing);
-      const rear = step(boneAt(s, wing), featherWay(s, wing), cover(s));
-      const [x, z] = mix(front, rear, back);
       const bulge = Math.sqrt(back) * (1 - back) * 2.4;
       return [
-        x,
+        back,
+        0,
         thick(s) * bulge +
           (top ? 0.0135 - 0.006 * s : -0.006 * (1 - s)) * smoothstep(back, 0, 0.35),
-        z,
+        0,
       ];
     },
     look(s, side) {
@@ -288,7 +293,7 @@ function wingSkin(top: boolean): Sheet<Wing> {
   };
 }
 
-function wingSheets(): Sheet<Wing>[] {
+function wingSheets(wing: Wing): Sheet[] {
   const { secondary, primary, tip, greater, covert, back, shoulder } = COLOURS;
   const row = <T>(count: number, make: (t: number, i: number) => T) =>
     Array.from({ length: count }, (_, i) => make(i / (count - 1), i));
@@ -299,7 +304,7 @@ function wingSheets(): Sheet<Wing>[] {
       const finger = 0.5 * smoothstep(i, 2, 5);
       const height = 0.001 - i * 0.0012;
       const color = secondary.clone().lerp(primary, smoothstep(t, 0, 0.5));
-      return wingFeather(s, {
+      return wingFeather(wing, s, {
         long,
         wide: lerp(0.1, 0.076, smoothstep(i, 2, 6)),
         height,
@@ -311,7 +316,7 @@ function wingSheets(): Sheet<Wing>[] {
       });
     }),
     ...row(SECONDARIES, (t, i) =>
-      wingFeather(lerp(0.05, JOINTS.wrist, t), {
+      wingFeather(wing, lerp(0.05, JOINTS.wrist, t), {
         long: 0.236 + 0.03 * Math.sin(Math.PI * t ** 0.8),
         wide: 0.062,
         height: 0.003 + (1 - t) * 0.004 + (i % 2) * 0.0002,
@@ -323,7 +328,7 @@ function wingSheets(): Sheet<Wing>[] {
     ),
     ...row(22, (t) => {
       const s = lerp(0.08, 0.97, t);
-      return wingFeather(s, {
+      return wingFeather(wing, s, {
         long: lerp(0.13, 0.115, t),
         wide: 0.046,
         height: 0.0095 - t * 0.005,
@@ -335,7 +340,7 @@ function wingSheets(): Sheet<Wing>[] {
     }),
     ...row(20, (t) => {
       const s = lerp(0.1, 0.95, t);
-      return wingFeather(s, {
+      return wingFeather(wing, s, {
         long: lerp(0.098, 0.075, t),
         wide: 0.044,
         height: 0.0125 - t * 0.006,
@@ -350,7 +355,7 @@ function wingSheets(): Sheet<Wing>[] {
       });
     }),
     ...row(8, (t, i) =>
-      wingFeather(lerp(0.02, 0.22, t), {
+      wingFeather(wing, lerp(0.02, 0.22, t), {
         long: lerp(0.19, 0.1, t) * (i % 2 === 0 ? 1 : 0.72),
         wide: 0.05,
         height: 0.024 - t * 0.008 + (i % 2) * 0.004,
@@ -360,30 +365,37 @@ function wingSheets(): Sheet<Wing>[] {
         rows: 5,
       }),
     ),
-    wingSkin(true),
-    wingSkin(false),
+    wingSkin(wing, true),
+    wingSkin(wing, false),
   ];
 }
 
-function tailSheets(): Sheet<number>[] {
+function tailSheets(tailNow: { opened: number }): Sheet[] {
   const { tail, tip, back, shoulder } = COLOURS;
   const fan = (count: number, vane: Vane, foot: number, spread: number) =>
-    Array.from({ length: count }, (_, i): Sheet<number> => {
+    Array.from({ length: count }, (_, i): Sheet => {
       const aside = (i / (count - 1)) * 2 - 1;
       const height = vane.height - Math.abs(aside) * 0.008;
       return {
         down: vane.rows,
         across: 2,
-        at(part, side, opened) {
+        rows: [
+          (into, at) => {
+            const turn = aside * lerp(TAIL.closed, TAIL.spread * spread, tailNow.opened);
+            into[at] = aside * 0.02;
+            into[at + 1] = foot;
+            into[at + 2] = Math.sin(degToRad(turn));
+            into[at + 3] = -Math.cos(degToRad(turn));
+          },
+        ],
+        at(part, side) {
           const along = towardsTip(part);
-          const turn = aside * lerp(TAIL.closed, TAIL.spread * spread, opened);
-          const [back, out] = [Math.cos(degToRad(turn)), Math.sin(degToRad(turn))];
           const wide = side * halfWidth(along, side, vane);
-          const long = vane.long * (1 - 0.05 * Math.abs(aside));
           return [
-            aside * 0.02 + out * along * long + back * wide,
+            along * vane.long * (1 - 0.05 * Math.abs(aside)),
+            wide,
             height - wide * SHINGLE * Math.sign(aside) - Math.abs(side) * 0.0012,
-            foot - back * along * long + out * wide,
+            0,
           ];
         },
         look: (along, side) => lookOf(vane, along, side * -Math.sign(aside)),
@@ -509,36 +521,7 @@ function legShape(): BufferGeometry {
   ]);
 }
 
-function bender({ raised, hand, twist }: EaglePose, wing: Wing) {
-  const across: number[] = [0];
-  const above: number[] = [0];
-  const slopeAt = (x: number) =>
-    degToRad(
-      raised * smoothstep(x, 0.03, 0.14) +
-        hand * smoothstep(x, wing.wrist[0] - 0.1, wing.wrist[0] + 0.12),
-    );
-  const size = BEND_REACH / BEND_STEPS;
-  for (let i = 0; i < BEND_STEPS; i++) {
-    const slope = slopeAt((i + 0.5) * size);
-    across.push(across[i]! + Math.cos(slope) * size);
-    above.push(above[i]! + Math.sin(slope) * size);
-  }
-  return ([x, height, z]: Flat): Flat => {
-    const turned = degToRad(twist) * smoothstep(x, 0.05, 0.4);
-    const behind = z - SHOULDER[1];
-    const up = height * Math.cos(turned) + behind * Math.sin(turned);
-    const i = clamp(Math.floor(x / size), 0, BEND_STEPS - 1);
-    const past = x - i * size;
-    const [cos, sin] = [(across[i + 1]! - across[i]!) / size, (above[i + 1]! - above[i]!) / size];
-    return [
-      across[i]! + past * cos - up * sin,
-      above[i]! + past * sin + up * cos,
-      SHOULDER[1] + behind * Math.cos(turned) - height * Math.sin(turned),
-    ];
-  };
-}
-
-function flatShape<Form>(sheets: Sheet<Form>[], mirrored: boolean): BufferGeometry {
+function flatShape(sheets: Sheet[], mirrored: boolean): BufferGeometry {
   const colors: number[] = [];
   const uvs: number[] = [];
   const index: number[] = [];
@@ -565,79 +548,230 @@ function flatShape<Form>(sheets: Sheet<Form>[], mirrored: boolean): BufferGeomet
     .setAttribute('color', new BufferAttribute(new Float32Array(colors), 3));
 }
 
-function eachPoint<Form>(sheets: Sheet<Form>[], form: Form, to: (point: Flat) => void) {
-  for (const { down, across, at } of sheets) {
+const PER_ROW = 4;
+const PER_POINT = 4;
+
+function compiled(sheets: Sheet[]) {
+  const places = sheets.flatMap(({ rows }) => rows);
+  const rowOf: number[] = [];
+  const locals: number[] = [];
+  let first = 0;
+  for (const { down, across, rows, at } of sheets) {
     for (let i = 0; i <= down; i++) {
-      for (let j = 0; j <= across; j++) to(at(i / down, (j / across) * 2 - 1, form));
+      for (let j = 0; j <= across; j++) {
+        rowOf.push((first + (rows.length > 1 ? i : 0)) * PER_ROW);
+        locals.push(...at(i / down, (j / across) * 2 - 1));
+      }
+    }
+    first += rows.length;
+  }
+  const placed = new Float64Array(places.length * PER_ROW);
+  return {
+    count: rowOf.length,
+    rowOf: new Uint16Array(rowOf),
+    locals: new Float64Array(locals),
+    placed,
+    place() {
+      for (let i = 0; i < places.length; i++) places[i]!(placed, i * PER_ROW);
+    },
+  };
+}
+
+function writeNormals(
+  position: Float32Array,
+  normal: Float32Array,
+  index: ArrayLike<number>,
+  from: number,
+  to: number,
+) {
+  for (let i = from; i < to; i += 3) {
+    const a = index[i]! * 3;
+    const b = index[i + 1]! * 3;
+    const c = index[i + 2]! * 3;
+    const bx = position[b]!;
+    const by = position[b + 1]!;
+    const bz = position[b + 2]!;
+    const ux = position[c]! - bx;
+    const uy = position[c + 1]! - by;
+    const uz = position[c + 2]! - bz;
+    const vx = position[a]! - bx;
+    const vy = position[a + 1]! - by;
+    const vz = position[a + 2]! - bz;
+    const nx = uy * vz - uz * vy;
+    const ny = uz * vx - ux * vz;
+    const nz = ux * vy - uy * vx;
+    for (let k = 0; k < 3; k++) {
+      const at = index[i + k]! * 3;
+      normal[at] = normal[at]! + nx;
+      normal[at + 1] = normal[at + 1]! + ny;
+      normal[at + 2] = normal[at + 2]! + nz;
     }
   }
 }
 
+function evenOut(normal: Float32Array) {
+  for (let i = 0; i < normal.length; i += 3) {
+    const x = normal[i]!;
+    const y = normal[i + 1]!;
+    const z = normal[i + 2]!;
+    const size = Math.sqrt(x * x + y * y + z * z) || 1;
+    normal[i] = x / size;
+    normal[i + 1] = y / size;
+    normal[i + 2] = z / size;
+  }
+}
+
 export function createEagleShape() {
-  const wings = wingSheets();
-  const tail = tailSheets();
+  const wing: Wing = { plan: { ...GLIDE }, joints: new Float64Array(8) };
+  const tailNow = { opened: 0 };
+  const wingParts = wingSheets(wing);
+  const tailParts = tailSheets(tailNow);
+  const wings = compiled(wingParts);
+  const tail = compiled(tailParts);
+  const right = flatShape(wingParts, false);
   const body = bodyShape();
   const leg = legShape();
+  const inWing = right.index!.count;
   const shape = mergeGeometries([
-    flatShape(wings, false),
-    flatShape(wings, true),
-    flatShape(tail, true),
+    right,
+    flatShape(wingParts, true),
+    flatShape(tailParts, true),
     body,
     leg,
     leg.clone(),
   ]);
-  const position = shape.getAttribute('position') as BufferAttribute;
-  position.setUsage(DynamicDrawUsage);
-  (shape.getAttribute('normal') as BufferAttribute).setUsage(DynamicDrawUsage);
-  const stillBody = body.getAttribute('position');
-  const stillLeg = leg.getAttribute('position');
+  const positions = shape.getAttribute('position') as BufferAttribute;
+  const normals = shape.getAttribute('normal') as BufferAttribute;
+  positions.setUsage(DynamicDrawUsage);
+  normals.setUsage(DynamicDrawUsage);
+  const position = positions.array as Float32Array;
+  const normal = normals.array as Float32Array;
+  const index = shape.index!.array;
+  const stillBody = body.getAttribute('position').array;
+  const stillLeg = leg.getAttribute('position').array;
+  const bends = Float64Array.from({ length: stillBody.length / 3 }, (_, k) =>
+    smoothstep(stillBody[k * 3 + 2]!, NECK.from, NECK.to),
+  );
+  const across = new Float64Array(BEND_STEPS + 1);
+  const above = new Float64Array(BEND_STEPS + 1);
+
+  function bendWings({ raised, hand, twist, curl }: EaglePose) {
+    const size = BEND_REACH / BEND_STEPS;
+    const wrist = wing.joints[4]!;
+    for (let i = 0; i < BEND_STEPS; i++) {
+      const x = (i + 0.5) * size;
+      const slope = degToRad(
+        raised * smoothstep(x, 0.03, 0.14) + hand * smoothstep(x, wrist - 0.1, wrist + 0.12),
+      );
+      across[i + 1] = across[i]! + Math.cos(slope) * size;
+      above[i + 1] = above[i]! + Math.sin(slope) * size;
+    }
+    const { count, rowOf, locals, placed } = wings;
+    for (let k = 0; k < count; k++) {
+      const row = rowOf[k]!;
+      const local = k * PER_POINT;
+      const reach = locals[local]!;
+      const aside = locals[local + 1]!;
+      const height = locals[local + 2]! + locals[local + 3]! * curl;
+      const x = placed[row]! + placed[row + 2]! * reach - placed[row + 3]! * aside;
+      const z = placed[row + 1]! + placed[row + 3]! * reach + placed[row + 2]! * aside;
+      const turned = degToRad(twist) * smoothstep(x, 0.05, 0.4);
+      const turnedCos = Math.cos(turned);
+      const turnedSin = Math.sin(turned);
+      const behind = z - SHOULDER[1];
+      const up = height * turnedCos + behind * turnedSin;
+      const i = Math.min(Math.max(Math.floor(x / size), 0), BEND_STEPS - 1);
+      const past = x - i * size;
+      const cos = (across[i + 1]! - across[i]!) / size;
+      const sin = (above[i + 1]! - above[i]!) / size;
+      const to = k * 3;
+      const other = to + count * 3;
+      position[to] = across[i]! + past * cos - up * sin;
+      position[to + 1] = above[i]! + past * sin + up * cos;
+      position[to + 2] = SHOULDER[1] + behind * turnedCos - height * turnedSin;
+      position[other] = -position[to]!;
+      position[other + 1] = position[to + 1]!;
+      position[other + 2] = position[to + 2]!;
+    }
+  }
+
+  function spreadTail({ tailDown }: EaglePose, from: number) {
+    const cos = Math.cos(degToRad(tailDown));
+    const sin = Math.sin(degToRad(tailDown));
+    const { count, rowOf, locals, placed } = tail;
+    for (let k = 0; k < count; k++) {
+      const row = rowOf[k]!;
+      const reach = locals[k * PER_POINT]!;
+      const aside = locals[k * PER_POINT + 1]!;
+      const height = locals[k * PER_POINT + 2]!;
+      const x = placed[row]! + placed[row + 2]! * reach - placed[row + 3]! * aside;
+      const z = placed[row + 1]! + placed[row + 3]! * reach + placed[row + 2]! * aside;
+      const to = from + k * 3;
+      position[to] = x;
+      position[to + 1] = height * cos + (z - TAIL.foot) * sin;
+      position[to + 2] = TAIL.foot + (z - TAIL.foot) * cos - height * sin;
+    }
+  }
+
+  function turnHead({ tilt, gaze }: EaglePose, from: number) {
+    position.set(stillBody, from);
+    for (let k = 0; k < bends.length; k++) {
+      const share = bends[k]!;
+      if (share === 0) continue;
+      const x = stillBody[k * 3]!;
+      const y = stillBody[k * 3 + 1]!;
+      const z = stillBody[k * 3 + 2]! - NECK.pivot;
+      const nod = degToRad(tilt * 0.75) * share;
+      const turn = degToRad(gaze) * share;
+      const ahead = z * Math.cos(nod) + y * Math.sin(nod);
+      const to = from + k * 3;
+      position[to] = x * Math.cos(turn) + ahead * Math.sin(turn);
+      position[to + 1] = y * Math.cos(nod) - z * Math.sin(nod);
+      position[to + 2] = NECK.pivot + ahead * Math.cos(turn) - x * Math.sin(turn);
+    }
+  }
+
+  function swingLeg({ feet }: EaglePose, side: number, from: number) {
+    const swing = degToRad(lerp(LEG.tucked, LEG.forward, feet));
+    const size = lerp(0.6, 1, smoothstep(feet, 0, 0.4));
+    const cos = Math.cos(swing) * size;
+    const sin = Math.sin(swing) * size;
+    for (let k = 0; k < stillLeg.length; k += 3) {
+      const y = stillLeg[k + 1]!;
+      const z = stillLeg[k + 2]!;
+      position[from + k] = side * (HIP.x * size - y * 0.25 * feet) + stillLeg[k]! * size;
+      position[from + k + 1] = HIP.y * size + y * cos - z * sin;
+      position[from + k + 2] = HIP.z + y * sin + z * cos;
+    }
+  }
+
+  const tailFrom = wings.count * 6;
+  const bodyFrom = tailFrom + tail.count * 3;
+  const legsFrom = bodyFrom + stillBody.length;
 
   function pose(now: EaglePose) {
-    const wing = wingOf(now);
-    const bend = bender(now, wing);
-    let i = 0;
-    const put = (x: number, y: number, z: number) => position.setXYZ(i++, x, y, z);
-    const right: Flat[] = [];
-    eachPoint(wings, wing, (flat) => right.push(bend(flat)));
-    for (const side of [1, -1]) for (const [x, y, z] of right) put(side * x, y, z);
+    foldWing(wing, now.drawn);
+    tailNow.opened = now.tail;
+    wings.place();
+    tail.place();
+    bendWings(now);
+    spreadTail(now, tailFrom);
+    turnHead(now, bodyFrom);
+    swingLeg(now, 1, legsFrom);
+    swingLeg(now, -1, legsFrom + stillLeg.length);
 
-    const lowered = degToRad(now.tailDown);
-    eachPoint(tail, now.tail, ([x, height, z]) => {
-      const behind = z - TAIL.foot;
-      put(
-        x,
-        height * Math.cos(lowered) + behind * Math.sin(lowered),
-        TAIL.foot + behind * Math.cos(lowered) - height * Math.sin(lowered),
-      );
-    });
-
-    for (let k = 0; k < stillBody.count; k++) {
-      const [x, y, z] = [stillBody.getX(k), stillBody.getY(k), stillBody.getZ(k)];
-      const share = smoothstep(z, NECK.from, NECK.to);
-      const nod = degToRad(now.tilt * 0.75) * share;
-      const turn = degToRad(now.gaze) * share;
-      const ahead = (z - NECK.pivot) * Math.cos(nod) + y * Math.sin(nod);
-      put(
-        x * Math.cos(turn) + ahead * Math.sin(turn),
-        y * Math.cos(nod) - (z - NECK.pivot) * Math.sin(nod),
-        NECK.pivot + ahead * Math.cos(turn) - x * Math.sin(turn),
-      );
+    normal.fill(0);
+    writeNormals(position, normal, index, 0, inWing);
+    writeNormals(position, normal, index, inWing * 2, index.length);
+    evenOut(normal);
+    const half = wings.count * 3;
+    for (let k = 0; k < half; k += 3) {
+      normal[half + k] = -normal[k]!;
+      normal[half + k + 1] = normal[k + 1]!;
+      normal[half + k + 2] = normal[k + 2]!;
     }
-
-    const swing = degToRad(lerp(LEG.tucked, LEG.forward, now.feet));
-    const size = lerp(0.6, 1, smoothstep(now.feet, 0, 0.4));
-    for (const side of [1, -1]) {
-      for (let k = 0; k < stillLeg.count; k++) {
-        const [x, y, z] = [stillLeg.getX(k), stillLeg.getY(k), stillLeg.getZ(k)];
-        put(
-          side * (HIP.x * size - y * 0.25 * now.feet) + x * size,
-          HIP.y * size + (y * Math.cos(swing) - z * Math.sin(swing)) * size,
-          HIP.z + (y * Math.sin(swing) + z * Math.cos(swing)) * size,
-        );
-      }
-    }
-    position.needsUpdate = true;
-    shape.computeVertexNormals();
+    positions.needsUpdate = true;
+    normals.needsUpdate = true;
   }
 
   pose(GLIDING);

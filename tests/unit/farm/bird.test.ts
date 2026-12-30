@@ -1,10 +1,12 @@
 import {
+  Color,
   InstancedMesh,
   MathUtils,
   Matrix4,
   Mesh,
   PerspectiveCamera,
   Vector3,
+  type BufferAttribute,
   type BufferGeometry,
 } from 'three';
 import { expect, it } from 'vitest';
@@ -100,6 +102,94 @@ it('draws in to drop, reaches out at the lowest point, then beats its wings and 
   const climb = Array.from({ length: 60 }, (_, i) => eaglePose(0.55 + i / 300, 0).raised);
   expect(Math.max(...climb.slice(20))).toBeGreaterThan(25);
   expect(Math.min(...climb)).toBeLessThan(-15);
+});
+
+const FOOT = new Color(0xd8a118);
+const THIGH = new Color(0x53381f);
+const BEAK = new Color(0x25231f);
+const BARRED = { from: 0.25, to: 0.5 };
+
+type Part = 'toes' | 'hips' | 'beak' | 'tail' | 'wingTips';
+
+function partsOf(geometry: BufferGeometry): Record<Part, number[]> {
+  const [colors, uvs] = [geometry.getAttribute('color'), geometry.getAttribute('uv')];
+  const place = drawnShape(STRAIGHT, 0);
+  const all = Array.from({ length: colors.count }, (_, i) => i);
+  const painted = (color: Color) =>
+    all.filter((i) => {
+      const { r, g, b } = new Color().fromBufferAttribute(colors, i);
+      return Math.abs(r - color.r) + Math.abs(g - color.g) + Math.abs(b - color.b) < 1e-5;
+    });
+  return {
+    toes: painted(FOOT),
+    hips: painted(THIGH),
+    beak: painted(BEAK),
+    tail: all.filter(
+      (i) => uvs.getX(i) > BARRED.from && uvs.getX(i) < BARRED.to && uvs.getY(i) > 0.95,
+    ),
+    wingTips: all.filter((i) => Math.abs(place[i * 3]!) > 0.8),
+  };
+}
+
+const PARTS = partsOf(flyer!.geometry);
+
+function placesAt(seconds: number) {
+  const place = drawnShape(STRAIGHT, seconds);
+  const middle = (part: Part) => {
+    const at = PARTS[part];
+    const mean = (axis: number) => at.reduce((sum, i) => sum + place[i * 3 + axis]!, 0) / at.length;
+    return { height: mean(1), ahead: mean(2) };
+  };
+  return {
+    toes: middle('toes'),
+    hips: middle('hips'),
+    beak: middle('beak'),
+    tail: middle('tail'),
+    wingTips: middle('wingTips'),
+  };
+}
+
+const secondsWhen = (along: number) => {
+  let seconds = 0;
+  while (birdAlong({ ...STRAIGHT, seconds }) < along) seconds += FRAME;
+  return seconds;
+};
+
+it('is drawn level while it glides, nose down while it drops, feet first at the lowest point', () => {
+  const glide = placesAt(0.2);
+  expect(Math.abs(glide.beak.height - glide.tail.height)).toBeLessThan(0.1);
+  expect(glide.toes.ahead).toBeLessThan(glide.hips.ahead);
+  const drop = placesAt(secondsWhen(0.36));
+  expect(drop.beak.height).toBeLessThan(drop.tail.height - 0.15);
+  expect(drop.toes.ahead).toBeLessThan(drop.hips.ahead);
+  const lowest = placesAt(secondsWhen(BIRD_ALONG.lowest));
+  expect(lowest.beak.height).toBeGreaterThan(lowest.tail.height + 0.25);
+  expect(lowest.toes.ahead).toBeGreaterThan(lowest.hips.ahead + 0.05);
+  expect(lowest.toes.height).toBeLessThan(lowest.hips.height - 0.03);
+  expect(lowest.tail.height).toBeLessThan(glide.tail.height - 0.25);
+});
+
+it('is drawn with wing tips well above and then below its shoulders while it climbs', () => {
+  const [from, to] = [0.55, BIRD_ALONG.climbed].map(secondsWhen);
+  const tips: number[] = [];
+  for (let seconds = from!; seconds < to!; seconds += FRAME) {
+    tips.push(placesAt(seconds).wingTips.height);
+  }
+  const highest = Math.max(...tips);
+  expect(highest).toBeGreaterThan(0.3);
+  expect(Math.min(...tips.slice(tips.indexOf(highest)))).toBeLessThan(-0.12);
+});
+
+it('hands every new pose to the graphics card, lit as its faces lie', () => {
+  const { position, normal } = flyer!.geometry.attributes as Record<string, BufferAttribute>;
+  shown(0.2);
+  const before = [position!.version, normal!.version];
+  shown(secondsWhen(BIRD_ALONG.lowest));
+  expect(position!.version).toBeGreaterThan(before[0]!);
+  expect(normal!.version).toBeGreaterThan(before[1]!);
+  const faces = flyer!.geometry.clone();
+  faces.computeVertexNormals();
+  expect(farthestMove(normal!.array, faces.getAttribute('normal').array)).toBeLessThan(1e-4);
 });
 
 type Flat = [x: number, y: number];

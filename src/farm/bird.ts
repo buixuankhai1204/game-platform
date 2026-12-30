@@ -1,5 +1,5 @@
 import { Group, MathUtils, Mesh } from 'three';
-import { BIRD_ALONG, birdAlong, crossingPlace } from '../logic/hens/crossings';
+import { begunBird, BIRD_ALONG, birdAlong, crossingPlace } from '../logic/hens/crossings';
 import { createEagleShape, eagleMaterial, type EaglePose } from './eagle-shape';
 import { createSpot } from './spots';
 import type { SurprisePart } from './surprises';
@@ -82,11 +82,13 @@ const FLIGHT = {
 const BEATS = { from: 0.54, to: climbed, count: 2, up: 27, easing: 0.07 };
 
 function tracked(track: Track, along: number): number {
-  const next = track.findIndex(([until]) => until > along);
-  if (next === 0) return track[0]![1];
-  if (next < 0) return track.at(-1)![1];
-  const [[since, from], [until, to]] = [track[next - 1]!, track[next]!];
-  return lerp(from, to, smoothstep(along, since, until));
+  if (track[0]![0] > along) return track[0]![1];
+  for (let i = 1; i < track.length; i++) {
+    const from = track[i - 1]!;
+    const to = track[i]!;
+    if (to[0] > along) return lerp(from[1], to[1], smoothstep(along, from[0], to[0]));
+  }
+  return track[track.length - 1]![1];
 }
 
 export function eaglePose(along: number, seconds: number): EaglePose {
@@ -113,6 +115,16 @@ export function eaglePose(along: number, seconds: number): EaglePose {
   };
 }
 
+const REHEARSED = { poses: 60, every: 0.05 };
+
+function rehearse(part: SurprisePart) {
+  const bird = begunBird([], () => 0);
+  for (let i = 0; i < REHEARSED.poses; i++) {
+    part.show({ ...bird, seconds: i * REHEARSED.every }, 'full');
+  }
+  part.show(null, 'full');
+}
+
 export function createBird(): SurprisePart {
   const { shape, pose } = createEagleShape();
   const flyer = new Mesh(shape, eagleMaterial());
@@ -124,9 +136,8 @@ export function createBird(): SurprisePart {
   });
   const object = new Group();
   object.add(flyer, ...below.map(({ spot }) => spot));
-  object.visible = false;
 
-  return {
+  const part: SurprisePart = {
     object,
     show(surprise, picture) {
       object.visible = surprise?.kind === 'bird';
@@ -142,4 +153,6 @@ export function createBird(): SurprisePart {
       }
     },
   };
+  rehearse(part);
+  return part;
 }
