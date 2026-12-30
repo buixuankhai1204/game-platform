@@ -14,8 +14,9 @@ outside the checkout imports it by path:
 `document.body.dataset.state` holds the game state, so wait on that, not on time. For the server, check every
 half second whether it answers.
 
-1. Load it (the coin room is at `coin-room.html`). Read the console: a Phaser warning usually means an
-   asset or layer did not load, a Three.js one a shader, texture or deprecated call.
+1. Load it (the coin room is at `coin-room.html`, a small game at `<slug>.html`). Read the console: a
+   Phaser warning usually means an asset or layer did not load, a Three.js one a shader, texture or
+   deprecated call.
 2. Play the changed flow to its end with keys, then again with touch at 375x667 (`hasTouch: true`).
 3. Restart twice, then play again: leftovers from the last run show up here.
 4. Try to break it: opposite keys together, a corner, a key held while the scene changes, reload in the
