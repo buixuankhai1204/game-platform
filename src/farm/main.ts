@@ -3,6 +3,7 @@ import {
   FARMER_START,
   frighten,
   isFrightened,
+  shortenWalks,
   startingFlock,
   stepFlock,
   type Hen,
@@ -18,7 +19,7 @@ import {
 import { marks, ringedHen, touchedHen } from '../logic/hens/picking';
 import { HEN_LENGTH, YARD } from '../logic/hens/rules';
 import { startQuality, watchFrame } from '../logic/hens/quality';
-import { changeSave, keepWin, readSave, type Save } from '../logic/hens/save';
+import { bestsOf, changeSave, keepWin, readSave, type Save } from '../logic/hens/save';
 import { steps, turned, walk, walkTowards, type Spot } from '../logic/hens/steering';
 import {
   askedSurprise,
@@ -147,6 +148,10 @@ function open(container: HTMLElement) {
   const keep = (part: Partial<Save>) => adopt(changeSave(storage, save, part));
   const change = (part: Partial<Save>) => {
     keep(part);
+    if (game.name === 'home' && save.hens !== hensAre) {
+      hensAre = save.hens;
+      hens = shortenWalks(hens, Math.random);
+    }
     show();
   };
   for (const type of ['keydown', 'pointerup']) {
@@ -177,6 +182,7 @@ function open(container: HTMLElement) {
   let game = startLoading(save.level);
   let timer = NEW_TIMER;
   let newBest = false;
+  let hensAre = save.hens;
   let farmer = FARMER_START;
   let hens = startingFlock(game.round.hens, Math.random);
   const surprisesAt = (level: number) => startSurprises({ level, asked, random: Math.random });
@@ -200,6 +206,7 @@ function open(container: HTMLElement) {
     if (event.type === 'pick' && next.round !== game.round) timer = startTimer(timer);
     if (event.type !== 'pick' && next.round !== game.round) {
       farmer = FARMER_START;
+      hensAre = save.hens;
       hens = startingFlock(next.round.hens, Math.random);
       surprises = surprisesAt(next.level);
       view.light(lightOf(next.level));
@@ -208,10 +215,10 @@ function open(container: HTMLElement) {
       newBest = false;
     }
     if (next.name === 'won' && game.name !== 'won') {
-      const { bests } = readSave(storage, save);
+      const bests = bestsOf(readSave(storage, save), hensAre);
       const kept = keepBest(bests, next.level, timer.milliseconds);
       newBest = kept.isNew;
-      adopt(keepWin(storage, save, levelReached(next), kept.bests));
+      adopt(keepWin(storage, save, levelReached(next), kept.bests, hensAre));
     }
     if (event.type === 'restart' && next !== game) keep({});
     if (next.name === 'loading' && game.name === 'loadFailed') load();
@@ -265,13 +272,15 @@ function open(container: HTMLElement) {
     if (game.name !== 'loading' && game.name !== 'loadFailed') {
       view.draw(farmer, hens, rings, surprises.going, wind());
     }
-    const clock = { milliseconds: timer.milliseconds, best: save.bests[game.level], newBest };
+    const best = bestsOf(save, hensAre)[game.level];
+    const clock = { milliseconds: timer.milliseconds, best, newBest };
     hud.show(game, !timer.started, clock, save.sound);
     menus.show(game, save, clock);
     report(() => ({
       name: NAMES[game.name],
       panel: game.panel,
       level: game.level,
+      hensAre,
       picked: game.round.picked,
       rings,
       quality: quality.picture,
@@ -316,7 +325,7 @@ function open(container: HTMLElement) {
       if (over && game.name !== 'home') continue;
       timer = runTimer(timer, step);
       if (!over) farmer = move(farmer, hens, input, view, step);
-      hens = stepFlock(hens, farmer, step, Math.random);
+      hens = stepFlock(hens, farmer, step, Math.random, hensAre);
     }
     last = now;
     show();

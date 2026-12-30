@@ -1,11 +1,10 @@
+import type { Temper } from './tempers';
 import type { Bests } from './timing';
 
 export interface Store {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
 }
-
-type Temper = 'calm' | 'lively' | 'wild';
 
 export interface Save {
   level: number;

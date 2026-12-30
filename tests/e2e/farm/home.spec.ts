@@ -3,6 +3,7 @@ import { SMALLEST_BUTTON_PX, SMALLEST_TEXT_PX } from '../../../src/logic/hens/ru
 import { SAVE_KEY } from '../../../src/logic/hens/save';
 import { watchForProblems } from '../support';
 import {
+  keepCalmHens,
   atHome,
   frames,
   hideTab,
@@ -36,6 +37,7 @@ const named = async (page: Page) => (await state(page)).name;
 const panel = async (page: Page) => (await state(page)).panel;
 
 async function openHome(page: Page, address = '/?quality=lighter&surprise=stone') {
+  await keepCalmHens(page);
   await page.goto(address);
   await atHome(page);
 }
