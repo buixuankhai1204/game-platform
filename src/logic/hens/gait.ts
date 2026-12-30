@@ -157,6 +157,7 @@ export function drawnHen(
   const turn = clamped(swung(last.heading, aim), Math.min(fastest, TURNED_AT_ONCE - turned));
   const pecking =
     mode !== 'peck' ? undefined : last.pecking === undefined ? 0 : last.pecking + seconds;
+  const dip = Math.max(peckDip(pecking), last.dip - seconds / UNPECK_SECONDS);
   return {
     x,
     z,
@@ -171,10 +172,10 @@ export function drawnHen(
     heading: last.heading + turn,
     walked: last.walked + (moving ? speed * seconds + Math.abs(turn) * STEP_PER_TURN : 0),
     effort,
-    dip: Math.max(peckDip(pecking), last.dip - seconds / UNPECK_SECONDS),
+    dip,
     alarm: fright
       ? Math.min(last.alarm + seconds / ALARM_SECONDS, 1)
-      : Math.max(last.alarm - seconds / CALMS_DOWN_SECONDS, 0),
+      : Math.max(Math.min(last.alarm - seconds / CALMS_DOWN_SECONDS, 1 - dip), 0),
   };
 }
 

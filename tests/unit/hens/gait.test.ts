@@ -246,6 +246,23 @@ describe('a frightened hen as drawn', () => {
     expect(poses.at(-1)).toEqual(calm);
   });
 
+  it('folds her wings for good when she pecks after a run, also when the peck is cut short', () => {
+    const still = { x: 0, z: 0, heading: 0 };
+    let hen = drawnHen(undefined, { ...still, mode: 'stand' }, 0);
+    for (let frame = 0; frame < 30; frame++) {
+      hen = drawnHen(hen, { ...still, mode: 'walk', fright: { blocked: true } }, 1 / 60);
+    }
+    let out = henPose(0, 0, hen.dip, undefined, hen.alarm).wings.out;
+    expect(out).toBeGreaterThan(0.5);
+    for (let frame = 0; frame < 60; frame++) {
+      hen = drawnHen(hen, { ...still, mode: frame < 17 ? 'peck' : 'stand' }, 1 / 60);
+      const next = henPose(0, 0, hen.dip, undefined, hen.alarm).wings.out;
+      expect(next).toBeLessThanOrEqual(out);
+      out = next;
+    }
+    expect(out).toBe(0);
+  });
+
   it('turns fast, but not in one frame, and not while no way is free', () => {
     const start = drawnHen(undefined, { x: 0, z: 0, heading: 0, mode: 'walk' }, 0);
     const turned = (blocked: boolean) => {
