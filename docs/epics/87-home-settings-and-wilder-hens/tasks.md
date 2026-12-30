@@ -16,6 +16,7 @@
 | T9 | Let a stone upset the whole yard | gameplay | logic | T6, T2, T3 | 3 | M | game-reviewer, asset-reviewer | #98 |
 | T10 | Choose a level, learn to play, name the makers | gameplay | scene | T6, T7 | 3 | M | game-reviewer | #100 |
 | T14 | Build one sound system for tune, farmyard and short sounds | gameplay | scene | T5 | 3 | M | — | #112 |
+| T16 | Draw hens facing where they walk | gameplay | logic | T2 | 3 | S | game-reviewer | #117 |
 | T11 | Play music and farmyard | gameplay | scene | T14, T8, T9 | 4 | M | game-reviewer, asset-reviewer | #99 |
 | T15 | Paint the title, buttons, cards and panels | gameplay | scene | T6, T10 | 4 | M | game-reviewer | #114 |
 | T12 | Give every menu its look | gameplay | scene | T15, T8, T11 | 5 | M | game-reviewer | #101 |
@@ -258,6 +259,23 @@ takes at most a second: split it by seed, count of hens and temper.
 - **Evidence:** none (sound)
 - **Out of scope:** calling it from the game, which T11 does
 
+## T16 - Draw hens facing where they walk
+
+- **Goal:** a walking hen is drawn facing where she walks, also when she is wild and the yard is full.
+- **Requirements:** R20, R21, R23 (as seen by the player)
+- **Flows:** D5
+- **Skill:** testing
+- **Files:** `src/logic/hens/gait.ts`, `tests/unit/hens/gait.test.ts`
+- **Done when:**
+  - [ ] with 30 wild or lively hens no hen walks for more than 0.5 seconds with her drawn body more than 45 degrees
+        off her path, but for rare cases the PR counts and explains; wild is no worse than calm hens are today
+  - [ ] drawn hens do not shake or spin when a hen turns to and fro, blocked and frightened hens included: the
+        existing tests of that stay as they are
+  - [ ] the same at 30, 60 and 120 frames per second
+- **Verify:** `npm run check`, `npm run test:e2e`
+- **Evidence:** none
+- **Out of scope:** where hens walk (`flock.ts`)
+
 ## T11 - Play music and farmyard
 
 - **Goal:** the game is heard: tune, farmyard, short sounds together, each at its volume.
@@ -355,3 +373,5 @@ takes at most a second: split it by seed, count of hens and temper.
   calls from the game and `press.wav`. No requirement changed.
 - 2026-12-30: T12 passed 1,000 lines and was split. T15 holds the look of every menu but settings; T12 keeps
   the settings panel, the whole visits, the evidence and the eagle's tests. No requirement changed.
+- 2026-12-30: T16 added from T8's play test: wild hens in a full yard were drawn walking sideways or backwards
+  14.5% of the time (calm 7.1%). No requirement changed.
