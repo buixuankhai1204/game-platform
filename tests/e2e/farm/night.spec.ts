@@ -84,8 +84,10 @@ test('wins lead from day to evening to night, with no shader built on the way', 
   expect(problems).toEqual([]);
 });
 
-test('a reload keeps the night and starting from level 1 brings back the day', async ({ page }) => {
+test('a reload keeps the night and winning it brings back the day', async ({ page }) => {
+  test.slow();
   const problems = watchForProblems(page);
+  await ownFrameClock(page);
   await startAt(page, 3);
   await watchLights(page);
   await skipDrawing(page);
@@ -96,11 +98,10 @@ test('a reload keeps the night and starting from level 1 brings back the day', a
   await nextFrames(page);
   const { lights, linked } = await watched(page);
   expect(lights).toEqual(['3 night lit']);
-  await page.keyboard.press('p');
-  await page.getByRole('button', { name: 'Start from level 1' }).click();
-  await expect.poll(async () => (await state(page)).level).toBe(1);
+  await frameTakes(page, 50);
+  await winAndGoOn(page);
   await nextFrames(page);
-  expect(await watched(page)).toEqual({ lights: ['3 night lit', '1 day unlit'], linked });
+  expect(await watched(page)).toEqual({ lights: ['3 night lit', '4 day unlit'], linked });
   expect(problems).toEqual([]);
 });
 

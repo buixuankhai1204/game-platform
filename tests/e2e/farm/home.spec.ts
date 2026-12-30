@@ -99,11 +99,11 @@ test('play starts a round by tap, Enter and Space, and does nothing else', async
     await openHome(page);
     const { farmer } = await state(page);
     asked.length = 0;
-    await page.keyboard.down('ArrowUp');
+    await page.keyboard.down('w');
     await press();
     expect(await expectUntouchedRound(page, 2)).toEqual(farmer);
     expect(asked).toEqual([]);
-    await page.keyboard.up('ArrowUp');
+    await page.keyboard.up('w');
   }
   await walkUpAndTap(page);
   expect((await state(page)).picked).toHaveLength(1);

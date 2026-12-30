@@ -3,15 +3,13 @@ import type { Directions } from '../logic/movement';
 export interface Input {
   keys(): Directions;
   finger(): { x: number; y: number } | null;
-  used(): boolean;
-  unuse(): void;
   forget(): void;
 }
 
 export interface Presses {
   space(time: number): void;
   pause(time: number): void;
-  escape(): void;
+  escape(time: number): void;
   sound(): void;
   tap(pixel: { x: number; y: number }, time: number): { walks: boolean };
 }
@@ -30,7 +28,6 @@ const MOVES: Record<string, keyof Directions> = {
 export function createInput(yard: HTMLElement, presses: Presses): Input {
   const pressed = new Set<string>();
   let pointer: { id: number; x: number; y: number; walks: boolean } | null = null;
-  let used = false;
 
   const pixel = (event: PointerEvent) => {
     const box = yard.getBoundingClientRect();
@@ -50,12 +47,13 @@ export function createInput(yard: HTMLElement, presses: Presses): Input {
   };
 
   window.addEventListener('keydown', (event) => {
+    if (event.defaultPrevented) return;
     if (event.code === 'KeyM' && !event.altKey && !event.ctrlKey && !event.metaKey) {
       if (!event.repeat) presses.sound();
       return;
     }
     if (event.code === 'Escape') {
-      if (!event.repeat) presses.escape();
+      if (!event.repeat) presses.escape(event.timeStamp / 1000);
       return;
     }
     const move = event.code in MOVES;
@@ -65,7 +63,6 @@ export function createInput(yard: HTMLElement, presses: Presses): Input {
     if (space && event.target instanceof HTMLButtonElement) return;
     if (!pause && event.target instanceof Element && event.target.closest('#menu')) return;
     event.preventDefault();
-    used = true;
     if (event.repeat) return;
     if (move) pressed.add(event.code);
     else if (space) presses.space(event.timeStamp / 1000);
@@ -77,7 +74,6 @@ export function createInput(yard: HTMLElement, presses: Presses): Input {
   yard.addEventListener('pointerdown', (event) => {
     if (pointer || event.button !== 0) return;
     yard.setPointerCapture(event.pointerId);
-    used = true;
     const at = pixel(event);
     const { walks } = presses.tap(at, event.timeStamp / 1000);
     pointer = { id: event.pointerId, walks, ...at };
@@ -94,8 +90,6 @@ export function createInput(yard: HTMLElement, presses: Presses): Input {
   return {
     keys: directions,
     finger: () => (pointer?.walks ? { x: pointer.x, y: pointer.y } : null),
-    used: () => used,
-    unuse: () => (used = false),
     forget,
   };
 }

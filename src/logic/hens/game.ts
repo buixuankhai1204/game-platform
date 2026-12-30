@@ -19,6 +19,7 @@ export type GameEvent =
   | { type: 'play'; level: number }
   | { type: 'open'; panel: Panel }
   | { type: 'back' }
+  | { type: 'home'; level: number; time: number }
   | { type: 'loaded' }
   | { type: 'loadFailed' };
 
@@ -46,6 +47,15 @@ export function soundAfter(before: Game, event: GameEvent, after: Game) {
   return after.name === 'lost' ? 'lose' : 'pick';
 }
 
+export function escapeMeans(game: Game): 'back' | 'pause' | 'press' | 'home' {
+  if (game.panel) return 'back';
+  if (game.name === 'playing') return 'pause';
+  if (game.name === 'paused') return 'press';
+  return game.name === 'won' || game.name === 'lost' ? 'home' : 'back';
+}
+
+const homeAt = (level: number): Game => ({ ...startGame(level), name: 'home' });
+
 export function advance(game: Game, event: GameEvent): Game {
   if (game.name === 'loading') {
     if (event.type === 'loaded') return { ...game, name: 'home' };
@@ -67,13 +77,15 @@ export function advance(game: Game, event: GameEvent): Game {
       return { ...game, panel: event.panel };
     }
     if (event.type === 'press') return { ...game, name: 'playing' };
-    return event.type === 'restart' ? startGame(1) : game;
+    if (event.type === 'home') return homeAt(event.level);
+    return event.type === 'restart' ? startGame(game.level) : game;
   }
   if (event.type === 'pause') return game.name === 'playing' ? { ...game, name: 'paused' } : game;
-  if (event.type === 'press') {
+  if (event.type === 'press' || event.type === 'home') {
     const over =
       game.endedAt !== null && hasPassed(ROUND_OVER_WAIT_SECONDS, game.endedAt, event.time);
-    return over ? startGame(levelReached(game)) : game;
+    if (!over) return game;
+    return event.type === 'home' ? homeAt(event.level) : startGame(levelReached(game));
   }
   if (event.type !== 'pick') return game;
   const round = pick(game.round, event.hen, event.time);
