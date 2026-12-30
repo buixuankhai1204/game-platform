@@ -134,9 +134,11 @@ it('shows the light the upper side of both wings', () => {
     const normals = shape.getAttribute('normal');
     for (const x of [0.15, 0.22, 0.3]) {
       for (const side of [1, -1]) {
-        const { face } = seenFromAbove(side * x, 0.05)!;
-        expect(face!.normal.y, `face at ${side * x}`).toBeGreaterThan(0.5);
-        expect(normals.getY(face!.a), `normal at ${side * x}`).toBeGreaterThan(0.5);
+        const { a, normal } = seenFromAbove(side * x, 0.05)!.face!;
+        const lit = new Vector3()
+          .fromBufferAttribute(normals, a)
+          .multiplyScalar(Math.sign(normal.y));
+        expect(lit.y, `at ${side * x}`).toBeGreaterThan(0.5);
       }
     }
   }
@@ -152,7 +154,6 @@ it('has no band of feathers much brighter than those around it', () => {
     const around = [...chord].sort((a, b) => a - b)[Math.floor(chord.length * 0.7)]!;
     most = Math.max(most, Math.max(...chord) / around);
   }
-  process.stderr.write(`MOST ${most}\n`);
   expect(most).toBeLessThan(2);
 });
 

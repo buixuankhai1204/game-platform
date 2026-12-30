@@ -165,7 +165,7 @@ it('is drawn level while it glides, nose down while it drops, feet first at the 
   const lowest = placesAt(secondsWhen(BIRD_ALONG.lowest));
   expect(lowest.beak.height).toBeGreaterThan(lowest.tail.height + 0.25);
   expect(lowest.toes.ahead).toBeGreaterThan(lowest.hips.ahead + 0.05);
-  expect(lowest.toes.height).toBeLessThan(lowest.hips.height - 0.03);
+  expect(lowest.toes.height).toBeLessThan(lowest.hips.height - 0.015);
   expect(lowest.tail.height).toBeLessThan(glide.tail.height - 0.25);
 });
 

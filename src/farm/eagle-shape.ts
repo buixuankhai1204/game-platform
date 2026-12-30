@@ -113,8 +113,8 @@ const COLOURS = {
   shoulder: new Color(0x5a3d27),
   covert: new Color(0x6d4d2d),
   greater: new Color(0x563c28),
-  secondary: new Color(0x54402f),
-  primary: new Color(0x47352a),
+  secondary: new Color(0x5a3f29),
+  primary: new Color(0x4b3423),
   tip: new Color(0x271c15),
   tail: new Color(0x68533f),
   nape: new Color(0xb08048),
@@ -238,7 +238,7 @@ function wingFeather(wing: Wing, s: number, vane: Vane): Sheet {
   };
 }
 
-function placeFrontEdge(s: number, wing: Wing, into: Float64Array, at: number) {
+function placeStraightEdge(s: number, wing: Wing, into: Float64Array, at: number) {
   const { wrist } = JOINTS;
   const { plan, joints } = wing;
   const aheadX = alongX(plan.hand - 90);
@@ -253,6 +253,26 @@ function placeFrontEdge(s: number, wing: Wing, into: Float64Array, at: number) {
   const hollow = 0.02 * Math.sin(Math.PI * t) * (1 - t * 0.6);
   into[at] = lerp(SHOULDER[0] - 0.03, joints[4]! + aheadX * FRONT.wrist, t);
   into[at + 1] = lerp(SHOULDER[1] + FRONT.root, joints[5]! + aheadZ * FRONT.wrist, t) - hollow;
+}
+
+const ROUND_WRIST = 0.13;
+const corners = new Float64Array(6);
+
+function placeFrontEdge(s: number, wing: Wing, into: Float64Array, at: number) {
+  const past = (s - JOINTS.wrist) / ROUND_WRIST;
+  if (Math.abs(past) >= 1) {
+    placeStraightEdge(s, wing, into, at);
+    return;
+  }
+  placeStraightEdge(JOINTS.wrist - ROUND_WRIST, wing, corners, 0);
+  placeStraightEdge(JOINTS.wrist, wing, corners, 2);
+  placeStraightEdge(JOINTS.wrist + ROUND_WRIST, wing, corners, 4);
+  const t = (1 + past) / 2;
+  for (let axis = 0; axis < 2; axis++) {
+    const before = lerp(corners[axis]!, corners[2 + axis]!, t);
+    const after = lerp(corners[2 + axis]!, corners[4 + axis]!, t);
+    into[at + axis] = lerp(before, after, t);
+  }
 }
 
 const SKIN_ROWS = 24;
@@ -815,7 +835,7 @@ export function eagleMaterial() {
     map,
     bumpMap: map,
     bumpScale: 0.8,
-    roughness: 0.82,
+    roughness: 1,
     emissive: 0x1a130d,
     side: DoubleSide,
   });
