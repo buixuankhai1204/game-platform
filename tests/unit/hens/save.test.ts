@@ -207,6 +207,21 @@ describe('what is kept', () => {
     expect(readSave(store)).toEqual(third);
   });
 
+  it('keeps the faster wild time when a slower tab wins', () => {
+    const store = memory(JSON.stringify(full));
+    expect(keepWin(store, FRESH, 2, { 1: 750 }, 'wild').wilderBests).toEqual(full.wilderBests);
+    expect(readSave(store).wilderBests).toEqual(full.wilderBests);
+  });
+
+  it('keeps the wilder bests and settings this tab holds over a save that lost them', () => {
+    expect(changeSave(memory('{}'), full, {})).toEqual(full);
+  });
+
+  it('takes wilder bests from storage that refuses writes', () => {
+    const readOnly = (): Store => ({ getItem: () => JSON.stringify(full), setItem: refuse });
+    expect(changeSave(readOnly, FRESH, {}).wilderBests).toEqual(full.wilderBests);
+  });
+
   it('keeps settings and bests of every temper when writes are refused', () => {
     const readOnly = (): Store => ({ getItem: () => JSON.stringify(full), setItem: refuse });
     const held = changeSave(readOnly, readSave(readOnly), { music: 9, hens: 'calm' });

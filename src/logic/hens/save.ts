@@ -127,7 +127,7 @@ export function changeSave(store: () => Store, held: Save, change: Partial<Save>
   const bests = fasterBests(stored.bests, change.bests ?? {});
   const wilderBests = fasterWilderBests(
     stored.wilderBests,
-    change.wilderBests ?? stored.wilderBests,
+    change.wilderBests ?? FRESH.wilderBests,
   );
   const save = { ...stored, ...change, bests, wilderBests };
   writeSave(store, save);
@@ -141,9 +141,8 @@ export function keepWin(
   bests: Bests,
   temper: Temper = 'calm',
 ): Save {
-  const stored = latest(store, held);
-  const level = Math.max(stored.level, reached);
+  const level = Math.max(latest(store, held).level, reached);
   const won =
-    temper === 'calm' ? { bests } : { wilderBests: { ...stored.wilderBests, [temper]: bests } };
+    temper === 'calm' ? { bests } : { wilderBests: { ...FRESH.wilderBests, [temper]: bests } };
   return changeSave(store, held, { level, ...won });
 }
