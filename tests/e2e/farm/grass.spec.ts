@@ -215,7 +215,7 @@ const grassCanBeHidden = (page: Page) =>
 async function pictureWithout(page: Page, hidden: Patch | 'nothing') {
   await page.evaluate((patch) => Object.assign(window, { hidden: patch }), hidden);
   await drawNow(page, 20);
-  return (await page.screenshot()).toString('base64');
+  return (await page.screenshot({ animations: 'disabled' })).toString('base64');
 }
 
 const againstTheGround = (page: Page, pictures: [string, string]) =>
