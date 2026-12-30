@@ -63,6 +63,13 @@ button:active {
   transform: translateY(2px);
 }
 
+#menu button:active::before {
+  content: '';
+  position: absolute;
+  inset: -4px -2px auto;
+  height: 4px;
+}
+
 :is(#menu, #hud) :focus-visible {
   outline: 3px solid #2b1406;
   outline-offset: 1px;
@@ -143,7 +150,7 @@ button:active {
     0 12px 28px rgb(24 12 3 / 45%);
 }
 
-.paper span {
+.screen .paper span {
   display: block;
 }
 
@@ -153,4 +160,19 @@ button:active {
 #menu section[hidden],
 #hint[hidden] {
   display: none;
+}
+
+@media (min-width: 700px) and (min-height: 700px) {
+  .screen {
+    gap: 32px;
+    font-size: 24px;
+  }
+
+  .screen .title {
+    width: min(560px, 50vh);
+  }
+
+  .screen progress {
+    width: 420px;
+  }
 }

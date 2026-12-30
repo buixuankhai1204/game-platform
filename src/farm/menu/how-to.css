@@ -110,3 +110,21 @@
     height: 66px;
   }
 }
+
+@media (max-width: 340px) {
+  #how-to ol {
+    gap: 10px;
+  }
+
+  #how-to li {
+    grid-template-columns: 84px 1fr;
+    gap: 10px;
+    font-size: 15px;
+    line-height: 1.25;
+  }
+
+  #how-to svg {
+    width: 84px;
+    height: 63px;
+  }
+}

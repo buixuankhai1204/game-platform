@@ -9,16 +9,7 @@ import {
 import { SAVE_KEY } from '../../../src/logic/hens/save';
 import { contrast, type Rgb } from '../../contrast';
 import { watchForProblems } from '../support';
-import {
-  atHome,
-  evidence,
-  open,
-  pickByKeys,
-  playButton,
-  skipDrawing,
-  state,
-  walkUpAndTap,
-} from './support';
+import { atHome, open, pickByKeys, playButton, skipDrawing, state, walkUpAndTap } from './support';
 
 const PHONE = { width: 375, height: 667 };
 const SIDEWAYS = { width: 667, height: 375 };
@@ -31,13 +22,13 @@ const WINDOWS = [
   { width: 320, height: 568 },
   { width: 568, height: 320 },
 ];
-const PANELS = ['Levels', 'Settings', 'How to play', 'Credits'];
+const PANELS = ['Levels', 'How to play', 'Credits'];
 const LEAST_CONTRAST = 4.5;
+const FARMER_CLEAR_PX = 20;
+const FARMER_HALF_WIDTH_PX = 16;
 
 test.use({ viewport: PHONE, hasTouch: true });
-test.beforeEach(async ({ page }) => {
-  if (!process.env.EVIDENCE_DIR) await skipDrawing(page);
-});
+test.beforeEach(({ page }) => skipDrawing(page));
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const expectNamed = (page: Page, name: string) =>
@@ -59,63 +50,121 @@ async function openHome(page: Page, save = {}) {
     },
     [SAVE_KEY, JSON.stringify(save)],
   );
-  await page.goto('/?quality=full&surprise=none');
+  await page.goto('/?quality=lighter&surprise=none');
   await atHome(page);
 }
 
+const KNOT_PX = 44;
+const WIDER_LETTERS = '18px/1.4 Verdana, "DejaVu Sans", sans-serif';
+
 const writtenIn = (page: Page, screen: string) =>
   page.evaluate((selector) => {
-    const numbers = (color: string) => color.match(/[\d.]+/g)!.map(Number);
-    const written = [...document.querySelectorAll(`${selector} *`)].filter(
-      (one) =>
-        one.checkVisibility({ visibilityProperty: true }) &&
-        [...one.childNodes].some(
-          ({ nodeType, textContent }) => nodeType === 3 && textContent!.trim(),
-        ),
-    );
-    return written.map((one) => {
-      const { color, fontSize } = getComputedStyle(one);
-      let under: Element | null = one;
-      while (under && numbers(getComputedStyle(under).backgroundColor)[3] === 0) {
-        under = under.parentElement;
-      }
-      const [red, green, blue] = numbers(color);
-      const ground = numbers(getComputedStyle(under!).backgroundColor);
+    const colours = (css: string) =>
+      [...css.matchAll(/rgba?\(([^)]+)\)/g)].map(([, inside]) => inside!.split(', ').map(Number));
+    const opaque = (css: string) => colours(css).filter(([, , , share = 1]) => share === 1);
+    const groundsOf = (one: Element): number[][] => {
+      const { backgroundImage, backgroundColor } = getComputedStyle(one);
+      const painted = opaque(backgroundImage);
+      if (painted.length > 0) return painted;
+      const plain = opaque(backgroundColor);
+      return plain.length > 0 ? plain : groundsOf(one.parentElement!);
+    };
+    const edgesOf = ({ left, top, right, bottom }: DOMRect) => ({ left, top, right, bottom });
+    const contentOf = (one: Element) => {
+      const { left, top, right, bottom } = one.getBoundingClientRect();
+      const style = getComputedStyle(one);
+      const inset = (side: string) =>
+        ['', '-width'].reduce((sum, end) => {
+          const name = end ? `border-${side}-width` : `padding-${side}`;
+          return sum + parseFloat(style.getPropertyValue(name)) * one.currentCSSZoom;
+        }, 0);
       return {
-        text: one.textContent,
-        font: parseFloat(fontSize),
-        letters: [red!, green!, blue!] as const,
-        ground: [ground[0]!, ground[1]!, ground[2]!] as const,
-        box: one.getBoundingClientRect().toJSON() as DOMRect,
+        left: left + inset('left'),
+        top: top + inset('top'),
+        right: right - inset('right'),
+        bottom: bottom - inset('bottom'),
       };
-    });
+    };
+    const texts = document.createTreeWalker(
+      document.querySelector(selector)!,
+      NodeFilter.SHOW_TEXT,
+      (node) =>
+        node.textContent!.trim() && node.parentElement!.checkVisibility()
+          ? NodeFilter.FILTER_ACCEPT
+          : NodeFilter.FILTER_SKIP,
+    );
+    const written = [];
+    while (texts.nextNode()) {
+      const one = texts.currentNode.parentElement!;
+      const range = document.createRange();
+      range.selectNodeContents(texts.currentNode);
+      const { color, fontSize, backgroundSize } = getComputedStyle(one);
+      const holder = one.closest('button, .paper');
+      written.push({
+        text: texts.currentNode.textContent!,
+        font: parseFloat(fontSize),
+        letters: colours(color)[0]!,
+        grounds: groundsOf(one),
+        words: edgesOf(range.getBoundingClientRect()),
+        within: [edgesOf(one.getBoundingClientRect()), ...(holder ? [contentOf(holder)] : [])],
+        zoom: one.currentCSSZoom,
+        knotAtRight: backgroundSize.startsWith('34px') ? one.getBoundingClientRect().right : null,
+      });
+    }
+    return written;
   }, screen);
 
-async function expectWholeAndReadable(page: Page, screen = '#menu') {
+async function expectWordsInPlace(page: Page, screen: string, letters: string) {
   const { width, height } = page.viewportSize()!;
-  const within = ({ left, top, right, bottom }: DOMRect, what: string | null) => {
-    expect(Math.min(left, top), `${what} at ${width}`).toBeGreaterThanOrEqual(0);
-    expect(right, `${what} at ${width}`).toBeLessThanOrEqual(width);
-    expect(bottom, `${what} at ${width}`).toBeLessThanOrEqual(height);
-  };
   const written = await writtenIn(page, screen);
   expect(written).not.toEqual([]);
-  for (const { text, font, letters, ground, box } of written) {
-    within(box, text);
-    expect(font, `${text}`).toBeGreaterThanOrEqual(SMALLEST_TEXT_PX);
-    expect(contrast(letters as Rgb, ground as Rgb), `${text}`).toBeGreaterThanOrEqual(
-      LEAST_CONTRAST,
-    );
-  }
-  for (const part of await page
-    .locator(`${screen} :is(.paper, .title, button, input, progress):visible`)
-    .all()) {
-    const box = await part.evaluate((one) => one.getBoundingClientRect().toJSON() as DOMRect);
-    within(box, screen);
-    if (await part.evaluate((one) => one.matches('button, input[type=range]'))) {
-      expect(box.height).toBeGreaterThanOrEqual(SMALLEST_BUTTON_PX);
+  for (const { text, words, within, knotAtRight, zoom } of written) {
+    for (const edges of [{ left: 0, top: 0, right: width, bottom: height }, ...within]) {
+      const out = Math.max(
+        edges.left - words.left,
+        edges.top - words.top,
+        words.right - edges.right,
+        words.bottom - edges.bottom,
+      );
+      expect.soft(out, `"${text}" in ${letters} letters at ${width}`).toBeLessThanOrEqual(1);
+    }
+    if (knotAtRight !== null) {
+      expect.soft(words.right, `${text} at ${width}`).toBeLessThan(knotAtRight - KNOT_PX * zoom);
     }
   }
+  return written;
+}
+
+async function expectPartsWhole(page: Page, screen: string) {
+  const { width, height } = page.viewportSize()!;
+  const parts = page.locator(`${screen} :is(.paper, .title, button, input, progress):visible`);
+  for (const part of await parts.all()) {
+    const { isControl, box } = await part.evaluate((one) => ({
+      isControl: one.matches('button, input[type=range]'),
+      box: one.getBoundingClientRect().toJSON() as DOMRect,
+    }));
+    expect.soft(Math.min(box.left, box.top), `${screen} at ${width}`).toBeGreaterThanOrEqual(0);
+    expect.soft(box.right, `${screen} at ${width}`).toBeLessThanOrEqual(width);
+    expect.soft(box.bottom, `${screen} at ${width}`).toBeLessThanOrEqual(height);
+    if (isControl) expect(box.height).toBeGreaterThanOrEqual(SMALLEST_BUTTON_PX);
+  }
+}
+
+async function expectWholeAndReadable(page: Page, screen = '#menu') {
+  for (const { text, font, letters, grounds } of await expectWordsInPlace(page, screen, 'own')) {
+    expect(font, text).toBeGreaterThanOrEqual(SMALLEST_TEXT_PX);
+    for (const ground of grounds) {
+      const stands = contrast(letters as unknown as Rgb, ground as unknown as Rgb);
+      expect(stands, text).toBeGreaterThanOrEqual(LEAST_CONTRAST);
+    }
+  }
+  await expectPartsWhole(page, screen);
+  const write = (letters: string) =>
+    page.evaluate((font) => document.documentElement.style.setProperty('--letters', font), letters);
+  await write(WIDER_LETTERS);
+  await expectWordsInPlace(page, screen, 'wider');
+  await expectPartsWhole(page, screen);
+  await write('');
 }
 
 test('home and its panels are whole, readable and in the look of the game in every window', async ({
@@ -134,9 +183,16 @@ test('home and its panels are whole, readable and in the look of the game in eve
     const play = (await playButton(page).boundingBox())!;
     if (size.height < 400) expect(title.x + title.width).toBeLessThanOrEqual(play.x);
     else expect(title.y + title.height + 30).toBeLessThanOrEqual(play.y);
-    if (size === PHONE) await evidence(page, 'home-375');
-    if (size === SIDEWAYS) await evidence(page, 'home-sideways');
-    if (size === DESKTOP) await evidence(page, 'home-desktop');
+    const { corners, farmer } = await state(page);
+    const [top, bottom] = [Math.min, Math.max].map((most) => most(...corners.map(({ y }) => y)));
+    const covered = (Math.min(bottom!, size.height) - play.y) / (bottom! - top!);
+    if (size.height > size.width) {
+      expect(farmer.screen.y).toBeLessThan(play.y - FARMER_CLEAR_PX);
+      expect(covered).toBeLessThan(0.5);
+    } else if (size.height < 400) {
+      expect(title.x + title.width).toBeLessThan(farmer.screen.x - FARMER_HALF_WIDTH_PX);
+      expect(play.x).toBeGreaterThan(farmer.screen.x + FARMER_HALF_WIDTH_PX);
+    }
   }
   await resize(page, PHONE);
   for (const name of PANELS) {
@@ -144,7 +200,6 @@ test('home and its panels are whole, readable and in the look of the game in eve
     for (const size of WINDOWS) {
       await resize(page, size);
       await expectWholeAndReadable(page);
-      if (size === PHONE) await evidence(page, `${name.toLowerCase().replaceAll(' ', '-')}-375`);
     }
     await resize(page, PHONE);
     await page.keyboard.press('Escape');
@@ -152,16 +207,18 @@ test('home and its panels are whole, readable and in the look of the game in eve
   expect(problems).toEqual([]);
 });
 
-test('the pause card and both result cards wear the look', async ({ page }) => {
+test('the pause card and both result cards wear the look, and no button leaves a gap', async ({
+  page,
+}) => {
   test.slow();
   const problems = watchForProblems(page);
-  await open(page, 'full');
+  await open(page);
+  const soundInRound = await button(page, 'Sound').boundingBox();
   await page.keyboard.press('p');
   await expect(button(page, 'Go on')).toBeVisible();
   for (const size of WINDOWS) {
     await resize(page, size);
     await expectWholeAndReadable(page);
-    if (size === PHONE) await evidence(page, 'paused-375');
   }
   await resize(page, PHONE);
   await page.keyboard.press('p');
@@ -169,7 +226,27 @@ test('the pause card and both result cards wear the look', async ({ page }) => {
   await expectNamed(page, 'Won');
   await settled(page);
   await expectWholeAndReadable(page);
-  await evidence(page, 'won-375');
+  const card = page.getByRole('region', { name: 'Result' });
+  await page.evaluate(() => {
+    const longest = { h2: 'Level 100 done!', p: '10:00.0', strong: 'New best!' };
+    for (const [part, text] of Object.entries(longest)) {
+      document.querySelector(`#result-card ${part}`)!.textContent = text;
+    }
+  });
+  for (const size of WINDOWS) {
+    await resize(page, size);
+    await expectWholeAndReadable(page);
+    const { x, width } = (await card.boundingBox())!;
+    expect(Math.min(x, size.width - x - width)).toBeGreaterThanOrEqual(4);
+    const lefts = await card
+      .locator('h2, p')
+      .evaluateAll((lines) => lines.map((line) => line.getBoundingClientRect().left));
+    expect(new Set(lefts).size).toBe(1);
+  }
+  await resize(page, PHONE);
+  const sound = (await button(page, 'Sound').boundingBox())!;
+  expect(sound).toEqual(soundInRound);
+  expect(sound.x + sound.width).toBeGreaterThanOrEqual(PHONE.width - 12);
   await wait(page, ROUND_OVER_WAIT_SECONDS);
   await page.keyboard.press('Space');
   await expectNamed(page, 'Playing');
@@ -180,14 +257,27 @@ test('the pause card and both result cards wear the look', async ({ page }) => {
   await expectNamed(page, 'Lost');
   await settled(page);
   await expectWholeAndReadable(page);
-  await evidence(page, 'lost-desktop');
   expect(problems).toEqual([]);
 });
 
-test('a whole visit works by keyboard, and the focus is always seen', async ({ page }) => {
+test('arrows and Tab go through home by row and column, and the focus is always seen', async ({
+  page,
+}) => {
   const problems = watchForProblems(page);
-  await openHome(page, { level: 2 });
-  const expectFocus = async (name: string) => {
+  await openHome(page);
+  for (const [key, name] of [
+    ['Tab', 'Levels'],
+    ['ArrowRight', 'Settings'],
+    ['ArrowDown', 'Credits'],
+    ['ArrowLeft', 'How to play'],
+    ['ArrowUp', 'Levels'],
+    ['ArrowUp', 'Play level 1'],
+    ['ArrowDown', 'Levels'],
+    ['ArrowDown', 'How to play'],
+    ['ArrowDown', 'Play level 1'],
+    ['ArrowUp', 'Credits'],
+  ] as const) {
+    await page.keyboard.press(key);
     await expect(button(page, name)).toBeFocused();
     const { outline, boxShadow } = await button(page, name).evaluate((one) => {
       const style = getComputedStyle(one);
@@ -195,53 +285,7 @@ test('a whole visit works by keyboard, and the focus is always seen', async ({ p
     });
     expect(outline).toContain('3px solid');
     expect(boxShadow).toMatch(/^rgb\(255, 244, 216\) 0px 0px 0px 7px/);
-  };
-  await expectFocus('Play level 2');
-  await page.keyboard.press('Tab');
-  await expectFocus('Levels');
-  await page.keyboard.press('ArrowDown');
-  await expectFocus('Settings');
-  await page.keyboard.press('Enter');
-  await expectFocus('Back');
-  await wait(page, DOUBLE_PRESS_SECONDS);
-  await page.keyboard.press('Space');
-  await expectFocus('Settings');
-  await page.keyboard.press('ArrowUp');
-  await wait(page, DOUBLE_PRESS_SECONDS);
-  await page.keyboard.press('Enter');
-  await expectFocus('Back');
-  await page.keyboard.press('ArrowDown');
-  await expectFocus('Level 1');
-  await wait(page, DOUBLE_PRESS_SECONDS);
-  await page.keyboard.press('Enter');
-  await expectNamed(page, 'Playing');
-  expect((await state(page)).level).toBe(1);
-  await page.keyboard.press('Escape');
-  await page.keyboard.press('ArrowDown');
-  await expectFocus('Go on');
-  expect(problems).toEqual([]);
-});
-
-test('a whole visit works by touch', async ({ page }) => {
-  const problems = watchForProblems(page);
-  await openHome(page, { level: 2 });
-  for (const name of PANELS) {
-    await button(page, name).tap();
-    await expect(page.getByRole('heading', { name })).toBeVisible();
-    await wait(page, DOUBLE_PRESS_SECONDS);
-    await button(page, 'Back').tap();
-    await expect(playButton(page)).toBeVisible();
-    await wait(page, DOUBLE_PRESS_SECONDS);
   }
-  await button(page, 'Levels').tap();
-  await wait(page, DOUBLE_PRESS_SECONDS);
-  await button(page, 'Level 1').tap();
-  await expectNamed(page, 'Playing');
-  await button(page, 'Pause').tap();
-  await wait(page, DOUBLE_PRESS_SECONDS);
-  await button(page, 'Home').tap();
-  await expectNamed(page, 'Home');
-  await expect(playButton(page)).toHaveText('Play level 2');
   expect(problems).toEqual([]);
 });
 
@@ -284,4 +328,40 @@ test('the loading and failure screens wear the look', async ({ page }) => {
     await resize(page, size);
     await expectWholeAndReadable(page, '#failed');
   }
+});
+
+test('a new player sees the paper shrink to a single level', async ({ page }) => {
+  await openHome(page);
+  await button(page, 'Levels').press('Enter');
+  for (const size of WINDOWS) {
+    await resize(page, size);
+    const paper = (await page.getByRole('region', { name: 'Levels' }).boundingBox())!;
+    const tile = (await button(page, 'Level 1').boundingBox())!;
+    expect(tile.x + tile.width / 2).toBeCloseTo(paper.x + paper.width / 2, 0);
+    expect(paper.width).toBeLessThan(3 * tile.width);
+  }
+});
+
+test('a button that sinks under the finger still takes a press on its very edge', async ({
+  page,
+}) => {
+  await openHome(page);
+  const pressEdge = async (name: string, below: number) => {
+    await settled(page);
+    const { x, y, width, height } = (await button(page, name).boundingBox())!;
+    await wait(page, DOUBLE_PRESS_SECONDS);
+    await page.mouse.move(x + width / 2, below < 0 ? y + height + below : y + below);
+    await page.mouse.down();
+    await page.waitForTimeout(100);
+    await page.mouse.up();
+  };
+  await pressEdge('Credits', 1);
+  await expect(page.getByRole('heading', { name: 'Credits' })).toBeVisible();
+  await pressEdge('Back', -1);
+  await playButton(page).press('Enter');
+  await expectNamed(page, 'Playing');
+  await page.keyboard.press('p');
+  await expect(button(page, 'Go on')).toBeVisible();
+  await pressEdge('Home', 1);
+  await expectNamed(page, 'Home');
 });

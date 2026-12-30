@@ -151,6 +151,8 @@ test('start again plays the same level and keeps the level reached, by keys and 
   await page.reload();
   await loaded(page);
   await pauseButton(page).tap();
+  await expect(startAgainButton(page)).toBeVisible();
+  await page.evaluate(() => Promise.all(document.getAnimations().map(({ finished }) => finished)));
   const { x, y, width } = (await startAgainButton(page).boundingBox())!;
   const home = (await page.getByRole('button', { name: 'Home' }).boundingBox())!;
   const { hens } = await state(page);

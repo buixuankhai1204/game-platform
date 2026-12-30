@@ -46,12 +46,12 @@ const STEPS = [
   },
   {
     picture: `
-      <ellipse class="grass" cx="40" cy="38" rx="40" ry="10" />
-      <ellipse class="ring" cx="42" cy="38" rx="17" ry="6" />
-      <g transform="translate(0 -1)">${FARMER}</g>
-      ${hen(23, 3)}
-      ${key(4, 45, 52, 'M17 6v4h18V6')}
-      ${hand(61, 22)}`,
+      <ellipse class="grass" cx="44" cy="36" rx="44" ry="9" />
+      <ellipse class="ring" cx="45" cy="36" rx="18" ry="5" />
+      <g transform="translate(2 -3) scale(0.88)">${FARMER}</g>
+      ${hen(27, 1)}
+      ${key(3, 48, 54, 'M18 6v4h18V6')}
+      ${hand(63, 24)}`,
     text: 'Pick a hen close to you: press Space, or tap or click her.',
   },
   {

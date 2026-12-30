@@ -84,7 +84,20 @@
   color: var(--ink);
 }
 
-#home div,
+#menu #home button:first-child,
+.panel > button:last-child {
+  background-image: url('./knot.svg'), url('./grain.svg'), linear-gradient(var(--lit), var(--face));
+  background-position:
+    right 10px center,
+    var(--grain-at, 50%) 0,
+    0 0;
+  background-repeat: no-repeat, repeat, repeat;
+  background-size:
+    34px 14px,
+    240px 100%,
+    auto;
+}
+
 #pause-card div {
   display: flex;
   flex-direction: column;
@@ -107,17 +120,18 @@
 }
 
 #home div {
-  width: min(280px, 100%);
-  align-self: center;
-  align-items: center;
+  width: min(310px, 100%);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 11px;
 }
 
 #menu #home button {
-  width: 80%;
+  padding: 0 4px;
 }
 
 #menu #home button:first-child {
-  width: 100%;
+  grid-column: 1 / -1;
   height: 58px;
   font-size: 22px;
 }
@@ -138,12 +152,50 @@
   white-space: nowrap;
 }
 
+#result-card div {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  justify-content: start;
+  column-gap: 6px;
+  text-align: left;
+}
+
 #menu #result-card h2 {
+  grid-column: 1 / -1;
   font-size: 16px;
 }
 
+#result-card strong {
+  padding: 0 6px;
+  border-radius: 7px;
+  background: var(--straw-lit);
+  font-weight: inherit;
+}
+
+#result-card strong:empty {
+  display: none;
+}
+
 #menu #result-card button {
-  padding: 0 12px;
+  padding: 0 10px;
+}
+
+@media (max-width: 340px) {
+  #menu #result-card {
+    max-width: calc(100% - 8px);
+    gap: 6px;
+    padding: 3px 7px;
+  }
+
+  #menu #result-card button {
+    padding: 0 7px;
+  }
+
+  #result-card strong {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
 }
 
 #menu input {
@@ -264,11 +316,11 @@
   }
 
   #home .title {
-    width: min(48vw, 420px);
+    width: min(50vw - 34px, 420px);
   }
 
   #home div {
-    gap: 9px;
+    width: min(300px, 50vw - 34px);
   }
 
   #menu #home button:first-child {
@@ -285,6 +337,10 @@
     padding: 0 12px;
   }
 
+  #menu #home button:not(:first-child) {
+    font-size: 16px;
+  }
+
   #menu .panel {
     padding: 8px 18px;
     gap: 7px;
@@ -297,12 +353,22 @@
 
 @media (min-width: 700px) and (min-height: 700px) {
   #menu #result-card {
-    gap: 12px;
-    font-size: 16px;
+    top: 72px;
+    right: auto;
+    gap: 14px;
+    padding: 7px 16px;
+    border-width: 3px;
+    border-radius: 24px;
+    font-size: 19px;
   }
 
   #menu #result-card h2 {
-    font-size: 19px;
+    font-size: 28px;
+  }
+
+  #menu #result-card button {
+    height: 58px;
+    padding: 0 20px;
   }
 
   .panel,
@@ -315,7 +381,7 @@
   }
 
   #home div {
-    width: 340px;
+    width: 420px;
     gap: 14px;
   }
 
