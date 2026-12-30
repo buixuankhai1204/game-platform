@@ -12,9 +12,9 @@ Check in order:
 
 1. **Contract**: every done-when criterion is met with evidence; nothing extra changed.
 2. **Correctness**: frame-rate dependence; restart leaves no old state behind.
-   - `src/scenes/` (Phaser): no listener left on `this.events`, `this.scale`, `this.registry`,
-     `this.game.events` or `this.sound`; overlap callbacks that can fire twice; WebGL-only features
-     without a Canvas guard.
+   - `src/scenes/` and `src/games/<slug>/` (Phaser): no listener left on `this.events`, `this.scale`,
+     `this.registry`, `this.game.events` or `this.sound`; overlap callbacks that can fire
+     twice; WebGL-only features without a Canvas guard.
    - `src/farm/` (Three.js): read `.claude/skills/three/SKILL.md` in the checkout; a second loop or
      listener after a restart; geometries, materials or textures never freed; wrong colour space;
      objects created every frame.

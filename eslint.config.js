@@ -14,7 +14,17 @@ export default tseslint.config(
     rules: {
       'no-restricted-imports': [
         'error',
-        { patterns: ['phaser', 'phaser/*', 'three', 'three/*', '**/scenes/*', '**/farm/*'] },
+        {
+          patterns: [
+            'phaser',
+            'phaser/*',
+            'three',
+            'three/*',
+            '**/scenes/*',
+            '**/farm/*',
+            '**/games/**',
+          ],
+        },
       ],
     },
   },
