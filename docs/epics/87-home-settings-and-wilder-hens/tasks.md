@@ -382,4 +382,7 @@ takes at most a second: split it by seed, count of hens and temper.
   No requirement changed.
 - 2026-12-30: T16 narrowly misses its own criterion "wild is no worse than calm hens are today": 7.4 to 7.5% of
   walking time off the path against 7.1 to 7.3%, before 15.0%. The orchestrator accepts it: the numbers that meet it
-  make hens nod to and fro more often, which a player sees sooner.
+  give more wide swings to and fro (wild 62 against 52 a minute for the whole yard). Quick nods within 0.3 seconds are
+  as many with both (wild about 130 a minute, 65 before T16): a known price of the fix, left as a minor finding.
+- 2026-12-30: the user heard two recordings and chose the softer tune: the tune is turned down by about 4 dB, the
+  Music slider still starts at 5.
