@@ -34,7 +34,7 @@ const STEPS = [
       ${hen(4, 28)}
       ${hen(50, 28)}
       <path d="m13 13 5 5 9-11M60 7l11 11m0-11L60 18" />`,
-    text: 'Remember her: pick every hen once, and never the same hen twice.',
+    text: 'Remember her: pick each hen once, and never the same hen twice.',
   },
 ];
 
