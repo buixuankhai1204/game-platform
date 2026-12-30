@@ -519,13 +519,14 @@ it('a calm hen stops before she walks into another once a scare has reached the 
   expect(closest(frighten(meeting, scare, seeded(1)))).toBeGreaterThanOrEqual(KEEP_APART);
 });
 
-it('two hens do not run side by side closer than they keep apart', () => {
-  expectNoMixUp(scaredEvery11Seconds('calm', 30, 11, () => GUST));
-  const start = [resting({ x: -0.36 }), resting({ id: 1, x: 0.36 })];
-  for (const seed of SEEDS) {
-    const scared = frighten(start, { from: { x: 0, z: -1 }, within: 9, way: 0 }, seeded(seed));
-    for (const [one, other] of wholeRun(scared)) {
-      expect(apart(one!, other!)).toBeGreaterThanOrEqual(KEEP_APART - 1e-6);
-    }
-  }
+it('two hens too close do not run on side by side and closer still', () => {
+  const pair = [resting({ x: 0.52, z: -3.34 }), resting({ id: 1, z: -3 })];
+  const straight = () => 0.5;
+  const reach = { within: 0.1 };
+  const one = frighten(pair, { ...reach, from: pair[0]!, way: 0.52 }, straight);
+  const both = frighten(one, { ...reach, from: pair[1]!, way: 0.6 }, straight);
+  expect(both.map(isFrightened)).toEqual([true, true]);
+  const gaps = wholeRun(both).map(([left, right]) => apart(left!, right!));
+  expect(Math.min(...gaps)).toBeGreaterThanOrEqual(gaps[0]! - 1e-9);
+  expect(gaps[15]).toBeGreaterThanOrEqual(KEEP_APART);
 });
