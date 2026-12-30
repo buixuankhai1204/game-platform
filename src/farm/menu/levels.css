@@ -11,6 +11,15 @@
   grid-template-rows: repeat(4, 58px);
 }
 
+#levels .whose {
+  color: var(--ink-soft);
+  font-size: 15px;
+}
+
+#levels .whose[hidden] {
+  display: none;
+}
+
 #levels .level {
   height: 100%;
   padding: 0;

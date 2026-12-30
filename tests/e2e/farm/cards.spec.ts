@@ -408,3 +408,40 @@ test('both cards are whole in every window, and a result covers no hen', async (
   await expectWhole(page, 'Result', 2);
   expect(problems).toEqual([]);
 });
+
+test('a hold right after Go on walks once the double press is ruled out, and picks nothing', async ({
+  page,
+}) => {
+  const problems = watchForProblems(page);
+  await open(page);
+  const touch = await page.context().newCDPSession(page);
+  const ways = {
+    mouse: {
+      down: () => page.mouse.down(),
+      up: () => page.mouse.up(),
+    },
+    touch: {
+      down: (x: number, y: number) =>
+        touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }),
+      up: () => touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }),
+    },
+  };
+  for (const [name, { down, up }] of Object.entries(ways)) {
+    await pause(page);
+    const { farmer } = await state(page);
+    const [x, y] = await middleOf(page, 'Go on');
+    await page.mouse.move(x, y);
+    await down(x, y);
+    await up();
+    await down(x, y);
+    await expectNamed(page, 'Playing');
+    const walked = async () => {
+      const now = (await state(page)).farmer;
+      return Math.hypot(now.x - farmer.x, now.z - farmer.z);
+    };
+    await expect.poll(walked, name).toBeGreaterThan(0.3);
+    await up();
+    expect((await state(page)).picked).toEqual([]);
+  }
+  expect(problems).toEqual([]);
+});

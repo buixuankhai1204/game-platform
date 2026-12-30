@@ -22,7 +22,7 @@ const WINDOWS = [
   { width: 320, height: 568 },
   { width: 568, height: 320 },
 ];
-const PANELS = ['Levels', 'How to play', 'Credits'];
+const PANELS = ['Levels', 'Settings', 'How to play', 'Credits'];
 const LEAST_CONTRAST = 4.5;
 const FARMER_CLEAR_PX = 20;
 const FARMER_HALF_WIDTH_PX = 16;
@@ -259,8 +259,51 @@ test('the pause card and both result cards wear the look, and no button leaves a
   await wait(page, PICK_GAP_SECONDS);
   await walkUpAndTap(page);
   await expectNamed(page, 'Lost');
-  await settled(page);
-  await expectWholeAndReadable(page);
+  for (const size of WINDOWS) {
+    await resize(page, size);
+    await expectWholeAndReadable(page);
+  }
+  expect(problems).toEqual([]);
+});
+
+async function expectFocusSeen(control: Locator) {
+  await expect(control).toBeFocused();
+  const { outline, boxShadow } = await control.evaluate((one) => {
+    const style = getComputedStyle(one);
+    return { outline: style.outline, boxShadow: style.boxShadow };
+  });
+  expect(outline).toContain('3px solid');
+  expect(boxShadow).toMatch(/^rgb\(255, 244, 216\) 0px 0px 0px 7px/);
+}
+
+test('the focus is seen on every other kind of control too', async ({ page }) => {
+  const problems = watchForProblems(page);
+  await openHome(page, { level: 2, hens: 'calm' });
+  await button(page, 'Settings').press('Enter');
+  for (const control of [
+    page.getByRole('slider', { name: 'Music' }),
+    page.getByRole('slider', { name: 'Sounds' }),
+    page.getByRole('switch', { name: 'All sound' }),
+    page.getByRole('radio', { name: 'Calm' }),
+    button(page, 'Back'),
+  ]) {
+    await page.keyboard.press('ArrowDown');
+    await expectFocusSeen(control);
+  }
+  await page.keyboard.press('Escape');
+  await button(page, 'Levels').press('Enter');
+  await page.keyboard.press('ArrowRight');
+  await expectFocusSeen(button(page, 'Level 1'));
+  await page.keyboard.press('Enter');
+  await expectNamed(page, 'Playing');
+  await walkUpAndTap(page);
+  await wait(page, PICK_GAP_SECONDS);
+  await walkUpAndTap(page);
+  await expectNamed(page, 'Lost');
+  for (const name of ['Try again', 'Home']) {
+    await page.keyboard.press('ArrowDown');
+    await expectFocusSeen(button(page, name));
+  }
   expect(problems).toEqual([]);
 });
 
@@ -283,12 +326,7 @@ test('arrows and Tab go through home by row and column, and the focus is always 
   ] as const) {
     await page.keyboard.press(key);
     await expect(button(page, name)).toBeFocused();
-    const { outline, boxShadow } = await button(page, name).evaluate((one) => {
-      const style = getComputedStyle(one);
-      return { outline: style.outline, boxShadow: style.boxShadow };
-    });
-    expect(outline).toContain('3px solid');
-    expect(boxShadow).toMatch(/^rgb\(255, 244, 216\) 0px 0px 0px 7px/);
+    await expectFocusSeen(button(page, name));
   }
   expect(problems).toEqual([]);
 });

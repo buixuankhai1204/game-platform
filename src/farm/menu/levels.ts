@@ -52,12 +52,16 @@ export function createLevels(actions: MenuActions): Menu {
   const turns = document.createElement('div');
   turns.className = 'pages';
   turns.append(previous, where, next);
-  first.before(grid, turns);
+  const whose = document.createElement('p');
+  whose.className = 'whose';
+  first.before(whose, grid, turns);
 
   const draw = () => {
     if (!save) return;
     const shown = levelPage(save.level, bestsOf(save, save.hens), page);
     page = shown.page;
+    whose.hidden = save.level === 1;
+    write(whose, `Best times with ${save.hens} hens`);
     levels.forEach(({ show }, index) => show(shown.levels[index]));
     grid.style.setProperty('--tiles', String(shown.levels.length));
     grid.classList.toggle('paged', shown.pages > 1);

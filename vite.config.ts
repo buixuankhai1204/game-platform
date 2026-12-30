@@ -5,6 +5,7 @@ export default defineConfig({
   server: { port: Number(process.env.PORT) || 8080, strictPort: true },
   build: {
     chunkSizeWarningLimit: 1600,
+    license: { fileName: 'licenses.md' },
     rolldownOptions: { input: ['index.html', 'coin-room.html'] },
   },
 });

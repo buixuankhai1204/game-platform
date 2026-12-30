@@ -53,6 +53,7 @@ test('levels open on the last page with the bests of the chosen hens, and pages 
   await button(page, 'Levels').tap();
   await expect(shownLevels(page)).toHaveCount(6);
   await expectFirstLevel(page, 'Level 25, best 0:38.2');
+  await expect(page.getByText('Best times with lively hens')).toBeVisible();
 
   await page.waitForTimeout(DOUBLE_PRESS_SECONDS * 1000 + 50);
   const { x, y, width, height } = (await button(page, 'Previous page').boundingBox())!;
