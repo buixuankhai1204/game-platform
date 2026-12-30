@@ -191,10 +191,11 @@ test.describe('pictures', () => {
         if (!surprise?.bird) return false;
         const seen = window as unknown as { lowest?: number };
         const height = surprise.bird.y;
+        const { x, y } = surprise.bird.screen;
         const rising = height > (seen.lowest ?? Infinity);
         seen.lowest = Math.min(height, seen.lowest ?? Infinity);
         const there = {
-          glides: true,
+          glides: x > 60 && x < innerWidth - 60 && y > 120 && y < innerHeight - 60,
           drops: !rising && height < 3.6,
           lowest: rising,
           climbs: rising && height > 3,
