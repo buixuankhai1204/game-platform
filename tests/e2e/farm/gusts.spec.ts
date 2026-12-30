@@ -182,13 +182,19 @@ test('a gust sends every hen running at 1 second, and none before', async ({ pag
   expect(problems).toEqual([]);
 });
 
-test('a bird crosses the yard, seen from fence to fence', async ({ page }) => {
+test('a bird stoops over the yard and climbs away, seen from fence to fence', async ({ page }) => {
   const problems = watchForProblems(page);
   const seen = await crossing(page, 'bird');
   expect(seen.every(({ surprise }) => surprise.kind === 'bird')).toBe(true);
   const [first, last] = [seen[0]!.surprise, seen.at(-1)!.surprise];
   const flown = Math.hypot(last.bird!.x - first.bird!.x, last.bird!.z - first.bird!.z);
-  expect(flown / (last.seconds - first.seconds)).toBeCloseTo(5);
+  const speed = flown / (last.seconds - first.seconds);
+  expect(speed).toBeGreaterThan(4);
+  expect(speed).toBeLessThan(8);
+  const lowest = Math.min(...seen.map(({ surprise }) => surprise.bird!.y));
+  expect(lowest).toBeGreaterThanOrEqual(2.2);
+  expect(lowest).toBeLessThan(2.6);
+  for (const { bird } of [first, last]) expect(bird!.y).toBeGreaterThan(4.5);
   const inPicture = seen.filter(({ surprise }) => {
     const { x, y } = surprise.bird!.screen;
     return x > 0 && x < PHONE.width && y > 0 && y < PHONE.height;

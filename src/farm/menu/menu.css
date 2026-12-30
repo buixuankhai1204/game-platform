@@ -1,0 +1,65 @@
+#menu {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  color: #fff;
+  font:
+    18px/1.4 system-ui,
+    sans-serif;
+  text-align: center;
+  user-select: none;
+}
+
+#menu[hidden],
+#menu section[hidden] {
+  display: none;
+}
+
+#menu section {
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 12px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  border-radius: 8px;
+  background: rgb(0 0 0 / 70%);
+}
+
+#menu h1,
+#menu h2 {
+  margin: 0;
+  line-height: 1.2;
+}
+
+#menu h1 {
+  font-size: 28px;
+}
+
+#menu h2 {
+  font-size: 22px;
+}
+
+#menu button {
+  padding: 0 16px;
+}
+
+#home div {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  gap: 8px;
+}
+
+@media not all and (max-aspect-ratio: 1/1) {
+  #menu #home {
+    flex-direction: row;
+    gap: 24px;
+  }
+}

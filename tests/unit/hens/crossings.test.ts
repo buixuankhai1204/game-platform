@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   begunBird,
   begunGust,
+  BIRD_ALONG,
+  birdAlong,
   crossingPlace,
   crossingScares,
   crossingSeconds,
@@ -13,6 +15,7 @@ import {
   stepFlock,
   type FlockHen,
 } from '../../../src/logic/hens/flock';
+import { plantGarden } from '../../../src/logic/hens/planting';
 import {
   CROWDED_SECONDS_LIMIT,
   FRIGHT_TURN,
@@ -40,6 +43,7 @@ const BIRD_COMES_WITHIN = 2;
 const COUNTS = [6, 15, 30];
 const SEEDS = [1, 2, 3, 4, 5, 6];
 const EDGE = { x: (YARD.width - HEN_LENGTH) / 2, z: (YARD.length - HEN_LENGTH) / 2 };
+const WIDEST_WINGS = 1.8;
 const FAR_CORNER: Spot = { x: 4, z: 6.5 };
 
 const apart = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -102,29 +106,144 @@ describe('a bird', () => {
   const outsideFence = ({ x, z }: Spot) =>
     Math.max(Math.abs(x) - YARD.width / 2, Math.abs(z) - YARD.length / 2);
 
-  it('flies straight over a hen, from and to 3 metres outside the fence, at 5 metres a second', () => {
-    const chosen = new Set<number>();
-    for (let seed = 1; seed <= 200; seed++) {
-      const random = seeded(seed);
-      const hens = startingFlock(5, random);
-      const bird = begunBird(hens, random);
-      const lasts = crossingSeconds(bird);
+  const chosenOf = new Map<Surprise, Spot>();
+  const flights = Array.from({ length: 200 }, (_, seed) => {
+    const random = seeded(seed + 1);
+    const along = (random() * 2 - 1) * EDGE.z;
+    const across = (random() * 2 - 1) * EDGE.x;
+    const [right, near] = [random() < 0.5 ? 1 : -1, random() < 0.5 ? 1 : -1];
+    const hens = [
+      startingFlock(5, random),
+      [{ x: right * EDGE.x, z: near * EDGE.z }],
+      [{ x: right * EDGE.x, z: along }],
+      [{ x: across, z: near * EDGE.z }],
+    ][seed % 4]!;
+    const chances = [random(), random(), random()];
+    const over = hens[Math.floor(chances[0]! * hens.length)]!;
+    const bird = begunBird(hens, () => chances.shift()!);
+    chosenOf.set(bird, over);
+    return bird;
+  });
+  const PER_SECOND = 60;
+  const pathOf = (bird: Surprise) =>
+    Array.from({ length: Math.floor(crossingSeconds(bird) * PER_SECOND) + 1 }, (_, i) => ({
+      ...crossingPlace(after(bird, i / PER_SECOND)),
+      seconds: i / PER_SECOND,
+      along: birdAlong(after(bird, i / PER_SECOND)),
+    }));
+  const paths = flights.map(pathOf);
+  const speeds = (path: (typeof paths)[number]) =>
+    path.slice(1).map((place, i) => apart(place, path[i]!) * PER_SECOND);
+  const lowestOf = (path: (typeof paths)[number]) =>
+    path.reduce((low, place) => (place.y < low.y ? place : low));
+
+  it('flies straight over the hen it chose, from and to 3 metres outside the fence, 5 metres up', () => {
+    for (const bird of flights) {
       const start = crossingPlace(bird);
-      const end = crossingPlace(after(bird, lasts));
-      expect(outsideFence(start)).toBeCloseTo(3);
-      expect(outsideFence(end)).toBeCloseTo(3);
-      expect(apart(start, end) / lasts).toBeCloseTo(5);
-      expect(apart(start, crossingPlace(after(bird, 1)))).toBeCloseTo(5);
-      expect(Math.atan2(Math.sin(bird.way), Math.cos(bird.way))).toBeCloseTo(
-        Math.atan2(end.x - start.x, end.z - start.z),
-      );
-      const aside = hens.map((hen) =>
-        Math.abs((hen.x - start.x) * Math.cos(bird.way) - (hen.z - start.z) * Math.sin(bird.way)),
-      );
-      expect(Math.min(...aside)).toBeCloseTo(0);
-      chosen.add(aside.indexOf(Math.min(...aside)));
+      const end = crossingPlace(after(bird, crossingSeconds(bird)));
+      const over = chosenOf.get(bird)!;
+      for (const place of [start, end]) {
+        expect(outsideFence(place)).toBeCloseTo(3);
+        expect(place.y).toBeCloseTo(5);
+      }
+      const flown = apart(start, end);
+      expect((end.x - start.x) / flown).toBeCloseTo(Math.sin(bird.way));
+      expect((end.z - start.z) / flown).toBeCloseTo(Math.cos(bird.way));
+      expect(apart(start, over) + apart(over, end)).toBeCloseTo(flown);
     }
-    expect(chosen.size).toBe(5);
+  });
+
+  it('chooses any of the hens, and many ways over a hen in the middle', () => {
+    const hens = [-3, -1, 0, 2, 4].map((x) => ({ x, z: x }));
+    const begun = Array.from({ length: 200 }, (_, seed) => begunBird(hens, seeded(seed + 1)));
+    const over = begun.map(({ from, way }) => {
+      const aside = hens.map((hen) =>
+        Math.abs((hen.x - from.x) * Math.cos(way) - (hen.z - from.z) * Math.sin(way)),
+      );
+      return aside.indexOf(Math.min(...aside));
+    });
+    expect(new Set(over).size).toBe(5);
+    const quarters = begun.map(({ way }) => Math.floor((way / (Math.PI / 2)) % 4));
+    expect(new Set(quarters).size).toBe(4);
+  });
+
+  it('comes down to 2.2 metres within 3 metres of her, 2 metres inside the fence, and up again', () => {
+    for (const [i, path] of paths.entries()) {
+      const low = lowestOf(path);
+      expect(low.y).toBeGreaterThanOrEqual(2.2);
+      expect(low.y).toBeLessThan(2.21);
+      expect(outsideFence(low)).toBeLessThan(-2 + 8 / PER_SECOND);
+      expect(apart(low, chosenOf.get(flights[i]!)!)).toBeLessThan(3 + 8 / PER_SECOND);
+      for (const [at, place] of path.slice(1).entries()) {
+        const climbs = place.y - path[at]!.y;
+        if (place.seconds <= low.seconds) expect(climbs).toBeLessThanOrEqual(1e-9);
+        else expect(climbs).toBeGreaterThanOrEqual(-1e-9);
+        expect(place.y).toBeLessThanOrEqual(5);
+      }
+    }
+  });
+
+  it('flies at 4 to 8 metres a second, fastest just before its lowest point, without a jolt', () => {
+    for (const path of paths) {
+      const flown = speeds(path);
+      expect(Math.min(...flown)).toBeGreaterThanOrEqual(4);
+      expect(Math.max(...flown)).toBeLessThanOrEqual(8);
+      expect(Math.max(...flown)).toBeGreaterThan(7);
+      expect(flown[0]).toBeLessThan(5);
+      expect(flown.at(-1)).toBeLessThan(5);
+      const early = lowestOf(path).seconds - flown.indexOf(Math.max(...flown)) / PER_SECOND;
+      expect(early).toBeGreaterThan(0);
+      expect(early).toBeLessThan(0.25);
+      const climbs = path.slice(1).map((place, i) => (place.y - path[i]!.y) * PER_SECOND);
+      for (const speed of [flown, climbs]) {
+        for (const [i, now] of speed.slice(1).entries()) {
+          expect(Math.abs(now - speed[i]!)).toBeLessThan(1);
+        }
+      }
+    }
+  });
+
+  it('is at least 3.3 metres up where it is more than 1.2 metres outside the fence', () => {
+    const outside = paths.flat().filter((place) => outsideFence(place) > 1.2);
+    expect(outside.length).toBeGreaterThan(1000);
+    expect(Math.min(...outside.map(({ y }) => y))).toBeGreaterThanOrEqual(3.3);
+  });
+
+  it('keeps its whole wings above every tree', () => {
+    const { trees } = plantGarden();
+    const crownAt = ({ x, z }: Spot) =>
+      Math.max(
+        ...trees.map((tree) => {
+          const aside = apart(tree, { x, z });
+          return aside > tree.radius
+            ? 0
+            : tree.height - tree.radius + Math.sqrt(tree.radius ** 2 - aside ** 2);
+        }),
+      );
+    const room = flights.flatMap((bird, i) =>
+      paths[i]!.flatMap(({ x, y, z }) =>
+        [-1, -0.5, 0, 0.5, 1].map((share) => {
+          const aside = (share * WIDEST_WINGS) / 2;
+          return (
+            y - crownAt({ x: x + Math.cos(bird.way) * aside, z: z - Math.sin(bird.way) * aside })
+          );
+        }),
+      ),
+    );
+    expect(room.reduce((least, each) => Math.min(least, each))).toBeGreaterThan(0.2);
+  });
+
+  it('says how far along it is, from 0 over its lowest point to 1', () => {
+    for (const [i, path] of paths.entries()) {
+      expect(path[0]!.along).toBe(0);
+      expect(birdAlong(after(flights[i]!, crossingSeconds(flights[i]!)))).toBe(1);
+      const low = lowestOf(path);
+      expect(Math.abs(low.along - BIRD_ALONG.lowest)).toBeLessThan(0.02);
+      for (const [at, { along, y }] of path.slice(1).entries()) {
+        expect(along).toBeGreaterThan(path[at]!.along);
+        if (along < BIRD_ALONG.drops || along > BIRD_ALONG.climbed) expect(y).toBeCloseTo(5);
+      }
+    }
   });
 
   it.each([0, 1, -1.5, 1.9])(
@@ -182,8 +301,12 @@ describe('a bird', () => {
       }
     }
     expect([...ranAt.keys()]).toEqual([0, 1]);
-    const reached = (hen: Spot) =>
-      (10 + hen.z - Math.sqrt(BIRD_COMES_WITHIN ** 2 - hen.x ** 2)) / 5;
+    const reached = (hen: Spot) => {
+      const first = hen.z - Math.sqrt(BIRD_COMES_WITHIN ** 2 - hen.x ** 2);
+      let seconds = 0;
+      while (crossingPlace(after(bird, seconds)).z < first) seconds += 0.001;
+      return seconds - 0.001;
+    };
     for (const [id, at] of ranAt) {
       expect(at).toBeGreaterThanOrEqual(reached(hens[id]!) - 1e-9);
       expect(at).toBeLessThan(reached(hens[id]!) + STEP + 1e-9);
@@ -198,7 +321,10 @@ it.each(['gust', 'bird'] as const)('a %s is in the same place however time is cu
     for (let i = 0; i < rate; i++) now = after(now, 1 / rate);
     return crossingPlace(now);
   });
-  for (const end of ends) expect(apart(end, ends[0]!)).toBeLessThan(0.05);
+  for (const end of ends) {
+    expect(apart(end, ends[0]!)).toBeLessThan(0.05);
+    expect(end.y).toBeCloseTo(ends[0]!.y);
+  }
 });
 
 const SHORTEST_PAUSE_IN_A_ROUND = 8;

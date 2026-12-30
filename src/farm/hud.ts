@@ -84,7 +84,7 @@ export function createHud(
       if (sound.ariaPressed !== String(soundOn)) sound.ariaPressed = String(soundOn);
       loading.hidden = game.name !== 'loading';
       failed.hidden = game.name !== 'loadFailed';
-      root.hidden = !loading.hidden || !failed.hidden;
+      root.hidden = !loading.hidden || !failed.hidden || game.name === 'home';
       write(count!, `Level ${game.level} · Picked ${game.round.picked.length}/${game.round.hens}`);
       write(time!, timeText(clock.milliseconds));
       write(best!, clock.best === undefined ? '' : `Best ${timeText(clock.best)}`);
