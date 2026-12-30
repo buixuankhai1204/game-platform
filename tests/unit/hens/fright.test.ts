@@ -374,6 +374,23 @@ describe.each(TEMPERS)('an uneasy hen in a %s flock', (temper) => {
     expect(hen!.uneasy).toBeCloseTo(3);
   });
 
+  it('runs on from where a gust finds her between two decisions', () => {
+    const between = goOn(upset([walking()]), 7 / 60, 60);
+    const seen = [frighten(between, GUST, seeded(1), temper)];
+    for (let frame = 0; frame < 30; frame++) seen.push(goOn(seen.at(-1)!, 1 / 60, 60));
+    for (const [at, [hen]] of seen.slice(1).entries()) {
+      expect(apart(hen!, seen[at]![0]!)).toBeCloseTo(FRIGHT_SPEED / 60);
+    }
+  });
+
+  it('loses no time in the frame in which her 8 seconds end', () => {
+    let hens = upset([walking({ left: 60, due: 60 })]);
+    const random = seeded(1);
+    for (let frame = 0; frame < 36; frame++) hens = stepFlock(hens, AWAY, 0.23, random, temper);
+    expect(hens[0]!.uneasy).toBeUndefined();
+    expect(Math.abs(60 - 36 * 0.23 - hens[0]!.due)).toBeLessThan(FRAME + 1e-9);
+  });
+
   it('walks uneasily once she has stopped running', () => {
     const scared = frighten([resting()], stoneAt({ x: 0, z: -1 }), seeded(2), temper);
     let hens = scared;
@@ -516,7 +533,10 @@ it('a calm hen stops before she walks into another once a scare has reached the 
   };
   const scare = { from: { x: -3, z: -6.5 }, within: 1 };
   expect(closest(meeting)).toBeLessThan(KEEP_APART - 0.05);
-  expect(closest(frighten(meeting, scare, seeded(1)))).toBeGreaterThanOrEqual(KEEP_APART);
+  const scared = frighten(meeting, scare, seeded(1));
+  expect(closest(scared)).toBeGreaterThanOrEqual(KEEP_APART);
+  const missed = { from: AWAY, within: 1 };
+  expect(closest(frighten(scared, missed, seeded(1)))).toBeGreaterThanOrEqual(KEEP_APART);
 });
 
 it('two hens too close do not run on side by side and closer still', () => {
