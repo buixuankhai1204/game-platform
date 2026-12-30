@@ -458,3 +458,5 @@ takes at most a second: split it by seed, count of hens and temper.
   already) and tests that proved less than R9, R10 and R17 say. No requirement changed.
 - 2026-12-30: T19 added from the test of the whole game: some hens ran back to the stone, ran in the pose of a stroll, and
   the feathers looked like leaves. No requirement changed.
+- 2026-12-30: every task is merged. The evidence is drawn from the finished branch; pictures that show nothing this epic
+  changed are left out.
