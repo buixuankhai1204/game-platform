@@ -378,3 +378,5 @@ takes at most a second: split it by seed, count of hens and temper.
 - 2026-12-30: at 375 px the home screen shows "Play" across and the other four buttons in two columns, not five in
   one column as approved: one column hid the farmer and most of the yard, which the Look table wants visible. The
   orchestrator decided this; the user is told and can turn it back. No requirement changed.
+- 2026-12-30: D5 says that calm hens keep 0.7 metres after a first scare. Without it 2 of 350 calm runs broke R26.
+  No requirement changed.
