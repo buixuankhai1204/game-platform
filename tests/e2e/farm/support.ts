@@ -12,6 +12,7 @@ import {
 } from '../../../src/logic/hens/rules';
 import type { Panel } from '../../../src/logic/hens/game';
 import type { Sky } from '../../../src/logic/hens/daylight';
+import { SAVE_KEY, type Save } from '../../../src/logic/hens/save';
 import type { SurpriseKind } from '../../../src/logic/hens/surprises';
 
 export interface Placed {
@@ -44,6 +45,7 @@ export interface FarmState {
   farmer: Placed;
   hens: (Placed & { id: number; lift: number })[];
   level: number;
+  hensAre: Save['hens'];
   picked: number[];
   rings: { white: number | null; red: number | null; yellow: number[] };
   quality: 'full' | 'lighter';
@@ -78,11 +80,23 @@ export async function loaded(page: Page, timeout = LOADED_WITHIN_MS) {
   await expect.poll(async () => (await state(page)).name, { timeout }).toBe('Playing');
 }
 
+export const keepCalmHens = (page: Page) =>
+  page.addInitScript((key) => {
+    try {
+      const save = JSON.parse(localStorage.getItem(key) ?? '{}');
+      if (save.hens) return;
+      localStorage.setItem(key, JSON.stringify({ ...save, hens: 'calm' }));
+    } catch {
+      return;
+    }
+  }, SAVE_KEY);
+
 export async function open(
   page: Page,
   quality: 'full' | 'lighter' = 'lighter',
   surprise: SurpriseKind | 'none' = 'none',
 ) {
+  await keepCalmHens(page);
   await page.goto(`/?quality=${quality}&surprise=${surprise}`);
   await loaded(page);
 }

@@ -2,7 +2,16 @@ import { expect, test, type Page } from '@playwright/test';
 import { SMALLEST_BUTTON_PX, SMALLEST_TEXT_PX } from '../../../src/logic/hens/rules';
 import { SAVE_KEY, type Save } from '../../../src/logic/hens/save';
 import { watchForProblems } from '../support';
-import { atHome, skipDrawing, state } from './support';
+import {
+  atHome,
+  nextFrames,
+  open,
+  pickByKeys,
+  skipDrawing,
+  startAgain,
+  state,
+  walkUpAndTap,
+} from './support';
 
 const PHONE = { width: 375, height: 667 };
 const WINDOWS = [
@@ -99,6 +108,86 @@ test('settings are changed by keys, and M moves the switch', async ({ page }) =>
 
   await page.keyboard.press('Escape');
   await expect(button(page, 'Settings')).toBeFocused();
+  expect(problems).toEqual([]);
+});
+
+test('Up and Down reach the three hens as one control and choose none', async ({ page }) => {
+  const problems = watchForProblems(page);
+  await openSettings(page);
+  const stops = [
+    slider(page, 'Music'),
+    slider(page, 'Sounds'),
+    allSound(page),
+    hens(page, 'Lively'),
+    button(page, 'Back'),
+  ];
+  for (const stop of stops) {
+    await page.keyboard.press('ArrowDown');
+    await expect(stop).toBeFocused();
+  }
+  await page.keyboard.press('ArrowUp');
+  await expect(hens(page, 'Lively')).toBeFocused();
+  await expect(hens(page, 'Lively')).toBeChecked();
+  await page.keyboard.press('ArrowUp');
+  await expect(allSound(page)).toBeFocused();
+  await expect(slider(page, 'Music')).toHaveValue('5');
+  await expect(slider(page, 'Sounds')).toHaveValue('8');
+  expect(problems).toEqual([]);
+});
+
+const keepOnce = (page: Page, save: Partial<Save>) =>
+  page.addInitScript(
+    ([key, text]) => localStorage.setItem(key!, text!),
+    [SAVE_KEY, JSON.stringify(save)],
+  );
+
+const hensAre = async (page: Page) => (await state(page)).hensAre;
+
+async function chooseWildWhilePaused(page: Page) {
+  await page.keyboard.press('p');
+  await button(page, 'Settings').tap();
+  await expect(page.getByText('This round keeps its hens')).toBeVisible();
+  await page.getByText('Wild', { exact: true }).tap();
+  await expect.poll(() => kept(page)).toMatchObject({ hens: 'wild' });
+  await button(page, 'Back').tap();
+}
+
+test('a paused round keeps its hens and its best, and the next takes the choice', async ({
+  page,
+}) => {
+  const problems = watchForProblems(page);
+  const bests = { bests: { 1: 61_000 }, wilderBests: { lively: {}, wild: { 1: 9_000 } } };
+  await keepOnce(page, bests);
+  await open(page);
+  await walkUpAndTap(page);
+  const { picked } = await state(page);
+  await chooseWildWhilePaused(page);
+  await button(page, 'Go on').tap();
+  await nextFrames(page);
+  expect(await state(page)).toMatchObject({ name: 'Playing', hensAre: 'calm', picked });
+  await expect(page.getByText('Best 1:01.0')).toBeVisible();
+
+  await page.keyboard.press('p');
+  await startAgain(page);
+  await expect.poll(() => hensAre(page)).toBe('wild');
+  await expect(page.getByText('Best 0:09.0')).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
+test('a win counts for the hens of its round, not for those chosen since', async ({ page }) => {
+  test.slow();
+  const problems = watchForProblems(page);
+  const slowest = 6_000_000;
+  const wilderBests = { lively: {}, wild: { 1: 1 } };
+  await keepOnce(page, { bests: { 1: slowest }, wilderBests });
+  await open(page);
+  await chooseWildWhilePaused(page);
+  await button(page, 'Go on').tap();
+  for (const { id } of (await state(page)).hens) await pickByKeys(page, id);
+  await expect(page.getByText('New best!')).toBeVisible();
+  const won = await kept(page);
+  expect(won.bests![1]).toBeLessThan(slowest);
+  expect(won).toMatchObject({ level: 2, hens: 'wild', wilderBests });
   expect(problems).toEqual([]);
 });
 
