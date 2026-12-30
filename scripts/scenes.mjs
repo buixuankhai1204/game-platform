@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 export function fromCode(sources, main) {
@@ -41,4 +41,18 @@ export function checkScenes(sceneDir, mainFile, diagramFile) {
     .map((f) => readFileSync(join(sceneDir, f), 'utf8'));
   const code = fromCode(sources, readFileSync(mainFile, 'utf8'));
   return compare(code, fromDiagram(readFileSync(diagramFile, 'utf8')));
+}
+
+export function checkGames(gamesDir) {
+  if (!existsSync(gamesDir)) return [];
+  return readdirSync(gamesDir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .flatMap(({ name }) => checkGame(`${gamesDir}/${name}`));
+}
+
+function checkGame(gameDir) {
+  const [scenes, main, diagram] = ['scenes', 'main.ts', 'scenes.md'].map((f) => `${gameDir}/${f}`);
+  const missing = [scenes, main, diagram].filter((path) => !existsSync(path));
+  if (missing.length > 0) return missing.map((path) => `${path}: missing, write it`);
+  return checkScenes(scenes, main, diagram).map((problem) => `${diagram}: ${problem}`);
 }

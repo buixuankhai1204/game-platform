@@ -13,6 +13,8 @@ describe('the lint of the logic folder', () => {
     '../../farm/view',
     'phaser',
     '../../scenes/GameScene',
+    '../../games/example/main',
+    '../../games/example/sound/tones',
   ])('refuses an import of %s', async (from) => {
     const code = `export * from '${from}';\n`;
     expect(await refused(code, 'src/logic/hens/example.ts')).toBe(true);
