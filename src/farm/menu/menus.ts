@@ -106,6 +106,7 @@ export function createMenus(root: HTMLElement, actions: MenuActions) {
       if (shown) shown.element.hidden = true;
       if (next) next.element.hidden = false;
       shown = next;
+      root.classList.toggle('card', isCard());
       if (game.panel) next?.first.focus();
       else if (opener) opener.focus();
       else if (!isCard()) next?.first.focus();

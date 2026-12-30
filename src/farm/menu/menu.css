@@ -15,12 +15,17 @@
   user-select: none;
 }
 
+#menu.card {
+  pointer-events: none;
+}
+
 #menu[hidden],
 #menu section[hidden] {
   display: none;
 }
 
 #menu section {
+  pointer-events: auto;
   box-sizing: border-box;
   max-width: 100%;
   padding: 12px 20px;
@@ -102,7 +107,7 @@
 
   #menu #result-card {
     top: 0;
-    right: 112px;
+    right: max(112px, 50vw - 220px);
     padding: 8px;
     background: none;
   }
