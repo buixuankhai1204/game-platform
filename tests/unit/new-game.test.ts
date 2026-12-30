@@ -15,7 +15,7 @@ import { promisify } from 'node:util';
 import { ESLint } from 'eslint';
 import { check } from 'prettier';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createGame } from '../../scripts/new-game.mjs';
+import { createGame, whyRefused } from '../../scripts/new-game.mjs';
 import { checkGames } from '../../scripts/scenes.mjs';
 
 const run = promisify(execFile);
@@ -67,9 +67,8 @@ describe('a refused game', () => {
     },
   );
 
-  it.each(['farm', 'hens', 'index', 'coin-room'])('is %s in this repository', async (slug) => {
-    const { reason } = await createGame(resolve('.'), slug, 'Taken');
-    expect(reason).toContain('already used');
+  it.each(['farm', 'hens', 'index', 'coin-room'])('is %s in this repository', (slug) => {
+    expect(whyRefused('.', slug, 'Taken')).toContain('already used');
   });
 
   it('is one without a title', async () => {
