@@ -15,7 +15,8 @@
 | T8 | Set music, sounds and hens | gameplay | scene | T6, T2, T7 | 3 | M | game-reviewer | #97 |
 | T9 | Let a stone upset the whole yard | gameplay | logic | T6, T2, T3 | 3 | M | game-reviewer, asset-reviewer | #98 |
 | T10 | Choose a level, learn to play, name the makers | gameplay | scene | T6, T7 | 3 | M | game-reviewer | #100 |
-| T11 | Play music and farmyard | gameplay | scene | T5, T8, T9 | 4 | M | game-reviewer, asset-reviewer | #99 |
+| T14 | Build one sound system for tune, farmyard and short sounds | gameplay | scene | T5 | 3 | M | — | #112 |
+| T11 | Play music and farmyard | gameplay | scene | T14, T8, T9 | 4 | M | game-reviewer, asset-reviewer | #99 |
 | T12 | Give every menu its look | gameplay | scene | T10, T11 | 5 | M | game-reviewer | #101 |
 
 Kinds: `logic`, `scene`, `level`, `asset`, `tooling`, `docs`. `verifier` and `code-reviewer` always run.
@@ -237,6 +238,25 @@ takes at most a second: split it by seed, count of hens and temper.
 - **Evidence:** none (drawn by T12)
 - **Out of scope:** the final look; levels not reached yet
 
+## T14 - Build one sound system for tune, farmyard and short sounds
+
+- **Goal:** one shared sound system that can play tune, farmyard and overlapping short sounds, each at its volume.
+- **Requirements:** R15, R18 (overlap), R19
+- **Flows:** D4
+- **Skill:** three
+- **Files:** `src/farm/sound.ts`, `src/farm/music.ts`, `src/farm/farmyard.ts`, `tests/unit/farm/sound.test.ts`,
+  `tests/unit/farm/music.test.ts`, `tests/e2e/farm/sound.spec.ts`, `tests/e2e/farm/music.spec.ts` (new)
+- **Done when:**
+  - [ ] one audio context for all, made at the first press
+  - [ ] what the browser rendered for the tune and the three farmyard loops is not silent, stays under 0.9, and the
+        tune does not jump at its seam
+  - [ ] short sounds overlap, and nothing clips when they play on top of tune and farmyard
+  - [ ] with audio blocked nothing throws
+  - [ ] `main.ts` is unchanged and the game sounds as before, but for the overlap
+- **Verify:** `npm run check`, `npm run test:e2e`
+- **Evidence:** none (sound)
+- **Out of scope:** calling it from the game, which T11 does
+
 ## T11 - Play music and farmyard
 
 - **Goal:** the game is heard: tune, farmyard, short sounds together, each at its volume.
@@ -300,8 +320,16 @@ takes at most a second: split it by seed, count of hens and temper.
   requirement changed.
 - 2026-12-30: T1 has 632 changed lines, 332 of them tests, and was taken whole: half of it would still pass 400, and
   T6 and T7 wait for it. It adds `src/farm/menu/parts.ts` and changes a line of `src/farm/hud.ts`, both unlisted.
-- 2026-12-30: the review of T2 added the 0.5 metre rule to D5. Calm hens turn aside at the fence at a place that
+- 2026-12-30: the review of T2 added the 0.7 metre rule to D5. Calm hens turn aside at the fence at a place that
   depends on the frame rate, as they do today. R22 keeps them so, and "the same way at any frame rate" of R23 is held
   for lively, wild and uneasy hens.
 - 2026-12-30: T6 also settles four minor findings of T1, two of them about double taps, and T11 two of T5. T10 adds
   `src/farm/menu/credits.css`, unlisted.
+- 2026-12-30: T4 has 1,456 changed lines and was taken whole: 688 are the eagle's shape file, most of the rest removes
+  the old bird, and half an eagle cannot be judged. T8 may change one line of `src/farm/menu/menus.ts`, so that the
+  arrows treat the three kinds of hen as one control.
+- 2026-12-30: T6 has 925 changed lines, 507 of them tests, and was taken whole: T8, T9 and T10 wait for it, and no
+  split came under 400. It adds `src/logic/hens/presses.ts` with its test and `src/farm/menu/double-press.ts`, and
+  changes `parts.ts` and the home, levels and round specs, all unlisted.
+- 2026-12-30: T11 passed 400 lines before it reached `main.ts` and was split. T14 holds the sound system, T11 the
+  calls from the game and `press.wav`. No requirement changed.

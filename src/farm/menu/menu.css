@@ -15,12 +15,17 @@
   user-select: none;
 }
 
+#menu.card {
+  pointer-events: none;
+}
+
 #menu[hidden],
 #menu section[hidden] {
   display: none;
 }
 
 #menu section {
+  pointer-events: auto;
   box-sizing: border-box;
   max-width: 100%;
   padding: 12px 20px;
@@ -46,20 +51,70 @@
   font-size: 22px;
 }
 
+#menu p {
+  margin: 0;
+}
+
 #menu button {
   padding: 0 16px;
 }
 
-#home div {
+#menu :focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+
+#home div,
+#pause-card div {
   display: flex;
   flex-direction: column;
   align-self: stretch;
   gap: 8px;
 }
 
+#menu #result-card {
+  position: absolute;
+  top: 66px;
+  flex-direction: row;
+  gap: 8px;
+  padding: 10px 12px;
+  font-size: 14px;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+#result-card h2 {
+  font-size: 16px;
+}
+
+#menu #result-card button {
+  padding: 0 12px;
+}
+
 @media not all and (max-aspect-ratio: 1/1) {
   #menu #home {
     flex-direction: row;
     gap: 24px;
+  }
+  #menu #pause-card {
+    margin-top: 64px;
+  }
+
+  #pause-card div {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  #menu #result-card {
+    top: 0;
+    right: max(112px, 50vw - 220px);
+    padding: 8px;
+    background: none;
+  }
+}
+
+@media (max-width: 640px) and (min-aspect-ratio: 1/1) {
+  body:has(#result-card:not([hidden])) #bar {
+    visibility: hidden;
   }
 }

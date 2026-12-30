@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   advance,
+  escapeMeans,
   levelReached,
   soundAfter,
   startGame,
@@ -113,8 +114,8 @@ describe('pause', () => {
     expect(advance(paused, { type: 'pause' })).toBe(paused);
   });
 
-  it('can start over from level 1, which nothing else can', () => {
-    expect(advance(paused, { type: 'restart' })).toEqual(startGame(1));
+  it('starts the same level again, which nothing else can', () => {
+    expect(advance(paused, { type: 'restart' })).toEqual(startGame(2));
     const playing = startGame(2);
     expect(advance(playing, { type: 'restart' })).toBe(playing);
   });
@@ -129,6 +130,40 @@ describe('pause', () => {
     for (const game of [startLoading(1), failed, lost]) {
       expect(advance(game, { type: 'pause' })).toBe(game);
     }
+  });
+});
+
+describe('the way home', () => {
+  const paused = advance(startGame(2), { type: 'pause' });
+  const won = pickAll(startGame(1), [1, 2, 3, 4, 5]);
+  const lost = pickAll(startGame(1), [1, 1]);
+  const homeAt = (time: number) => ({ type: 'home', level: 3, time }) as const;
+  const home = { ...startGame(3), name: 'home' };
+
+  it('gives a paused round up for the level reached', () => {
+    expect(advance(paused, homeAt(0))).toEqual(home);
+  });
+
+  it.each([
+    ['won', won, 4],
+    ['lost', lost, 1],
+  ])('leads from a %s round half a second after its end', (name, over, end) => {
+    expect(over.name).toBe(name);
+    expect(advance(over, homeAt(end + 0.49))).toBe(over);
+    expect(advance(over, homeAt(end + 0.5))).toEqual(home);
+  });
+
+  it('is closed while a round is played, settings are open or the farm loads', () => {
+    const settings = advance(paused, { type: 'open', panel: 'settings' });
+    for (const game of [startGame(2), settings, startLoading(2)]) {
+      expect(advance(game, homeAt(9))).toBe(game);
+    }
+  });
+
+  it('is what Escape means once a round is over, and only then', () => {
+    const settings = advance(paused, { type: 'open', panel: 'settings' });
+    const meanings = [startGame(2), paused, settings, won, lost, startLoading(2)].map(escapeMeans);
+    expect(meanings).toEqual(['pause', 'press', 'back', 'home', 'home', 'back']);
   });
 });
 

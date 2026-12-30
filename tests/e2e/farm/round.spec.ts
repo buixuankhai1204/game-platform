@@ -173,25 +173,15 @@ const SIZES = [
   { width: 568, height: 320 },
 ];
 
-test('the hint and the end panel are readable and off the yard in every shape', async ({
-  page,
-}) => {
+test('the hint is readable and off the yard in every shape', async ({ page }) => {
   test.slow();
   await open(page);
-  await page.addStyleTag({ content: '#panel { letter-spacing: 0.1em; }' });
+  await page.addStyleTag({ content: '#hint { letter-spacing: 0.1em; }' });
   for (const size of SIZES) {
     await page.setViewportSize(size);
     await expect(page.getByText('WASD or arrows + space,')).toBeVisible();
     await expect(page.getByText('or hold + tap')).toBeVisible();
     await expectReadable(page);
     if (size === PHONE) await evidence(page, 'hint-375');
-  }
-  await pickByKeys(page, 0);
-  await wait(page, PICK_GAP_SECONDS);
-  await pickByKeys(page, 0);
-  for (const size of SIZES) {
-    await page.setViewportSize(size);
-    await expect(page.locator('#panel').getByText('Tap or space to try again')).toBeVisible();
-    await expectReadable(page);
   }
 });

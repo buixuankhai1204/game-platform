@@ -7,7 +7,7 @@ import { GUST_SECONDS, WIND_WAY } from './wind';
 
 export const GUST_HEIGHT = 1.2;
 export const BIRD_HEIGHTS = { highest: 5, lowest: 2.2 };
-export const BIRD_WINGS = 1.4;
+export const BIRD_WINGS = 1.8;
 
 const GUST_FROM_MIDDLE = 11;
 const BIRD_SPEED = 4.2;

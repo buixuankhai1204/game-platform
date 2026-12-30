@@ -180,8 +180,9 @@ sequenceDiagram
 
 No pace goes over 1.95 metres per second, so the farmer, at 3, catches every hen.
 
-A lively, wild or uneasy hen never steps closer than 0.5 metres to another. Without this, 2 of 330 longer runs came
-under the 0.4 metres of R26. Calm hens do not have the rule, since R22 keeps them as they are.
+A lively, wild or uneasy hen keeps 0.7 metres from the others, the rule `KEEP_APART` that frightened hens follow
+today. Without it, 2 of 330 longer runs came under the 0.4 metres of R26. Calm hens do not have the rule, since R22
+keeps them as they are.
 
 This was tried in a throwaway copy of `flock.ts` before the numbers were written down: 6, 15 and 30 hens, a
 farmer walking about, 8 runs of 120 seconds each. "Off after 2 s" is the middle error of guessing that a walking
@@ -401,11 +402,11 @@ The page loads about 5.5 MB today, so these and the new code stay under 6 MB.
 | R12 | D3 | T7 (kept), T8, T11 (volumes heard) |
 | R13 | D3, D8 | T7 |
 | R14 | D3 | T7, T8 (used) |
-| R15 | D4 | T13 (notes), T5 (loop), T11 |
+| R15 | D4 | T13 (notes), T5 (loop), T14, T11 |
 | R16 | D4 | T13 (which), T11 |
 | R17 | D2, D4 | T11 |
-| R18 | D4 | T11 |
-| R19 | D4, D8 | T5, T11 |
+| R18 | D4 | T14 (overlap), T11 |
+| R19 | D4, D8 | T5, T14, T11 |
 | R20 | D5 | T2 |
 | R21 | D5 | T2 |
 | R22 | D5 | T2 |
