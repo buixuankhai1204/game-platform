@@ -35,13 +35,14 @@ describe('the tune', () => {
   });
 
   it('repeats no bar of its melody', () => {
-    const melody = notes.filter(({ voice, hertz }) => voice === 'string' && hertz >= 290);
+    const melody = notes.filter(({ voice, loudness }) => voice === 'string' && loudness > 0.2);
     const bars = Array.from({ length: 12 }, (_, bar) =>
       melody
         .filter(({ at }) => Math.floor(at / (seconds / 12) + 1e-6) === bar)
         .map(({ at, hertz }) => `${(at - bar * (seconds / 12)).toFixed(2)} ${hertz.toFixed(1)}`)
         .join(', '),
     );
+    expect(bars).not.toContain('');
     expect(new Set(bars).size).toBe(12);
   });
 });
