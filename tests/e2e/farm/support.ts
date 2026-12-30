@@ -265,16 +265,29 @@ async function follow(page: Page, id: number) {
   }).toPass({ intervals: [50] });
 }
 
+const MOUSE_POINTER_ID = 1;
+
+async function pressYard(page: Page) {
+  await expect(async () => {
+    await page.mouse.down();
+    const heard = await page
+      .locator('#farm')
+      .evaluate((yard, pointer) => yard.hasPointerCapture(pointer), MOUSE_POINTER_ID);
+    if (!heard) await page.mouse.up();
+    expect(heard).toBe(true);
+  }).toPass({ intervals: [50] });
+}
+
 export async function pickByPointer(page: Page, id: number) {
   const count = (await state(page)).picked.length;
   await expect(async () => {
     const { x, y } = (await state(page)).hens[id]!.screen;
     await page.mouse.move(x, y);
-    await page.mouse.down();
+    await pressYard(page);
     if (!(await pickedOrOver(page, count))) {
       await follow(page, id);
       await page.mouse.up();
-      await page.mouse.down();
+      await pressYard(page);
     }
     await page.mouse.up();
     expect(await pickedOrOver(page, count)).toBe(true);
