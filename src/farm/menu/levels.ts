@@ -1,5 +1,5 @@
 import { LEVELS_A_PAGE, levelPage, rowStep } from '../../logic/hens/level-pages';
-import { bestsOf, type Save } from '../../logic/hens/save';
+import { bestsOf, hensWithBests, type Save } from '../../logic/hens/save';
 import { timeText } from '../../logic/hens/timing';
 import './levels.css';
 import { createButton, createPanel, ROW_STEPS, type Menu, type MenuActions } from './parts';
@@ -60,8 +60,14 @@ export function createLevels(actions: MenuActions): Menu {
     if (!save) return;
     const shown = levelPage(save.level, bestsOf(save, save.hens), page);
     page = shown.page;
-    whose.hidden = save.level === 1;
-    write(whose, `Best times with ${save.hens} hens`);
+    const timed = hensWithBests(save);
+    whose.hidden = timed === null;
+    write(
+      whose,
+      timed === save.hens
+        ? `Best times with ${timed} hens`
+        : `No ${save.hens} times yet, see ${timed}`,
+    );
     levels.forEach(({ show }, index) => show(shown.levels[index]));
     grid.style.setProperty('--tiles', String(shown.levels.length));
     grid.classList.toggle('paged', shown.pages > 1);

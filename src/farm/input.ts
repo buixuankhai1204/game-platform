@@ -4,6 +4,7 @@ export interface Input {
   keys(): Directions;
   finger(): { x: number; y: number } | null;
   hold(event: PointerEvent, from: number): void;
+  letGo(): void;
   forget(): void;
 }
 
@@ -99,6 +100,9 @@ export function createInput(yard: HTMLElement, presses: Presses): Input {
       if (pointer || event.button !== 0 || !yard.contains(event.target as Node)) return;
       yard.setPointerCapture(event.pointerId);
       pointer = { id: event.pointerId, walks: true, from, ...pixel(event) };
+    },
+    letGo() {
+      pointer = null;
     },
     forget,
   };

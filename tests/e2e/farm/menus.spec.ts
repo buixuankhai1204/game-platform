@@ -375,6 +375,7 @@ test('the loading and failure screens wear the look', async ({ page }) => {
 test('a new player sees the paper shrink to a single level', async ({ page }) => {
   await openHome(page);
   await button(page, 'Levels').press('Enter');
+  await expect(page.locator('#levels .whose')).toBeHidden();
   for (const size of WINDOWS) {
     await resize(page, size);
     const paper = (await page.getByRole('region', { name: 'Levels' }).boundingBox())!;
@@ -535,4 +536,14 @@ test('nothing that gives the round up lies under Back of the settings', async ({
     await expect(button(page, 'Settings')).toBeFocused();
   }
   expect(problems).toEqual([]);
+});
+
+test('Levels says where the times are when the chosen hens have none', async ({ page }) => {
+  await openHome(page, { level: 13, bests: { 1: 12_300 } });
+  await button(page, 'Levels').press('Enter');
+  await expect(page.getByText('No lively times yet, see calm')).toBeVisible();
+  for (const size of WINDOWS) {
+    await resize(page, size);
+    await expectWholeAndReadable(page);
+  }
 });
