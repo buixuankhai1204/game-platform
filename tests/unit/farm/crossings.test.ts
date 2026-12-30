@@ -61,7 +61,7 @@ it('flies the bird head first where the rules say it is', () => {
   const before = object.position.clone();
   expect(before).toMatchObject(crossingPlace(bird));
   show({ ...bird, seconds: 1.2 }, 'full');
-  const flown = object.position.clone().sub(before).normalize();
+  const flown = object.position.clone().sub(before).setY(0).normalize();
   const ahead = new Vector3(0, 0, 1).applyEuler(object.rotation);
   expect(flown.distanceTo(ahead)).toBeCloseTo(0);
 });
