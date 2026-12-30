@@ -7,11 +7,13 @@ const look = readFileSync('src/farm/menu/look.css', 'utf8');
 
 const valueOf = (name: string) => new RegExp(`--${name}: ([^;]+);`).exec(look)![1]!;
 
-function colour(name: string): Rgb {
-  const [, ...parts] = /^#(..)(..)(..)$/.exec(valueOf(name))!;
+function rgb(hex: string): Rgb {
+  const [, ...parts] = /^#(..)(..)(..)$/.exec(hex)!;
   const [red, green, blue] = parts.map((part) => parseInt(part, 16));
   return [red!, green!, blue!];
 }
+
+const colour = (name: string) => rgb(valueOf(name));
 
 it.each([
   ['cream', 'wood'],
@@ -34,4 +36,19 @@ it('cream letters stand out from the bar, even over white ground', () => {
   expect(contrast(colour('cream'), overWhite as unknown as Rgb)).toBeGreaterThanOrEqual(
     LEAST_CONTRAST,
   );
+});
+
+it.each([
+  ['ink', 'straw'],
+  ['ink', 'straw-lit'],
+  ['cream', 'wood'],
+  ['cream', 'wood-lit'],
+])('%s letters stand out from the grain drawn over %s', (letters, ground) => {
+  const grain = readFileSync('src/farm/menu/grain.svg', 'utf8');
+  const strokes = [...grain.matchAll(/stroke="(#\w{6})" stroke-opacity="([\d.]+)"/g)];
+  expect(strokes).toHaveLength(1);
+  const [, stroke, opacity] = strokes[0]!;
+  const line = rgb(stroke!);
+  const seen = colour(ground).map((part, i) => part + (line[i]! - part) * Number(opacity));
+  expect(contrast(colour(letters), seen as unknown as Rgb)).toBeGreaterThanOrEqual(LEAST_CONTRAST);
 });

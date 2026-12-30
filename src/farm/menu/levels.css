@@ -1,12 +1,13 @@
 #levels .grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 92px));
+  grid-template-columns: repeat(min(3, var(--tiles)), minmax(0, 92px));
   grid-auto-rows: 58px;
   justify-content: center;
   gap: 9px;
 }
 
 #levels .grid.paged {
+  min-width: min(294px, 100%);
   grid-template-rows: repeat(4, 58px);
 }
 
@@ -57,10 +58,11 @@
 
 @media not all and (max-aspect-ratio: 1/1) {
   #levels .grid {
-    grid-template-columns: repeat(6, minmax(0, 92px));
+    grid-template-columns: repeat(min(6, var(--tiles)), minmax(0, 92px));
   }
 
   #levels .grid.paged {
+    min-width: min(597px, 100%);
     grid-template-rows: repeat(2, 58px);
   }
 }

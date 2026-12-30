@@ -154,3 +154,18 @@ button:active {
 #hint[hidden] {
   display: none;
 }
+
+@media (min-width: 700px) and (min-height: 700px) {
+  .screen {
+    gap: 32px;
+    font-size: 24px;
+  }
+
+  .screen .title {
+    width: min(560px, 50vh);
+  }
+
+  .screen progress {
+    width: 420px;
+  }
+}

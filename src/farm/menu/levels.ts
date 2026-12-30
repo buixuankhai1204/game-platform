@@ -59,6 +59,7 @@ export function createLevels(actions: MenuActions): Menu {
     const shown = levelPage(save.level, bestsOf(save, save.hens), page);
     page = shown.page;
     levels.forEach(({ show }, index) => show(shown.levels[index]));
+    grid.style.setProperty('--tiles', String(shown.levels.length));
     grid.classList.toggle('paged', shown.pages > 1);
     turns.hidden = previous.disabled = next.disabled = shown.pages === 1;
     write(where, `Page ${shown.page} of ${shown.pages}`);
