@@ -5,7 +5,7 @@ import type * as Farmyard from '../../../src/farm/farmyard';
 import type * as Music from '../../../src/farm/music';
 import type * as Sound from '../../../src/farm/sound';
 import type { Sky } from '../../../src/logic/hens/daylight';
-import { SAVE_KEY } from '../../../src/logic/hens/save';
+import { readSave, SAVE_KEY } from '../../../src/logic/hens/save';
 import { watchForProblems } from '../support';
 import {
   atHome,
@@ -124,6 +124,17 @@ const peakOf = (page: Page, mix: Mix) =>
     },
     { ...mix, module: `/${ENTRY}.js` },
   );
+
+test('at the volumes of a new player the tune leaves room for the farmyard', async ({ page }) => {
+  await openBlank(page);
+  const { music, effects } = readSave(() => ({ getItem: () => null, setItem() {} }));
+  const [tune, ...farmyards] = await measure(page);
+  for (const { name, rms } of farmyards) {
+    const timesAsLoud = (tune!.rms * music) / (rms * effects);
+    expect(timesAsLoud, name).toBeGreaterThan(1.2);
+    expect(timesAsLoud, name).toBeLessThan(2.2);
+  }
+});
 
 test('short sounds on top of tune and farmyard do not clip at full volume', async ({ page }) => {
   await openBlank(page);
