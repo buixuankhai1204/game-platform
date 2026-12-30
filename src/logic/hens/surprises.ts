@@ -1,5 +1,5 @@
 import { begunBird, begunGust, crossingPlace, crossingScares, crossingSeconds } from './crossings';
-import type { Scare } from './flock';
+import { isFrightened, type FlockHen, type Scare } from './flock';
 import type { Point3, ViewSide } from './framing';
 import { YARD } from './rules';
 import type { Spot } from './steering';
@@ -21,6 +21,11 @@ interface Hide {
 }
 
 type Span = readonly [from: number, to: number];
+
+export interface StoneScare extends Scare {
+  seconds: Span;
+  uneasy: number;
+}
 
 export interface Surprises {
   kinds: readonly SurpriseKind[];
@@ -54,7 +59,9 @@ export interface Stepped {
 export type Actor = 'child' | 'stone' | 'gust' | 'bird';
 
 export const STONE_SECONDS = { stands: 1.2, throws: 2, lands: 2.7, gone: 4.2 };
-export const STONE_REACH = 3;
+export const STONE_REACH = 5;
+export const STONE_RUN_SECONDS: Span = [2, 3.5];
+export const STONE_UNEASY_SECONDS = 8;
 export const STONE_WIDTH = 0.12;
 export const STONE_LANDS_WITHIN = 1;
 export const CHILD_HEIGHT = 1.2;
@@ -150,6 +157,25 @@ function landingPlace(hens: readonly Spot[], random: () => number): Spot {
   return places.reduce((best, place) => (room(place) > room(best) ? place : best));
 }
 
+function stoneScare(from: Spot): StoneScare {
+  return {
+    from,
+    within: STONE_REACH,
+    seconds: STONE_RUN_SECONDS,
+    uneasy: STONE_UNEASY_SECONDS,
+  };
+}
+
+export function startledByStone(
+  before: readonly FlockHen[],
+  now: readonly FlockHen[],
+  surprise: Surprise | null,
+): FlockHen[] {
+  if (surprise?.kind !== 'stone') return [];
+  const calm = new Set(before.filter((hen) => !isFrightened(hen)).map(({ id }) => id));
+  return now.filter((hen) => isFrightened(hen) && calm.has(hen.id));
+}
+
 function stoneAfter(
   going: Surprise,
   seconds: number,
@@ -161,7 +187,7 @@ function stoneAfter(
   const landsNow = to !== null && going.seconds < lands && seconds >= lands;
   return {
     going: { ...going, seconds, to },
-    scares: landsNow ? [{ from: to, within: STONE_REACH }] : [],
+    scares: landsNow ? [stoneScare(to)] : [],
     sound: landsNow ? 'stone' : null,
   };
 }

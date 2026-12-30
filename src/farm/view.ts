@@ -20,13 +20,13 @@ import {
 } from '../logic/hens/framing';
 import { MOST_HENS } from '../logic/hens/rules';
 import type { Light } from '../logic/hens/daylight';
-import type { Hen } from '../logic/hens/flock';
+import type { FlockHen, Hen } from '../logic/hens/flock';
 import { drawnHen, followed, HOP, hopHeight, type DrawnHen, type Walker } from '../logic/hens/gait';
 import type { Marks } from '../logic/hens/picking';
 import type { Spot } from '../logic/hens/steering';
-import type { Surprise } from '../logic/hens/surprises';
+import { startledByStone, type Surprise } from '../logic/hens/surprises';
 import { createFarmer } from './farmer-model';
-import { createFeathers } from './feathers';
+import { createFeathers, STARTLED_FEATHERS } from './feathers';
 import { createHenFlock } from './hen-model';
 import { createNature } from './nature';
 import { createScenery, type Picture } from './scenery';
@@ -43,7 +43,7 @@ export interface View {
   animate(frame: (milliseconds: number) => void): void;
   draw(
     farmer: Spot,
-    hens: readonly Hen[],
+    hens: readonly FlockHen[],
     marks: Marks,
     surprise: Surprise | null,
     wind: Wind,
@@ -122,7 +122,7 @@ export function createView(container: HTMLElement, first: Picture): View | null 
   const lift = (id: number) => hopHeight(hops.get(id));
   let drawn = new Map<number, DrawnHen>();
   let walker: Walker | undefined;
-  let flockDrawn: readonly Hen[] = [];
+  let flockDrawn: readonly FlockHen[] = [];
   let unseen = 0;
   const raycaster = new Raycaster();
   const floor = new Plane(new Vector3(0, 1, 0), 0);
@@ -178,6 +178,9 @@ export function createView(container: HTMLElement, first: Picture): View | null 
       walker = followed(walker ?? { ...at, heading: facing, walked: 0, effort: 0 }, at, unseen);
       if (flock !== flockDrawn) {
         drawn = new Map(flock.map((hen) => [hen.id, drawnHen(drawn.get(hen.id), hen, unseen)]));
+      }
+      for (const hen of startledByStone(flockDrawn, flock, surprise)) {
+        feathers.burst(hen, STARTLED_FEATHERS);
       }
       flockDrawn = flock;
       unseen = 0;
