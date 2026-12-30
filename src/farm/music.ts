@@ -33,6 +33,7 @@ interface Player {
 const TRACKS: readonly Track[] = ['tune', 'day', 'evening', 'night'];
 const SAMPLE_RATE = 22050;
 const PAUSED_SHARE = 0.5;
+const TUNE_SHARE = 0.6;
 const FADE_SECONDS = 0.4;
 const TURN_SECONDS = 0.05;
 const PLUCK_SECONDS = 0.006;
@@ -45,6 +46,7 @@ const TIMBRE: Record<Voice, { partials: number[]; bright: number; dull: number }
 
 function drawNote(
   context: BaseAudioContext,
+  outlet: AudioNode,
   wave: PeriodicWave,
   { voice, hertz, at, rings, loudness }: Note,
 ) {
@@ -60,7 +62,7 @@ function drawNote(
   level.gain.setValueAtTime(0, at);
   level.gain.linearRampToValueAtTime(loudness, at + PLUCK_SECONDS);
   level.gain.exponentialRampToValueAtTime(FADED, at + rings);
-  string.connect(softened).connect(level).connect(context.destination);
+  string.connect(softened).connect(level).connect(outlet);
   string.start(at);
   string.stop(at + rings);
 }
@@ -79,7 +81,10 @@ export function tuneLoop(): Loop {
         );
       };
       const waves = { string: waveOf('string'), bass: waveOf('bass') };
-      for (const note of notes) drawNote(context, waves[note.voice], note);
+      const quieter = context.createGain();
+      quieter.gain.value = TUNE_SHARE;
+      quieter.connect(context.destination);
+      for (const note of notes) drawNote(context, quieter, waves[note.voice], note);
     },
   };
 }

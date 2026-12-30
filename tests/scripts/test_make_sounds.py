@@ -52,6 +52,14 @@ class MakeSounds(unittest.TestCase):
             loudness = sum(abs(s) for s in alarm[start:start + tenth]) / tenth
             self.assertGreater(loudness, 0.03, start / sounds.RATE)
 
+    def test_a_press_is_a_knock_that_is_gone_at_once(self):
+        samples = sounds.press()
+        self.assertLess(len(samples) / sounds.RATE, 0.15)
+        third = len(samples) // 3
+        start, middle, end = (sum(abs(s) for s in samples[i * third:(i + 1) * third]) for i in range(3))
+        self.assertGreater(start, 2 * middle)
+        self.assertGreater(middle, 2 * end)
+
     def test_a_gust_swells_and_fades(self):
         samples = sounds.gust()
         fifth = len(samples) // 5

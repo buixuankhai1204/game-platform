@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { SOUND_NAMES } from '../../../src/farm/sound';
 import { PICK_GAP_SECONDS, REACH, SMALLEST_BUTTON_PX } from '../../../src/logic/hens/rules';
 import { SAVE_KEY } from '../../../src/logic/hens/save';
 import { watchForProblems } from '../support';
@@ -12,6 +13,7 @@ import {
   open,
   ownFrameClock,
   pickByKeys,
+  pressApart,
   skipDrawing,
   state,
   walkByKeys,
@@ -19,6 +21,7 @@ import {
   startAgain,
 } from './support';
 
+const LONGEST_KNOCK_SECONDS = 0.15;
 const STILL_MS = 0;
 const FRAME_MS = 1000 / 60;
 
@@ -32,9 +35,19 @@ const soundOn = async (page: Page) => (await state(page)).soundOn;
 const kept = (page: Page) =>
   page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), SAVE_KEY);
 
+interface Heard {
+  decoded: number;
+  started: number;
+  stopped: number;
+  knocks: number;
+  cutKnocks: number;
+}
+
 const countEndlessSounds = (page: Page) =>
-  page.addInitScript(() => {
-    const heard = { decoded: 0, started: 0, stopped: 0 };
+  page.addInitScript((longestKnock) => {
+    const heard: Heard = { decoded: 0, started: 0, stopped: 0, knocks: 0, cutKnocks: 0 };
+    const shorts = new WeakSet<AudioBufferSourceNode>();
+    const isKnock = ({ buffer }: AudioBufferSourceNode) => buffer!.duration < longestKnock;
     Object.assign(window, { heard });
     const { start, stop } = AudioBufferSourceNode.prototype;
     const { decodeAudioData } = BaseAudioContext.prototype;
@@ -44,21 +57,26 @@ const countEndlessSounds = (page: Page) =>
       return buffer;
     };
     AudioBufferSourceNode.prototype.start = function (...args) {
-      heard.started++;
-      this.loop = true;
+      if (!this.loop && this.context instanceof AudioContext) {
+        shorts.add(this);
+        if (isKnock(this)) heard.knocks++;
+        else {
+          heard.started++;
+          this.loop = true;
+        }
+      }
       start.apply(this, args);
     };
     AudioBufferSourceNode.prototype.stop = function (...args) {
-      heard.stopped++;
+      if (shorts.has(this)) {
+        if (isKnock(this)) heard.cutKnocks++;
+        else heard.stopped++;
+      }
       stop.apply(this, args);
     };
-  });
+  }, LONGEST_KNOCK_SECONDS);
 
-const heard = (page: Page) =>
-  page.evaluate(
-    () =>
-      (window as unknown as { heard: { decoded: number; started: number; stopped: number } }).heard,
-  );
+const heard = (page: Page) => page.evaluate(() => (window as unknown as { heard: Heard }).heard);
 
 const drawForEvidenceOnly = async (page: Page) => {
   if (!process.env.EVIDENCE_DIR) await skipDrawing(page);
@@ -68,7 +86,7 @@ async function openWithSounds(page: Page, quality: 'full' | 'lighter' = 'lighter
   await drawForEvidenceOnly(page);
   await countEndlessSounds(page);
   await open(page, quality);
-  await expect.poll(async () => (await heard(page)).decoded).toBe(6);
+  await expect.poll(async () => (await heard(page)).decoded).toBe(SOUND_NAMES.length);
 }
 
 const playFrames = (page: Page, count: number, frameMs: number) =>
@@ -103,7 +121,7 @@ test('a first pick is heard and throws feathers that are soon gone', async ({ pa
   const problems = watchForProblems(page);
   await openWithSounds(page, process.env.EVIDENCE_DIR ? 'full' : 'lighter');
   await walkUpTo(page, 0);
-  expect(await state(page)).toMatchObject({ lastSound: null, feathers: 0 });
+  expect(await state(page)).toMatchObject({ lastSound: 'press', feathers: 0 });
 
   await frameTakes(page, STILL_MS);
   await pickRinged(page);
@@ -365,6 +383,33 @@ test('with the sound files blocked a round is still played', async ({ page }) =>
   await open(page);
   await walkUpAndTap(page);
   expect((await state(page)).lastSound).toBe('pick');
-  expect(blocked).toBe(6);
+  expect(blocked).toBe(SOUND_NAMES.length);
   expect(errors).toEqual([]);
+});
+
+test('each button pressed in a menu knocks, and nothing cuts the knock', async ({ page }) => {
+  const problems = watchForProblems(page);
+  await openWithSounds(page);
+  expect((await heard(page)).knocks).toBe(1);
+  await pauseButton(page).tap();
+  let before = await heard(page);
+  expect(before.knocks).toBe(1);
+  for (const name of ['Settings', 'Back', 'Go on']) {
+    const button = page.getByRole('button', { name, exact: true });
+    await pressApart(page, button);
+    await expect(button).toBeHidden();
+    expect(await heard(page)).toEqual({ ...before, knocks: before.knocks + 1 });
+    before = await heard(page);
+  }
+  await page.keyboard.press('p');
+  await pressApart(page, page.getByRole('button', { name: 'Settings', exact: true }));
+  const allSound = page.getByRole('switch', { name: 'All sound' });
+  await pressApart(page, allSound);
+  await expect(allSound).not.toBeChecked();
+  before = await heard(page);
+  await pressApart(page, allSound);
+  await expect(allSound).toBeChecked();
+  expect(await heard(page)).toEqual({ ...before, knocks: before.knocks + 1 });
+  expect((await state(page)).lastSound).toBe('press');
+  expect(problems).toEqual([]);
 });

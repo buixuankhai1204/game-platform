@@ -2,7 +2,7 @@ import type { Sky } from '../logic/hens/daylight';
 import type { Save } from '../logic/hens/save';
 import { createMusic, type Heard, type Music, type Outlets, type Render } from './music';
 
-export const SOUND_NAMES = ['pick', 'win', 'lose', 'stone', 'gust', 'bird'] as const;
+export const SOUND_NAMES = ['pick', 'win', 'lose', 'stone', 'gust', 'bird', 'press'] as const;
 
 export type SoundName = (typeof SOUND_NAMES)[number];
 

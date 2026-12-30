@@ -162,7 +162,11 @@ def bird():
     ])
 
 
-SOUNDS = {"pick": pick, "win": win, "lose": lose, "stone": stone, "gust": gust, "bird": bird}
+def press():
+    return mix(0.12, 0.55, [(0.0, 1.0, wood(0.12, 392.0))])
+
+
+SOUNDS = {"pick": pick, "win": win, "lose": lose, "stone": stone, "gust": gust, "bird": bird, "press": press}
 
 
 def write(path, samples):
