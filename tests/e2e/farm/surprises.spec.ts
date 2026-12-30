@@ -5,6 +5,7 @@ import { PICK_GAP_SECONDS, ROUND_OVER_WAIT_SECONDS } from '../../../src/logic/he
 import { STONE_SECONDS } from '../../../src/logic/hens/surprises';
 import { watchForProblems } from '../support';
 import {
+  keepCalmHens,
   evidence,
   frames,
   frameTakes,
@@ -243,6 +244,7 @@ test('level 2 brings a surprise by chance, 4 to 9 seconds after the timer', asyn
   test.slow();
   const problems = watchForProblems(page);
   await prepareLevel2(page);
+  await keepCalmHens(page);
   await page.goto('/?quality=lighter');
   await loaded(page);
   await startTimer(page);

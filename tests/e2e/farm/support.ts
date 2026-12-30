@@ -12,6 +12,7 @@ import {
 } from '../../../src/logic/hens/rules';
 import type { Panel } from '../../../src/logic/hens/game';
 import type { Sky } from '../../../src/logic/hens/daylight';
+import { SAVE_KEY, type Save } from '../../../src/logic/hens/save';
 import type { SurpriseKind } from '../../../src/logic/hens/surprises';
 
 export interface Placed {
@@ -42,8 +43,9 @@ export interface FarmState {
   corners: { x: number; y: number }[];
   farHenLength: number;
   farmer: Placed;
-  hens: (Placed & { id: number; lift: number })[];
+  hens: (Placed & { id: number; lift: number; pace?: number })[];
   level: number;
+  hensAre: Save['hens'];
   picked: number[];
   rings: { white: number | null; red: number | null; yellow: number[] };
   quality: 'full' | 'lighter';
@@ -78,11 +80,23 @@ export async function loaded(page: Page, timeout = LOADED_WITHIN_MS) {
   await expect.poll(async () => (await state(page)).name, { timeout }).toBe('Playing');
 }
 
+export const keepCalmHens = (page: Page) =>
+  page.addInitScript((key) => {
+    try {
+      const save = JSON.parse(localStorage.getItem(key) ?? '{}');
+      if (save.hens) return;
+      localStorage.setItem(key, JSON.stringify({ ...save, hens: 'calm' }));
+    } catch {
+      return;
+    }
+  }, SAVE_KEY);
+
 export async function open(
   page: Page,
   quality: 'full' | 'lighter' = 'lighter',
   surprise: SurpriseKind | 'none' = 'none',
 ) {
+  await keepCalmHens(page);
   await page.goto(`/?quality=${quality}&surprise=${surprise}`);
   await loaded(page);
 }
@@ -251,16 +265,29 @@ async function follow(page: Page, id: number) {
   }).toPass({ intervals: [50] });
 }
 
+const MOUSE_POINTER_ID = 1;
+
+async function pressYard(page: Page) {
+  await expect(async () => {
+    await page.mouse.down();
+    const heard = await page
+      .locator('#farm')
+      .evaluate((yard, pointer) => yard.hasPointerCapture(pointer), MOUSE_POINTER_ID);
+    if (!heard) await page.mouse.up();
+    expect(heard).toBe(true);
+  }).toPass({ intervals: [50] });
+}
+
 export async function pickByPointer(page: Page, id: number) {
   const count = (await state(page)).picked.length;
   await expect(async () => {
     const { x, y } = (await state(page)).hens[id]!.screen;
     await page.mouse.move(x, y);
-    await page.mouse.down();
+    await pressYard(page);
     if (!(await pickedOrOver(page, count))) {
       await follow(page, id);
       await page.mouse.up();
-      await page.mouse.down();
+      await pressYard(page);
     }
     await page.mouse.up();
     expect(await pickedOrOver(page, count)).toBe(true);

@@ -3,6 +3,7 @@ import { SAVE_KEY } from '../../../src/logic/hens/save';
 import type { SurpriseKind } from '../../../src/logic/hens/surprises';
 import { watchForProblems } from '../support';
 import {
+  keepCalmHens,
   evidence,
   frameTakes,
   loaded,
@@ -73,6 +74,7 @@ for (const kind of ['stone', 'gust', 'bird'] satisfies SurpriseKind[]) {
       await countPrograms(page);
       await skipDrawing(page);
       await page.setViewportSize(PHONE);
+      await keepCalmHens(page);
       await page.goto(`/?quality=${quality}&surprise=${kind}`);
       await loaded(page);
       expect((await state(page)).sky).toBe('night');
@@ -93,6 +95,7 @@ test('the wind is stronger in a gust than before it, and calm again after', asyn
   await ownFrameClock(page);
   await skipDrawing(page);
   await page.setViewportSize(PHONE);
+  await keepCalmHens(page);
   await page.goto('/?quality=lighter&surprise=gust');
   await loaded(page);
   const strongest = page.evaluate(
@@ -154,6 +157,7 @@ test.describe('pictures', () => {
     await keepLevel(page, level);
     await drawWhenAsked(page);
     await page.setViewportSize(size);
+    await keepCalmHens(page);
     await page.goto(address);
     await loaded(page, DRAWN_WITHIN_MS);
     await drawing(page, false);
