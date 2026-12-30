@@ -305,3 +305,9 @@ takes at most a second: split it by seed, count of hens and temper.
   for lively, wild and uneasy hens.
 - 2026-12-30: T6 also settles four minor findings of T1, two of them about double taps, and T11 two of T5. T10 adds
   `src/farm/menu/credits.css`, unlisted.
+- 2026-12-30: T4 has 1,456 changed lines and was taken whole: 688 are the eagle's shape file, most of the rest removes
+  the old bird, and half an eagle cannot be judged. T8 may change one line of `src/farm/menu/menus.ts`, so that the
+  arrows treat the three kinds of hen as one control.
+- 2026-12-30: T6 has 925 changed lines, 507 of them tests, and was taken whole: T8, T9 and T10 wait for it, and no
+  split came under 400. It adds `src/logic/hens/presses.ts` with its test and `src/farm/menu/double-press.ts`, and
+  changes `parts.ts` and the home, levels and round specs, all unlisted.
