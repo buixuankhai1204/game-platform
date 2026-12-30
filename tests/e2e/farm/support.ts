@@ -68,6 +68,10 @@ export async function atHome(page: Page, timeout = LOADED_WITHIN_MS) {
   await expect.poll(async () => (await state(page)).name, { timeout }).toBe('Home');
 }
 
+export const startAgainButton = (page: Page) => page.getByRole('button', { name: 'Start again' });
+
+export const startAgain = (page: Page) => startAgainButton(page).click();
+
 export async function loaded(page: Page, timeout = LOADED_WITHIN_MS) {
   await atHome(page, timeout);
   await playButton(page).press('Enter');
@@ -268,20 +272,20 @@ export async function expectReadable(page: Page) {
   await expect.poll(async () => (await state(page)).width).toBe(size.width);
   const wide = size.width > size.height;
   const count = (await page.locator('#count').boundingBox())!;
-  const panel = await page.locator('#panel').boundingBox();
+  const hint = await page.locator('#hint').boundingBox();
   const room = wide ? HUD_BAR_PX : HUD_BAR_PX + HUD_STRIP_PX;
-  if (panel) expect(panel.y + panel.height).toBeLessThanOrEqual(room);
+  if (hint) expect(hint.y + hint.height).toBeLessThanOrEqual(room);
   for (const line of await page.locator('#bar span:visible').all()) {
     const box = (await line.boundingBox())!;
     expect(box.x + box.width).toBeLessThanOrEqual(size.width - 2 * BUTTON_PX - 16);
     expect(box.y + box.height).toBeLessThanOrEqual(HUD_BAR_PX);
   }
   for (const corner of (await state(page)).corners) expect(corner.y).toBeGreaterThan(room);
-  if (wide && panel) {
-    expect(panel.x).toBeGreaterThanOrEqual(count.x + count.width);
-    expect(panel.x + panel.width).toBeLessThanOrEqual(size.width - 2 * BUTTON_PX);
+  if (wide && hint) {
+    expect(hint.x).toBeGreaterThanOrEqual(count.x + count.width);
+    expect(hint.x + hint.width).toBeLessThanOrEqual(size.width - 2 * BUTTON_PX);
   }
-  for (const text of await page.locator('#bar span:visible, #panel span:visible').all()) {
+  for (const text of await page.locator('#bar span:visible, #hint span:visible').all()) {
     const box = (await text.boundingBox())!;
     const font = await text.evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
     expect(font).toBeGreaterThanOrEqual(SMALLEST_TEXT_PX);
