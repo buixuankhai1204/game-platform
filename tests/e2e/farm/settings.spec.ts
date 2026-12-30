@@ -1,12 +1,18 @@
 import { expect, test, type Page } from '@playwright/test';
-import { SMALLEST_BUTTON_PX, SMALLEST_TEXT_PX } from '../../../src/logic/hens/rules';
+import {
+  ROUND_OVER_WAIT_SECONDS,
+  SMALLEST_BUTTON_PX,
+  SMALLEST_TEXT_PX,
+} from '../../../src/logic/hens/rules';
 import { SAVE_KEY, type Save } from '../../../src/logic/hens/save';
+import { timeText } from '../../../src/logic/hens/timing';
 import { watchForProblems } from '../support';
 import {
   atHome,
   nextFrames,
   open,
   pickByKeys,
+  playButton,
   skipDrawing,
   startAgain,
   state,
@@ -19,6 +25,7 @@ const WINDOWS = [
   { width: 667, height: 375 },
   { width: 768, height: 1024 },
   { width: 1440, height: 900 },
+  { width: 568, height: 320 },
 ];
 
 test.use({ viewport: PHONE, hasTouch: true });
@@ -54,10 +61,11 @@ test('settings are set by touch, kept at once and there after a reload', async (
   for (const name of ['Calm', 'Lively', 'Wild']) {
     await expect(hens(page, name)).toHaveAccessibleDescription(/walks|Across the yard/);
   }
-  await expect(page.getByText('This round keeps its hens')).toBeHidden();
+  await expect(page.getByText('from the next round on')).toBeHidden();
 
   await tapSlider(page, 'Music', 0.99);
   await expect.poll(() => kept(page)).toMatchObject({ music: 10, effects: 8 });
+  await expect(slider(page, 'Music')).toHaveAttribute('style', '--filled: 100%;');
   await tapSlider(page, 'Sounds', 0.01);
   await expect.poll(() => kept(page)).toMatchObject({ music: 10, effects: 0 });
   await page.getByText('Wild', { exact: true }).tap();
@@ -146,7 +154,7 @@ const hensAre = async (page: Page) => (await state(page)).hensAre;
 async function chooseWildWhilePaused(page: Page) {
   await page.keyboard.press('p');
   await button(page, 'Settings').tap();
-  await expect(page.getByText('This round keeps its hens')).toBeVisible();
+  await expect(page.getByText('from the next round on')).toBeVisible();
   await page.getByText('Wild', { exact: true }).tap();
   await expect.poll(() => kept(page)).toMatchObject({ hens: 'wild' });
   await button(page, 'Back').tap();
@@ -191,9 +199,39 @@ test('a win counts for the hens of its round, not for those chosen since', async
   expect(problems).toEqual([]);
 });
 
-test('settings are whole and large enough in the four windows', async ({ page }) => {
+test('hens at home take the choice at once, and the first win shows among the levels', async ({
+  page,
+}) => {
+  test.slow();
   const problems = watchForProblems(page);
   await openSettings(page);
+  const paces = async () => (await state(page)).hens.map(({ pace }) => pace ?? null);
+  await hens(page, 'Wild').tap();
+  await expect.poll(async () => (await paces()).some((pace) => pace !== null)).toBe(true);
+  await hens(page, 'Calm').tap();
+  await expect.poll(async () => (await paces()).every((pace) => pace === null)).toBe(true);
+  expect(await state(page)).toMatchObject({ name: 'Home', hensAre: 'calm' });
+  await hens(page, 'Lively').tap();
+  await button(page, 'Back').tap();
+
+  await playButton(page).press('Enter');
+  await expect.poll(async () => (await state(page)).name).toBe('Playing');
+  for (const { id } of (await state(page)).hens) await pickByKeys(page, id);
+  await expect(button(page, 'Next level')).toBeVisible();
+  const best = (await kept(page)).wilderBests!.lively[1]!;
+  await page.waitForTimeout(ROUND_OVER_WAIT_SECONDS * 1000 + 50);
+  await page.keyboard.press('Escape');
+  await button(page, 'Levels').tap();
+  await expect(button(page, `Level 1, best ${timeText(best)}`)).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
+test('settings are whole and large enough in every window, opened from pause', async ({ page }) => {
+  const problems = watchForProblems(page);
+  await open(page);
+  await page.keyboard.press('p');
+  await button(page, 'Settings').tap();
+  await expect(page.getByText('from the next round on')).toBeVisible();
   for (const size of WINDOWS) {
     await page.setViewportSize(size);
     await expect.poll(async () => (await state(page)).width).toBe(size.width);

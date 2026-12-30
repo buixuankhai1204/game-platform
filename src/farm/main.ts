@@ -3,6 +3,7 @@ import {
   FARMER_START,
   frighten,
   isFrightened,
+  shortenWalks,
   startingFlock,
   stepFlock,
   type Hen,
@@ -147,6 +148,10 @@ function open(container: HTMLElement) {
   const keep = (part: Partial<Save>) => adopt(changeSave(storage, save, part));
   const change = (part: Partial<Save>) => {
     keep(part);
+    if (game.name === 'home' && save.hens !== hensAre) {
+      hensAre = save.hens;
+      hens = shortenWalks(hens, Math.random);
+    }
     show();
   };
   for (const type of ['keydown', 'pointerup']) {
@@ -320,7 +325,7 @@ function open(container: HTMLElement) {
       if (over && game.name !== 'home') continue;
       timer = runTimer(timer, step);
       if (!over) farmer = move(farmer, hens, input, view, step);
-      hens = stepFlock(hens, farmer, step, Math.random);
+      hens = stepFlock(hens, farmer, step, Math.random, hensAre);
     }
     last = now;
     show();

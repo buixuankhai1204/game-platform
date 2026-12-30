@@ -4,7 +4,7 @@ import './settings.css';
 
 type Change = MenuActions['change'];
 
-const LOUDEST = '10';
+const LOUDEST = 10;
 
 const TEMPERS = [
   { temper: 'calm', name: 'Calm', means: 'Short, straight walks' },
@@ -12,9 +12,9 @@ const TEMPERS = [
   { temper: 'wild', name: 'Wild', means: 'Across the yard, with sharp turns' },
 ] as const satisfies readonly { temper: Save['hens']; name: string; means: string }[];
 
-const ROUND_KEEPS_ITS_HENS = 'This round keeps its hens. The next one starts with your choice.';
+const FROM_THE_NEXT_ROUND = ' from the next round on';
 
-function createText(tag: 'span' | 'legend' | 'p', text: string): HTMLElement {
+function createText(tag: 'span' | 'legend', text: string): HTMLElement {
   const element = document.createElement(tag);
   element.textContent = text;
   return element;
@@ -23,7 +23,7 @@ function createText(tag: 'span' | 'legend' | 'p', text: string): HTMLElement {
 function createVolume(part: 'music' | 'effects', name: string, change: Change) {
   const slider = document.createElement('input');
   slider.type = 'range';
-  slider.max = LOUDEST;
+  slider.max = String(LOUDEST);
   slider.ariaLabel = name;
   slider.addEventListener('input', () => change({ [part]: slider.valueAsNumber }));
   const number = createText('span', '');
@@ -35,6 +35,7 @@ function createVolume(part: 'music' | 'effects', name: string, change: Change) {
     show(save: Save) {
       const volume = String(save[part]);
       slider.value = volume;
+      slider.style.setProperty('--filled', `${(save[part] / LOUDEST) * 100}%`);
       number.textContent = volume;
     },
   };
@@ -59,9 +60,9 @@ function createSoundSwitch(change: Change) {
 
 function createHensChoice(change: Change) {
   const element = document.createElement('fieldset');
-  const note = createText('p', ROUND_KEEPS_ITS_HENS);
-  note.id = 'round-keeps-its-hens';
-  element.setAttribute('aria-describedby', note.id);
+  const note = createText('span', FROM_THE_NEXT_ROUND);
+  const legend = createText('legend', 'Hens');
+  legend.append(note);
   const choices = TEMPERS.map(({ temper, name, means }) => {
     const radio = document.createElement('input');
     radio.type = 'radio';
@@ -76,7 +77,7 @@ function createHensChoice(change: Change) {
     label.append(radio, createText('span', name), meaning);
     return { temper, radio, label };
   });
-  element.append(createText('legend', 'Hens'), ...choices.map(({ label }) => label), note);
+  element.append(legend, ...choices.map(({ label }) => label));
   return {
     element,
     show({ hens }: Save, inRound: boolean) {

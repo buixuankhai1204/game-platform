@@ -75,10 +75,8 @@
   font-size: 14px;
 }
 
-#settings fieldset p {
-  margin: 4px 0 0;
+#settings legend span {
   font-size: 14px;
-  line-height: 1.3;
 }
 
 @media not all and (max-aspect-ratio: 1/1) {
