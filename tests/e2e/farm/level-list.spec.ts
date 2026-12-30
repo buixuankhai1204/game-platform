@@ -63,6 +63,13 @@ test('levels open on the last page with the bests of the chosen hens, and pages 
   await expect(shownLevels(page)).toHaveCount(12);
   await expectFirstLevel(page, 'Level 1');
 
+  await button(page, 'Next page').tap();
+  await expect(page.getByText('Page 2 of 3')).toBeVisible();
+  await expectFirstLevel(page, 'Level 13');
+  await button(page, 'Level 23').focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(button(page, 'Previous page')).toBeFocused();
+
   await button(page, 'Back').tap();
   await button(page, 'Levels').press('Enter');
   await expectFirstLevel(page, 'Level 25, best 0:38.2');
