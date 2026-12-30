@@ -140,10 +140,14 @@ function open(container: HTMLElement) {
   });
   let save = readSave(storage);
   const sounds = createSounds();
-  sounds.setMuted(!save.sound);
+  const hearSave = () => {
+    sounds.setVolumes(save);
+    sounds.setMuted(!save.sound);
+  };
+  hearSave();
   const adopt = (next: Save) => {
     save = next;
-    sounds.setMuted(!save.sound);
+    hearSave();
   };
   const keep = (part: Partial<Save>) => adopt(changeSave(storage, save, part));
   const change = (part: Partial<Save>) => {
@@ -176,8 +180,11 @@ function open(container: HTMLElement) {
     home: goHome,
     goOn: (time) => choose({ type: 'press', time }),
     restart: () => choose({ type: 'restart' }),
-    change,
-    pressed: () => sounds.unlock(),
+    change(part) {
+      change(part);
+      if (part.sound) sounds.play('press');
+    },
+    pressed: () => sounds.play('press'),
   });
   let game = startLoading(save.level);
   let timer = NEW_TIMER;
@@ -202,7 +209,6 @@ function open(container: HTMLElement) {
     }
     const heard = soundAfter(game, event, next);
     if (heard) sounds.play(heard);
-    if (next.name === 'paused') sounds.stop();
     if (event.type === 'pick' && next.round !== game.round) timer = startTimer(timer);
     if (event.type !== 'pick' && next.round !== game.round) {
       farmer = FARMER_START;
@@ -210,6 +216,7 @@ function open(container: HTMLElement) {
       hens = startingFlock(next.round.hens, Math.random);
       surprises = surprisesAt(next.level);
       view.light(lightOf(next.level));
+      sounds.setSky(lightOf(next.level).sky);
       view.reset();
       timer = NEW_TIMER;
       newBest = false;
@@ -225,6 +232,9 @@ function open(container: HTMLElement) {
     const comesFromHome = next.name === 'playing' && game.name === 'home';
     const pauses = (next.name === 'paused') !== (game.name === 'paused');
     if (comesFromHome || pauses) input.forget();
+    if (event.type === 'loaded') sounds.setSky(lightOf(next.level).sky);
+    if (pauses) sounds.setPaused(next.name === 'paused');
+    if (pauses && next.name === 'paused') sounds.stop();
     game = next;
   };
   const load = () =>
@@ -286,6 +296,7 @@ function open(container: HTMLElement) {
       quality: quality.picture,
       soundOn: save.sound,
       lastSound: sounds.last(),
+      ...sounds.heard(),
       ...clock,
       ...measure(view, container, farmer, hens),
       sky: view.lit().sky,
@@ -296,8 +307,8 @@ function open(container: HTMLElement) {
     }));
   };
   document.addEventListener('visibilitychange', () => {
+    sounds.setHidden(document.hidden);
     if (!document.hidden) return;
-    sounds.stop();
     dispatch({ type: 'pause' });
     last = undefined;
     show();

@@ -63,7 +63,7 @@ const CLEAR_OF_YARD = { nearSides: 1.15, farSides: 0.78 };
 const BARE_EARTH = { x: HALF.x * 0.66 * 1.35, z: HALF.z * 0.6 * 1.35 };
 const SEED = 44;
 
-function chances(seed: number): () => number {
+export function chances(seed: number): () => number {
   let state = seed;
   return () => {
     state = (state + 0x6d2b79f5) | 0;
