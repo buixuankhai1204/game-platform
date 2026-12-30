@@ -15,11 +15,12 @@ Phaser 3. When a skill does not settle it, check `node_modules/phaser/types/phas
 In this repo:
 
 - **Small game**: page `<slug>.html`, code in `src/games/<slug>/` (`main.ts`, `scenes/`, `scenes.md`), rules in
-  `src/logic/<slug>/`, tests in `tests/unit/<slug>/` and `tests/e2e/<slug>/`. A new one
-  adds files and changes none.
+  `src/logic/<slug>/`, tests in `tests/unit/<slug>/` and `tests/e2e/<slug>/`. A new one adds
+  files and changes none.
 - **Scene**: a class in `src/scenes/`, listed in `src/main.ts`, its assets loaded in `PreloadScene`; in a
-  small game a class in its `scenes/`, listed in its own `main.ts`. Draw every `scene.start`, `launch`,
-  `switch`, `run` and `restart` in `docs/scenes.md`, or the small game's `scenes.md` (`npm run check:scenes`).
+  small game a class in its `scenes/`, listed in a literal `scene: [...]` in its own `main.ts`. Draw every
+  `scene.start`, `launch`, `switch`, `run` and `restart` in `docs/scenes.md`, or the small game's `scenes.md`
+  (`npm run check:scenes`).
 - **Restart**: scene instances are reused. Set state in `create`, not in the constructor or field
   initialisers. Remove listeners you put on `this.events`, `this.scale`, `this.registry`,
   `this.game.events` or `this.sound` on `SHUTDOWN`.
