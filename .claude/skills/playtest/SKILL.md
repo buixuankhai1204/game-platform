@@ -26,6 +26,9 @@ half second whether it answers.
    repeated, are colours washed out or too dark, do legs move with the distance walked? Judge the look on
    the full picture (`?quality=full`, where the game has it). Save large pictures as `.jpg`: evidence over
    400 kB is refused.
+7. For each new or changed model, crop it large in every pose, at phone and desktop size, and compare it with
+   what it is meant to be in life: outline, proportions, colours, and movement in pictures 0.1 seconds apart.
+   Name what gives it away as false. "Can be told apart" is not enough.
 
 Report findings with steps to reproduce and a screenshot, and say what you did not try. Fun, difficulty
 and sound are for a person to judge: say so instead of passing them.
