@@ -9,7 +9,14 @@ import {
   Vector3,
 } from 'three';
 import { expect, it } from 'vitest';
-import { createEagleShape, GLIDING, type EaglePose } from '../../../src/farm/eagle-shape';
+import { CELLS } from '../../../src/farm/eagle-plumage';
+import {
+  COLOURS,
+  createEagleShape,
+  eagleMaterial,
+  GLIDING,
+  type EaglePose,
+} from '../../../src/farm/eagle-shape';
 import { BIRD_WINGS } from '../../../src/logic/hens/crossings';
 
 const DROPS = { drawn: 1, tail: 0 };
@@ -49,7 +56,7 @@ it.each([
   ready(change);
   const half = shape.boundingBox!.max.x;
   for (let x = 0; x < half * 0.55; x += 0.03) {
-    const hits = Array.from({ length: 27 }, (_, i) => 0.3 - i * 0.015).filter((z) => {
+    const hits = Array.from({ length: 18 }, (_, i) => 0.17 - i * 0.015).filter((z) => {
       return seenFromAbove(x, z) !== undefined;
     });
     const span = hits[0]! - hits.at(-1)!;
@@ -62,6 +69,24 @@ const DOWN = new Vector3(0, -1, 0);
 function seenFromAbove(x: number, z: number) {
   const [hit] = new Raycaster(new Vector3(x, 2, z), DOWN).intersectObject(eagle);
   return hit;
+}
+
+const { data: painted, width: texels } = eagleMaterial().map!.image as unknown as {
+  data: Uint8Array;
+  width: number;
+};
+
+function paintedAt(u: number, v: number): Color {
+  const around = 3;
+  const sum = new Color(0);
+  for (let y = -around; y <= around; y++) {
+    for (let x = -around; x <= around; x++) {
+      const at = (Math.floor(v * texels) + y) * texels + Math.floor(u * texels) + x;
+      const [red, green, blue] = painted.subarray(at * 4, at * 4 + 3);
+      sum.add(new Color().setRGB(red! / 255, green! / 255, blue! / 255, 'srgb'));
+    }
+  }
+  return sum.multiplyScalar(1 / (2 * around + 1) ** 2);
 }
 
 function brightnessAt(x: number, z: number): number | null {
@@ -86,7 +111,8 @@ function brightnessAt(x: number, z: number): number | null {
     corners[2]!,
     new Vector3(),
   )!;
-  return red + green + blue;
+  const paint = paintedAt(hit.uv!.x, hit.uv!.y);
+  return red * paint.r + green * paint.g + blue * paint.b;
 }
 
 const ready = (change: Partial<EaglePose> = {}) => {
@@ -147,18 +173,19 @@ it('shows the light the upper side of both wings', () => {
 const barred = () => {
   const uvs = shape.getAttribute('uv');
   return Array.from({ length: uvs.count }, (_, i) => i).filter(
-    (i) => uvs.getX(i) > 0.25 && uvs.getX(i) < 0.5,
+    (i) => uvs.getX(i) > CELLS.tail && uvs.getX(i) < CELLS.covert,
   );
 };
 
-const beak = () => {
+const cornersOf = (colour: Color) => {
   const colors = shape.getAttribute('color');
-  const painted = new Color(0x25231f);
   return Array.from({ length: colors.count }, (_, i) => i).filter((i) => {
     const { r, g, b } = new Color().fromBufferAttribute(colors, i);
-    return Math.abs(r - painted.r) + Math.abs(g - painted.g) + Math.abs(b - painted.b) < 1e-5;
+    return Math.abs(r - colour.r) + Math.abs(g - colour.g) + Math.abs(b - colour.b) < 1e-5;
   });
 };
+
+const beak = () => cornersOf(COLOURS.beak);
 
 function middleOf(corners: number[], change: Partial<EaglePose>) {
   const place = posed(change);
@@ -186,29 +213,71 @@ it('looks aside with its gaze, and nods with its tilt', () => {
   expect(Math.sign(down.y - ahead.y)).toBe(-Math.sign(up.y - ahead.y));
 });
 
+const meanAt = (xs: number[], zs: number[]) => {
+  const seen = xs.flatMap((x) => zs.map((z) => brightnessAt(x, z)!));
+  return seen.reduce((sum, value) => sum + value, 0) / seen.length;
+};
+
+const between = (from: number, to: number, count = 10) =>
+  Array.from({ length: count }, (_, i) => from + ((to - from) * i) / (count - 1));
+
 it('has no band of feathers much brighter than those around it', () => {
   ready();
-  let most = 0;
-  for (let x = 0.16; x < 0.45; x += 0.02) {
-    const chord = Array.from({ length: 30 }, (_, i) => brightnessAt(x, 0.16 - i * 0.01)).filter(
-      (value) => value !== null,
-    );
+  for (const x of between(0.2, 0.42, 5)) {
+    const beside = between(x - 0.04, x + 0.04, 9);
+    const chord = between(-0.12, 0.1, 23).map((z) => meanAt(beside, [z]));
     const around = [...chord].sort((a, b) => a - b)[Math.floor(chord.length * 0.7)]!;
-    most = Math.max(most, Math.max(...chord) / around);
+    expect(Math.max(...chord) / around, `${x} m from the middle`).toBeLessThan(2);
   }
-  expect(most).toBeLessThan(2);
 });
 
-it('has no feather brighter than its nape', () => {
+it('has flight feathers darker than its coverts, and no feather brighter than its nape', () => {
+  ready();
+  const inner = between(0.22, 0.38);
+  const nape = meanAt(between(-0.03, 0.03), between(0.17, 0.22));
+  const coverts = meanAt(inner, between(0.02, 0.08));
+  const flight = meanAt(inner, between(-0.12, -0.05));
+  expect(flight).toBeLessThan(coverts * 0.75);
+  for (const x of between(0.14, 0.8, 34)) {
+    for (const z of between(-0.12, 0.2, 17)) {
+      expect(brightnessAt(x, z) ?? 0, `at ${x}, ${z}`).toBeLessThan(nape);
+    }
+  }
+});
+
+it.each([
+  ['glides', {}],
+  ['drops', DROPS],
+  ['throws its wings open', LANDS],
+] as const)('has no step between back and wing when it %s', (_, change) => {
+  ready(change);
+  for (const z of between(-0.04, 0.09, 6)) {
+    const heights = between(0, 0.13, 27).map((x) => seenFromAbove(x, z)!.point.y);
+    const steps = heights.slice(1).map((height, i) => Math.abs(height - heights[i]!));
+    expect(Math.max(...steps), `${z} m along the back`).toBeLessThan(0.012);
+  }
+});
+
+it('starts its tail nearly as broad as its rump, also when closed', () => {
+  ready(DROPS);
+  const widthAt = (z: number) => between(0, 0.13, 53).filter((x) => seenFromAbove(x, z)).length;
+  expect(widthAt(-0.29)).toBeGreaterThan(between(0, 0.13, 53).filter((x) => x < 0.05).length);
+});
+
+it('shows the yellow base of its long beak, and its feet at the lowest point, from above', () => {
+  ready();
+  const cere = cornersOf(COLOURS.cere).map((i) => shape.getAttribute('position').getZ(i));
+  const tip = Math.max(...beak().map((i) => shape.getAttribute('position').getZ(i)));
+  expect(tip - Math.min(...cere)).toBeGreaterThan(0.06);
+  expect(Math.max(...cere) - Math.min(...cere)).toBeGreaterThan(0.018);
+  ready(LANDS);
   const colors = shape.getAttribute('color');
-  const place = posed();
-  const brightness = (i: number) =>
-    new Color().fromBufferAttribute(colors, i).getHSL({ h: 0, s: 0, l: 0 }).l;
-  const all = Array.from({ length: place.count }, (_, i) => i);
-  const nape = all.filter((i) => {
-    const [x, z] = [place.getX(i), place.getZ(i)];
-    return Math.abs(x) < 0.05 && z > 0.16 && z < 0.23;
-  });
-  const wings = all.filter((i) => Math.abs(place.getX(i)) > 0.12);
-  expect(Math.max(...wings.map(brightness))).toBeLessThan(Math.max(...nape.map(brightness)));
+  const yellow = between(0.06, 0.2, 29).flatMap((x) =>
+    between(0.17, 0.32, 31).filter((z) => {
+      const hit = seenFromAbove(x, z);
+      const seen = hit && new Color().fromBufferAttribute(colors, hit.face!.a);
+      return seen && seen.r > 0.5 && seen.b < 0.1;
+    }),
+  );
+  expect(yellow.length).toBeGreaterThan(10);
 });

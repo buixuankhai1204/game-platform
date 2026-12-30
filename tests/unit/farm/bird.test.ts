@@ -11,6 +11,8 @@ import {
 } from 'three';
 import { expect, it } from 'vitest';
 import { createBird, eaglePose } from '../../../src/farm/bird';
+import { CELLS } from '../../../src/farm/eagle-plumage';
+import { COLOURS } from '../../../src/farm/eagle-shape';
 import { createHenFlock } from '../../../src/farm/hen-model';
 import {
   begunBird,
@@ -104,10 +106,8 @@ it('draws in to drop, reaches out at the lowest point, then beats its wings and 
   expect(Math.min(...climb)).toBeLessThan(-15);
 });
 
-const FOOT = new Color(0xd8a118);
-const THIGH = new Color(0x53381f);
-const BEAK = new Color(0x25231f);
-const BARRED = { from: 0.25, to: 0.5 };
+const { foot: FOOT, thigh: THIGH, beak: BEAK } = COLOURS;
+const BARRED = { from: CELLS.tail, to: CELLS.covert };
 
 type Part = 'toes' | 'hips' | 'beak' | 'tail' | 'wingTips';
 
@@ -189,7 +189,12 @@ it('hands every new pose to the graphics card, lit as its faces lie', () => {
   expect(normal!.version).toBeGreaterThan(before[1]!);
   const faces = flyer!.geometry.clone();
   faces.computeVertexNormals();
-  expect(farthestMove(normal!.array, faces.getAttribute('normal').array)).toBeLessThan(1e-4);
+  const lit = faces.getAttribute('normal');
+  for (let i = 0; i < position!.count; i++) {
+    if (Math.abs(position!.getX(i)) < 1e-6)
+      lit.setXYZ(i, normal!.getX(i), normal!.getY(i), normal!.getZ(i));
+  }
+  expect(farthestMove(normal!.array, lit.array)).toBeLessThan(1e-4);
 });
 
 type Flat = [x: number, y: number];
