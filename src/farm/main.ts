@@ -14,6 +14,7 @@ import {
   levelReached,
   soundAfter,
   startLoading,
+  takesPress,
   type GameEvent,
 } from '../logic/hens/game';
 import { marks, ringedHen, touchedHen } from '../logic/hens/picking';
@@ -135,7 +136,7 @@ function open(container: HTMLElement) {
     return;
   }
   const hud = createHud(element('hud'), loading, element('failed'), {
-    pause: () => dispatch({ type: 'pause' }),
+    pause: (time) => pauseOrGoOn(time),
     sound: () => toggleSound(),
   });
   let save = readSave(storage);
@@ -184,7 +185,9 @@ function open(container: HTMLElement) {
       change(part);
       if (part.sound) sounds.play('press');
     },
-    pressed: () => sounds.play('press'),
+    pressed(time) {
+      if (takesPress(game, time)) sounds.play('press');
+    },
   });
   let game = startLoading(save.level);
   let timer = NEW_TIMER;
@@ -251,10 +254,10 @@ function open(container: HTMLElement) {
       },
     );
   const seen = () => hens.map((hen) => asSeen(view, hen));
+  const pauseOrGoOn = (time: number) =>
+    dispatch(game.name === 'paused' ? { type: 'press', time } : { type: 'pause' });
   const input = createInput(container, {
-    pause(time) {
-      dispatch(game.name === 'paused' ? { type: 'press', time } : { type: 'pause' });
-    },
+    pause: pauseOrGoOn,
     escape(time) {
       const type = escapeMeans(game);
       if (type === 'home') goHome(time);

@@ -14,6 +14,7 @@ import { createSettings } from './settings';
 const CONTROLS = 'button, input, label';
 const UNCHOSEN = "[type='radio']:not(:checked)";
 const REACHED_BY_ARROWS = `:is(button, input):not(:disabled, ${UNCHOSEN})`;
+const WORKING_BUTTON = "button:not([aria-disabled='true'])";
 const NEAR_CONTROL_PX = 12;
 const STEPS: Record<string, number> = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 };
 const SIDEWAYS = ['ArrowLeft', 'ArrowRight'];
@@ -110,7 +111,7 @@ export function createMenus(root: HTMLElement, actions: MenuActions) {
     'click',
     (event) => {
       if (missesExactButton(event)) event.stopPropagation();
-      else if (within(event, 'button')) actions.pressed();
+      else if (within(event, WORKING_BUTTON)) actions.pressed(event.timeStamp / 1000);
       forgetFinger();
     },
     true,

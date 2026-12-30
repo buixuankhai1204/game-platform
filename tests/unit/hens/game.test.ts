@@ -6,6 +6,7 @@ import {
   soundAfter,
   startGame,
   startLoading,
+  takesPress,
   type Game,
   type Panel,
 } from '../../../src/logic/hens/game';
@@ -64,6 +65,11 @@ describe('a game', () => {
     expect(advance(over, { type: 'press', time: end })).toBe(over);
     expect(advance(over, { type: 'press', time: end + 0.49 })).toBe(over);
     expect(advance(over, { type: 'press', time: end + 0.5 })).toEqual(startGame(level));
+    expect([end, end + 0.49, end + 0.5].map((time) => takesPress(over, time))).toEqual([
+      false,
+      false,
+      true,
+    ]);
   });
 
   it('comes home once the farm has loaded', () => {

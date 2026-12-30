@@ -297,7 +297,16 @@
 
   #pause-card div {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 1fr 188px 1fr;
+    gap: 12px 8px;
+  }
+
+  #pause-card button:first-child {
+    grid-column: 1 / -1;
+  }
+
+  #menu #pause-card button {
+    padding: 0 14px;
   }
 
   #menu #result-card {
@@ -305,6 +314,12 @@
     right: max(112px, 50vw - 220px);
     padding: 2px 8px;
     border-width: 2px;
+  }
+}
+
+@media (min-aspect-ratio: 1/1) and (max-width: 600px) {
+  #menu #pause-card button {
+    padding: 0 6px;
   }
 }
 

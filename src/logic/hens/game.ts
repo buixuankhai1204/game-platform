@@ -54,6 +54,9 @@ export function escapeMeans(game: Game): 'back' | 'pause' | 'press' | 'home' {
   return game.name === 'won' || game.name === 'lost' ? 'home' : 'back';
 }
 
+export const takesPress = ({ endedAt }: Game, time: number) =>
+  endedAt === null || hasPassed(ROUND_OVER_WAIT_SECONDS, endedAt, time);
+
 const homeAt = (level: number): Game => ({ ...startGame(level), name: 'home' });
 
 export function advance(game: Game, event: GameEvent): Game {
@@ -82,9 +85,7 @@ export function advance(game: Game, event: GameEvent): Game {
   }
   if (event.type === 'pause') return game.name === 'playing' ? { ...game, name: 'paused' } : game;
   if (event.type === 'press' || event.type === 'home') {
-    const over =
-      game.endedAt !== null && hasPassed(ROUND_OVER_WAIT_SECONDS, game.endedAt, event.time);
-    if (!over) return game;
+    if (game.name === 'playing' || !takesPress(game, event.time)) return game;
     return event.type === 'home' ? homeAt(event.level) : startGame(levelReached(game));
   }
   if (event.type !== 'pick') return game;

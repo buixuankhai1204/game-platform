@@ -67,23 +67,28 @@
       #buttons .solid {
         fill: var(--cream);
       }
+      #pause.goes-on .bars,
+      #pause:not(.goes-on) .play,
       #sound[aria-pressed='true'] .cross,
       #sound[aria-pressed='false'] .waves {
         display: none;
       }
       #hint {
         width: max-content;
-        max-width: calc(100% - 48px);
-        margin: 3px auto 0;
-        padding: 4px 12px;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        border-radius: 14px;
-        background: var(--bar);
+        max-width: calc(100% - 24px);
+        margin: 2px auto 0;
+        padding: 3px 14px;
+        border-width: 2px;
+        border-radius: 16px;
         font-size: 15px;
         line-height: 1.3;
         text-align: center;
+      }
+      #hint span {
+        display: inline-block;
+      }
+      #hint span:first-child {
+        display: block;
       }
       @media not all and (max-aspect-ratio: 1/1) {
         #hud {
@@ -100,11 +105,33 @@
         #hint {
           grid-column: 2;
           place-self: center;
+          max-width: 100%;
           margin: 0;
-          padding: 0 4px;
-          background: none;
+          padding: 2px 10px;
           font-size: clamp(14px, 2.5vw, 16px);
           line-height: 1.15;
+        }
+      }
+      @media (min-aspect-ratio: 1/1) and (max-width: 600px) {
+        #bar {
+          padding: 0 2px 0 8px;
+        }
+        #hint {
+          padding: 2px 5px;
+        }
+      }
+      @media (min-width: 700px) and (min-height: 700px) {
+        #hint {
+          padding: 5px 20px;
+          font-size: 17px;
+          line-height: 1.3;
+        }
+      }
+      @media (min-width: 700px) and (min-height: 700px) and (min-aspect-ratio: 1/1) {
+        #hint {
+          grid-area: 2 / 1 / auto / -1;
+          margin-top: 8px;
+          font-size: 19px;
         }
       }
     </style>
@@ -115,7 +142,7 @@
       <p id="bar">
         <span id="count"></span><span id="clock"><span></span><span></span></span>
       </p>
-      <p id="hint">
+      <p id="hint" class="paper">
         <span>Pick every hen once</span>
         <span>WASD or arrows + space,</span>
         <span>or hold + tap</span>
@@ -123,7 +150,8 @@
       <div id="buttons">
         <button id="pause" type="button" aria-label="Pause">
           <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path class="solid" d="M4.5 4h4v16h-4zM15.5 4h4v16h-4z" />
+            <path class="solid bars" d="M4.5 4h4v16h-4zM15.5 4h4v16h-4z" />
+            <path class="solid play" d="M6.5 4v16L20 12z" />
           </svg>
         </button>
         <button id="sound" type="button" aria-label="Sound" aria-pressed="true">

@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
+  HUD_BAR_PX,
   PICK_GAP_SECONDS,
   ROUND_OVER_WAIT_SECONDS,
   SMALLEST_BUTTON_PX,
@@ -347,6 +348,7 @@ test('a new player sees the paper shrink to a single level', async ({ page }) =>
 
 type Hold = (x: number, y: number) => Promise<void>;
 
+const HINT_BELOW_BAR_PX = 12;
 const HELD_MS = 150;
 const INSIDE_PX = 0.5;
 
@@ -447,5 +449,52 @@ test('every button of the bar and the cards takes a held press on its edges', as
   await walkUpAndTap(page);
   await expectNamed(page, 'Lost');
   await expectEdgesTaken(page);
+  expect(problems).toEqual([]);
+});
+
+test('the first hint wears the look, beside the bar and never over the yard', async ({ page }) => {
+  const problems = watchForProblems(page);
+  await open(page);
+  const hint = page.locator('#hint');
+  await expect(hint).toHaveText(/Pick every hen once\s+WASD or arrows \+ space,\s+or hold \+ tap/);
+  for (const size of WINDOWS) {
+    await resize(page, size);
+    await expectWholeAndReadable(page, '#hint');
+    const paper = (await hint.boundingBox())!;
+    const { corners } = await state(page);
+    expect(paper.y).toBeLessThanOrEqual(HUD_BAR_PX + HINT_BELOW_BAR_PX);
+    expect(paper.y + paper.height).toBeLessThan(Math.min(...corners.map(({ y }) => y)));
+    const onBar = await page.locator('#bar span:visible, #buttons button').all();
+    for (const one of onBar) {
+      const box = (await one.boundingBox())!;
+      const beside = box.x + box.width <= paper.x || paper.x + paper.width <= box.x;
+      expect(beside || box.y + box.height <= paper.y, `hint at ${size.width}`).toBe(true);
+    }
+  }
+  expect(problems).toEqual([]);
+});
+
+test('nothing that gives the round up lies under Back of the settings', async ({ page }) => {
+  const problems = watchForProblems(page);
+  await open(page);
+  await page.keyboard.press('p');
+  await expect(button(page, 'Go on')).toBeVisible();
+  for (const size of WINDOWS) {
+    await resize(page, size);
+    const leaving = [];
+    for (const name of ['Start again', 'Home']) {
+      leaving.push((await button(page, name).boundingBox())!);
+    }
+    await button(page, 'Settings').press('Enter');
+    await settled(page);
+    const back = (await button(page, 'Back').boundingBox())!;
+    for (const { x, y, width, height } of leaving) {
+      const across = Math.min(x + width, back.x + back.width) - Math.max(x, back.x);
+      const down = Math.min(y + height, back.y + back.height) - Math.max(y, back.y);
+      expect(Math.min(across, down), `at ${size.width}`).toBeLessThanOrEqual(0);
+    }
+    await page.keyboard.press('Escape');
+    await expect(button(page, 'Settings')).toBeFocused();
+  }
   expect(problems).toEqual([]);
 });
