@@ -7,7 +7,8 @@
 | T1 | Open on a home screen | gameplay | scene | — | 1 | M | game-reviewer | #90 |
 | T2 | Make hens walk far and turn unforeseen | gameplay | logic | — | 1 | M | — | #91 |
 | T3 | Let the eagle stoop and scream | gameplay | logic | — | 1 | M | game-reviewer, asset-reviewer | #93 |
-| T5 | Compose a tune and farmyard sounds | gameplay | logic | — | 1 | M | — | #92 |
+| T13 | Write the tune's score and the farmyard sounds | gameplay | logic | — | 1 | M | — | #102 |
+| T5 | Render and play the tune and farmyard sounds | gameplay | logic | T13 | 2 | M | — | #92 |
 | T6 | Lead from pause and result back home | gameplay | scene | T1 | 2 | M | game-reviewer | #95 |
 | T4 | Build a real eagle | gameplay | scene | T3 | 2 | M | game-reviewer | #94 |
 | T7 | Keep volumes, tempers and their best times | gameplay | logic | T1 | 2 | S | — | #96 |
@@ -140,20 +141,17 @@ takes at most a second: split it by seed, count of hens and temper.
 - **Evidence:** `eagle-glides`, `eagle-drops`, `eagle-lowest`, `eagle-climbs`, `eagle-375`
 - **Out of scope:** its path and its cry; models from files
 
-## T5 - Compose a tune and farmyard sounds
+## T5 - Render and play the tune and farmyard sounds
 
-- **Goal:** the score of the tune, and two modules that render it and the farmyard sounds, not yet in the game.
-- **Requirements:** R15 (notes), R16 (which), R19 (cannot be made)
+- **Goal:** a player that renders the tune and the farmyard sounds of T13 and plays them, not yet in the game.
+- **Requirements:** R15 (loop), R19 (cannot be made)
 - **Flows:** D4
 - **Skill:** testing
-- **Files:** `src/logic/hens/tune.ts` (new), `src/farm/music.ts` (new), `src/farm/farmyard.ts` (new),
-  `tests/unit/hens/tune.test.ts` (new), `tests/unit/farm/music.test.ts` (new)
+- **Files:** `src/farm/music.ts` (new), `tests/unit/farm/music.test.ts` (new)
 - **Done when:**
-  - [ ] the tune is ours, about 30 seconds, and all its notes come from `tune.ts`; it copies no known melody
   - [ ] what rings past the end is mixed into the start, so the seam is silent of clicks
   - [ ] the implementer rendered the tune and the three farmyard loops in Chrome from a scratch page, and gives their
         length and loudness in the PR; T11 proves them in the game
-  - [ ] each light names its farmyard sounds as in "Sound"
   - [ ] a player that starts, stops, changes loudness and light is given its audio context, and stays silent
         without an error when the browser refuses
 - **Verify:** `npm run check`
@@ -281,4 +279,24 @@ takes at most a second: split it by seed, count of hens and temper.
   `credits-375`, `paused-375`, `won-375`, `lost-desktop`
 - **Out of scope:** new menus or settings
 
+## T13 - Write the tune's score and the farmyard sounds
+
+- **Goal:** the notes of the tune, and the three farmyard loops by light, as data a player can render.
+- **Requirements:** R15 (notes), R16 (which)
+- **Flows:** D4
+- **Skill:** testing
+- **Files:** `src/logic/hens/tune.ts` (new), `src/farm/farmyard.ts` (new), `tests/unit/hens/tune.test.ts` (new),
+  `tests/unit/farm/farmyard.test.ts` (new)
+- **Done when:**
+  - [ ] the tune is ours, about 30 seconds, and all its notes come from `tune.ts`; it copies no known melody
+  - [ ] each light names its farmyard sounds as in "Sound"
+- **Verify:** `npm run check`
+- **Evidence:** none (sound; the user hears it on the epic PR)
+- **Out of scope:** rendering and playing, which T5 does
+
 ## Change log
+
+- 2026-12-30: T5 passed 400 lines and was split. T13 holds the score and the farmyard sounds, T5 the player. No
+  requirement changed.
+- 2026-12-30: T1 has 632 changed lines, 332 of them tests, and was taken whole: half of it would still pass 400, and
+  T6 and T7 wait for it. It adds `src/farm/menu/parts.ts` and changes a line of `src/farm/hud.ts`, both unlisted.
