@@ -19,7 +19,9 @@ stateDiagram-v2
     Loading --> Unsupported: no WebGL 2
     Loading --> LoadFailed: a picture is missing
     LoadFailed --> Loading: tap or space
-    Loading --> Playing: ready, level reached before
+    Loading --> Home: ready
+    Home --> Home: open or close levels, settings, how to play, credits
+    Home --> Playing: play, or a level chosen
     Playing --> Paused: P, pause button, tab hidden
     Paused --> Playing: P, space, tap
     Paused --> Playing: start from level 1
