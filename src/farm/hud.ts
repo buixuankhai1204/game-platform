@@ -1,4 +1,5 @@
 import type { Game } from '../logic/hens/game';
+import { isDoublePress, type Press } from '../logic/hens/presses';
 import { timeText } from '../logic/hens/timing';
 
 export interface Clock {
@@ -17,11 +18,12 @@ const STILL_TAP_PX = 6;
 const byFinger = (event: PointerEvent) =>
   event.pointerType === 'touch' || event.pointerType === 'pen';
 
-function onPress(button: HTMLButtonElement, act: () => void) {
+function onPress(button: HTMLButtonElement, act: (press: Press) => void) {
   let began: PointerEvent | undefined;
-  const press = () => {
+  const press = ({ clientX, clientY, detail, type, timeStamp }: MouseEvent) => {
+    const byKey = type === 'click' && detail === 0;
     button.blur();
-    act();
+    act({ at: byKey ? null : { x: clientX, y: clientY }, time: timeStamp / 1000 });
   };
   button.addEventListener('mousedown', (event) => {
     event.preventDefault();
@@ -35,10 +37,10 @@ function onPress(button: HTMLButtonElement, act: () => void) {
     const still =
       began?.pointerId === event.pointerId &&
       Math.hypot(event.clientX - began.clientX, event.clientY - began.clientY) <= STILL_TAP_PX;
-    if (byFinger(event) && ((across && down) || still)) press();
+    if (byFinger(event) && ((across && down) || still)) press(event);
   });
   button.addEventListener('click', (event) => {
-    if (!byFinger(event as PointerEvent)) press();
+    if (!byFinger(event as PointerEvent)) press(event);
   });
 }
 
@@ -46,12 +48,17 @@ export function createHud(
   root: HTMLElement,
   loading: HTMLElement,
   failed: HTMLElement,
-  buttons: { pause(): void; sound(): void },
+  buttons: { pause(time: number): void; sound(): void },
 ) {
   const pause = root.querySelector<HTMLButtonElement>('#pause')!;
-  onPress(pause, buttons.pause);
+  let lastPause: Press | null = null;
+  onPress(pause, (press) => {
+    if (lastPause && isDoublePress(lastPause, press)) return;
+    lastPause = press;
+    buttons.pause(press.time);
+  });
   const sound = root.querySelector<HTMLButtonElement>('#sound')!;
-  onPress(sound, buttons.sound);
+  onPress(sound, () => buttons.sound());
   const [count, time, best] = root.querySelectorAll('#count, #clock span');
   const hint = root.querySelector<HTMLElement>('#hint')!;
   const meter = loading.querySelector('progress')!;
@@ -72,6 +79,8 @@ export function createHud(
       const isPlaying = game.name === 'playing';
       if (isPlaying && !wasPlaying) for (const button of [sound, pause]) button.blur();
       wasPlaying = isPlaying;
+      const isPaused = String(game.name === 'paused');
+      if (pause.ariaPressed !== isPaused) pause.ariaPressed = isPaused;
       const isOver = game.name === 'won' || game.name === 'lost';
       pause.style.visibility = isOver ? 'hidden' : '';
       hint.hidden = !(isPlaying && game.level === 1 && untouched);

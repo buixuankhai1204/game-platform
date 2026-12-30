@@ -365,3 +365,49 @@ test('a button that sinks under the finger still takes a press on its very edge'
   await pressEdge('Home', 1);
   await expectNamed(page, 'Home');
 });
+
+test('the first hint wears the look, beside the bar and never over the yard', async ({ page }) => {
+  const problems = watchForProblems(page);
+  await open(page);
+  const hint = page.locator('#hint');
+  await expect(hint).toHaveText(/Pick every hen once\s+WASD or arrows \+ space,\s+or hold \+ tap/);
+  for (const size of WINDOWS) {
+    await resize(page, size);
+    await expectWholeAndReadable(page, '#hint');
+    const paper = (await hint.boundingBox())!;
+    const { corners } = await state(page);
+    expect(paper.y + paper.height).toBeLessThan(Math.min(...corners.map(({ y }) => y)));
+    const onBar = await page.locator('#bar span:visible, #buttons button').all();
+    for (const one of onBar) {
+      const box = (await one.boundingBox())!;
+      const beside = box.x + box.width <= paper.x || paper.x + paper.width <= box.x;
+      expect(beside || box.y + box.height <= paper.y, `hint at ${size.width}`).toBe(true);
+    }
+  }
+  expect(problems).toEqual([]);
+});
+
+test('nothing that gives the round up lies under Back of the settings', async ({ page }) => {
+  const problems = watchForProblems(page);
+  await open(page);
+  await page.keyboard.press('p');
+  await expect(button(page, 'Go on')).toBeVisible();
+  for (const size of WINDOWS) {
+    await resize(page, size);
+    const leaving = [];
+    for (const name of ['Start again', 'Home']) {
+      leaving.push((await button(page, name).boundingBox())!);
+    }
+    await button(page, 'Settings').press('Enter');
+    await settled(page);
+    const back = (await button(page, 'Back').boundingBox())!;
+    for (const { x, y, width, height } of leaving) {
+      const across = Math.min(x + width, back.x + back.width) - Math.max(x, back.x);
+      const down = Math.min(y + height, back.y + back.height) - Math.max(y, back.y);
+      expect(Math.min(across, down), `at ${size.width}`).toBeLessThanOrEqual(0);
+    }
+    await page.keyboard.press('Escape');
+    await expect(button(page, 'Settings')).toBeFocused();
+  }
+  expect(problems).toEqual([]);
+});

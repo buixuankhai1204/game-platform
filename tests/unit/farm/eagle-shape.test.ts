@@ -144,6 +144,48 @@ it('shows the light the upper side of both wings', () => {
   }
 });
 
+const barred = () => {
+  const uvs = shape.getAttribute('uv');
+  return Array.from({ length: uvs.count }, (_, i) => i).filter(
+    (i) => uvs.getX(i) > 0.25 && uvs.getX(i) < 0.5,
+  );
+};
+
+const beak = () => {
+  const colors = shape.getAttribute('color');
+  const painted = new Color(0x25231f);
+  return Array.from({ length: colors.count }, (_, i) => i).filter((i) => {
+    const { r, g, b } = new Color().fromBufferAttribute(colors, i);
+    return Math.abs(r - painted.r) + Math.abs(g - painted.g) + Math.abs(b - painted.b) < 1e-5;
+  });
+};
+
+function middleOf(corners: number[], change: Partial<EaglePose>) {
+  const place = posed(change);
+  const sum = new Vector3();
+  for (const i of corners) sum.add(new Vector3().fromBufferAttribute(place, i));
+  return sum.divideScalar(corners.length);
+}
+
+it('spreads the barred feathers of its tail wide to land, and closes them to drop', () => {
+  const width = (change: Partial<EaglePose>) => {
+    const place = posed(change);
+    const across = barred().map((i) => place.getX(i));
+    return Math.max(...across) - Math.min(...across);
+  };
+  expect(width(LANDS)).toBeGreaterThan(width(DROPS) * 2);
+});
+
+it('looks aside with its gaze, and nods with its tilt', () => {
+  const ahead = middleOf(beak(), {});
+  const [right, left] = [middleOf(beak(), { gaze: 20 }), middleOf(beak(), { gaze: -20 })];
+  expect(Math.abs(right.x - left.x)).toBeGreaterThan(0.04);
+  expect(Math.sign(right.x - ahead.x)).toBe(-Math.sign(left.x - ahead.x));
+  const [down, up] = [middleOf(beak(), { tilt: -28 }), middleOf(beak(), { tilt: 26 })];
+  expect(Math.abs(down.y - up.y)).toBeGreaterThan(0.03);
+  expect(Math.sign(down.y - ahead.y)).toBe(-Math.sign(up.y - ahead.y));
+});
+
 it('has no band of feathers much brighter than those around it', () => {
   ready();
   let most = 0;

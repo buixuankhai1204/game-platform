@@ -3,7 +3,6 @@ import { PICK_GAP_SECONDS, REACH, SMALLEST_BUTTON_PX } from '../../../src/logic/
 import { SAVE_KEY } from '../../../src/logic/hens/save';
 import { watchForProblems } from '../support';
 import {
-  evidence,
   frames,
   hideTab,
   loaded,
@@ -61,13 +60,12 @@ test('P, the button and a hidden tab freeze everything until P, a tap or space',
 }) => {
   test.slow();
   const problems = watchForProblems(page);
-  await open(page, process.env.EVIDENCE_DIR ? 'full' : 'lighter');
+  await open(page);
   await walkUpAndTap(page);
   await page.keyboard.down('ArrowLeft');
   await page.keyboard.press('p');
   const hopping = await expectFrozen(page);
   expect(Math.max(...hopping.places.map(({ lift }) => lift))).toBeGreaterThan(0);
-  await evidence(page, 'paused-375');
   await page.waitForTimeout(PICK_GAP_SECONDS * 1000);
   await page.keyboard.press('p');
   await expectSameAfterResume(page, hopping);
