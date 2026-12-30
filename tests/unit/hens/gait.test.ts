@@ -14,6 +14,7 @@ import {
 } from '../../../src/logic/hens/gait';
 import { PICKED_LOOKS_ALIKE_WITHIN_SECONDS } from '../../../src/logic/hens/rules';
 import type { Spot } from '../../../src/logic/hens/steering';
+import type { Temper } from '../../../src/logic/hens/tempers';
 
 describe('gait', () => {
   it.each([HEN_STRIDE, FARMER_STRIDE])('a planted foot stays on its spot', (stride) => {
@@ -224,5 +225,77 @@ describe('a frightened hen as drawn', () => {
     expect(once).toBeLessThan(0.5);
     expect(soon).toBeCloseTo(Math.PI / 2);
     expect(turned(true)).toEqual([0, 0]);
+  });
+});
+
+const LONG_SPELL_SECONDS = 0.5;
+const WANDERED_SECONDS = 60;
+const LOOKS_PER_SECOND = 30;
+
+function offHerPath(temper: Temper, rate: number, seed: number) {
+  const random = chances(seed);
+  let hens = startingFlock(30, random);
+  let drawn = hens.map((hen) => drawnHen(undefined, hen, 0));
+  let seen = hens;
+  const spells = hens.map(() => 0);
+  let walking = 0;
+  let off = 0;
+  let longSpells = 0;
+  for (let frame = 1; frame <= WANDERED_SECONDS * rate; frame++) {
+    hens = stepFlock(hens, { x: 0, z: 0 }, 1 / rate, random, temper);
+    drawn = hens.map((hen, at) => drawnHen(drawn[at], hen, 1 / rate));
+    if (frame % (rate / LOOKS_PER_SECOND) !== 0) continue;
+    for (const [at, hen] of hens.entries()) {
+      const last = seen[at]!;
+      const walks = hen.mode === 'walk' && apart(hen, last) * LOOKS_PER_SECOND > 0.25;
+      const way = Math.atan2(hen.x - last.x, hen.z - last.z);
+      const astray = walks && Math.cos(drawn[at]!.heading - way) < Math.SQRT1_2;
+      if (walks) walking++;
+      if (astray) off++;
+      spells[at] = astray ? spells[at]! + 1 : 0;
+      if (spells[at] === LONG_SPELL_SECONDS * LOOKS_PER_SECOND + 1) longSpells++;
+    }
+    seen = hens;
+  }
+  return { share: off / walking, longSpells };
+}
+
+describe('a wandering hen as drawn', () => {
+  it('follows her path though she turns again before she has settled', () => {
+    const degrees = (time: number) => {
+      if (time < 0.5) return 0;
+      return time < 0.7 ? 90 : 180 + (Math.floor((time - 0.7) / 0.2) % 2 ? 30 : -30);
+    };
+    let at = { x: 0, z: 0, heading: 0, mode: 'walk' as const };
+    let hen = drawnHen(undefined, at, 0);
+    for (let time = 0; time < 2; time += 1 / 60) {
+      const heading = (degrees(time) * Math.PI) / 180;
+      const x = at.x + Math.sin(heading) * (1.6 / 60);
+      at = { x, z: at.z + Math.cos(heading) * (1.6 / 60), heading, mode: 'walk' };
+      hen = drawnHen(hen, at, 1 / 60);
+      if (time > 1.1) expect(Math.cos(hen.heading)).toBeLessThan(-0.8);
+    }
+  });
+
+  it('keeps her aim when no way is free, though she still slows down from a run', () => {
+    const run = { x: 0, heading: 0, mode: 'walk' as const, fright: { blocked: false } };
+    let hen = drawnHen(undefined, { ...run, z: 0 }, 0);
+    for (let frame = 1; frame <= 30; frame++) {
+      hen = drawnHen(hen, { ...run, z: frame * (2.6 / 60) }, 1 / 60);
+    }
+    hen = drawnHen(hen, { ...run, z: hen.z, heading: Math.PI / 2 }, 1 / 60);
+    const stopped = { ...run, z: hen.z, fright: { blocked: true } };
+    for (let frame = 1; frame <= 12; frame++) hen = drawnHen(hen, stopped, 1 / 60);
+    expect(hen.heading).toBeCloseTo(Math.PI / 2);
+  });
+
+  it.each(
+    (['lively', 'wild'] as const).flatMap((temper) =>
+      [30, 60, 120].flatMap((rate) => [1, 2].map((seed) => [temper, rate, seed] as const)),
+    ),
+  )('faces where she walks: 30 %s hens, %i frames per second, seed %i', (temper, rate, seed) => {
+    const { share, longSpells } = offHerPath(temper, rate, seed);
+    expect(share).toBeLessThan(0.08);
+    expect(longSpells).toBeLessThanOrEqual(3);
   });
 });

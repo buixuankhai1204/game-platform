@@ -1,4 +1,5 @@
 import importlib.util
+import random
 import struct
 import tempfile
 import unittest
@@ -23,7 +24,7 @@ class MakeSounds(unittest.TestCase):
                     samples = make()
                     path = Path(folder) / f"{name}.wav"
                     sounds.write(path, samples)
-                    self.assertLess(path.stat().st_size, 60_000 if name == "bird" else 40_000)
+                    self.assertLess(path.stat().st_size, 60_000 if name in ("bird", "stone") else 40_000)
                     self.assertTrue(0.5 < max(abs(s) for s in samples) < 0.8)
                     self.assertLess(abs(samples[0]), 0.01)
                     self.assertLess(abs(samples[-1]), 0.01)
@@ -37,6 +38,19 @@ class MakeSounds(unittest.TestCase):
                 made = [round(s * 32767) for s in make()]
                 self.assertEqual(len(kept), len(made))
                 self.assertLessEqual(max(abs(a - b) for a, b in zip(kept, made)), 1)
+
+    def test_a_stone_thuds_as_before_and_then_alarms_the_hens_for_a_second(self):
+        samples = sounds.stone()
+        thud = sounds.thud(0.26, random.Random(4))
+        top = max(abs(s) for s in thud)
+        for made, alone in zip(samples[:int(0.2 * sounds.RATE)], thud):
+            self.assertAlmostEqual(made, 0.7 * alone / top, places=6)
+        tenth = sounds.RATE // 10
+        alarm = samples[2 * tenth:]
+        self.assertGreater(len(alarm), sounds.RATE)
+        for start in range(0, sounds.RATE, tenth):
+            loudness = sum(abs(s) for s in alarm[start:start + tenth]) / tenth
+            self.assertGreater(loudness, 0.03, start / sounds.RATE)
 
     def test_a_gust_swells_and_fades(self):
         samples = sounds.gust()
