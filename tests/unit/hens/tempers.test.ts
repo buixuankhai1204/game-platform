@@ -160,17 +160,41 @@ describe.each(['lively', 'wild'] as const)('a %s hen', (temper) => {
 
   it.each([
     ['her walk is over', { left: 3.7 }],
-    ['she is hungry', { left: 10, due: 3.7 }],
+    ['she is hungry', { left: 10, due: 3.71 }],
   ])('ends a stretch with turns in the same place at any frame rate, when %s', (_, until) => {
     for (const seed of SEEDS) {
       const hen = lone({ ...until, kind: 'dawdler' });
       const runs = [4, 30, 120].map((rate) => stretch(hen, rate, seed));
       for (const { end, turns } of runs) {
         expect(apart(end, runs[0]!.end)).toBeLessThan(0.05);
+        expect(end.walked).toBeCloseTo(runs[0]!.end.walked, 4);
         expect(end.mode).toBe('peck');
         expect(turns).toBeGreaterThanOrEqual(2);
       }
     }
+  });
+
+  it('sets out where she has room, not into the fence beside her', () => {
+    let looks = 0;
+    const fenceThenYard = () => (looks++ % 2 === 0 ? 0.25 : 0.75);
+    const beside = lone({ x: 4, mode: 'stand', left: 0.01 });
+    const [hen] = stepFlock([beside], FARMER_START, 1 / RATE, fenceThenYard, temper);
+    expect(hen!.mode).toBe('walk');
+    expect(Math.sin(hen!.heading)).toBeCloseTo(-1);
+  });
+
+  it('stops for less time than a calm one', () => {
+    const stopFor = (of: Temper) =>
+      stepFlock([lone({ left: 0.01 })], FAR_CORNER, 1 / RATE, () => 0.5, of)[0]!;
+    expect(stopFor(temper).mode).toBe('peck');
+    expect(stopFor(temper).left).toBeLessThan(0.7 * stopFor('calm').left);
+  });
+
+  it('puts off a turn while another hen is too close', () => {
+    const leaving = { heading: Math.PI / 2, held: 1 / 60, pace: 1, turnIn: 0.01 };
+    const hens = [lone(leaving), lone({ id: 1, x: -0.6, mode: 'peck' })];
+    const [hen] = stepFlock(hens, FAR_CORNER, 1 / RATE, () => 0.9, temper);
+    expect(hen!.heading).toBeCloseTo(Math.PI / 2);
   });
 
   it('walks as a calm one from the moment the flock is calm', () => {
