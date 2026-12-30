@@ -1,0 +1,284 @@
+# Tasks: Home, Settings and Wilder Hens
+
+`scripts/epic-state.py` reads this table: keep its columns.
+
+| ID | Title | Area | Kind | Depends on | Wave | Size | Reviewers | Issue |
+|---|---|---|---|---|---|---|---|---|
+| T1 | Open on a home screen | gameplay | scene | — | 1 | M | game-reviewer | |
+| T2 | Make hens walk far and turn unforeseen | gameplay | logic | — | 1 | M | — | |
+| T3 | Let the eagle stoop and scream | gameplay | logic | — | 1 | M | game-reviewer, asset-reviewer | |
+| T5 | Compose a tune and farmyard sounds | gameplay | logic | — | 1 | M | — | |
+| T6 | Lead from pause and result back home | gameplay | scene | T1 | 2 | M | game-reviewer | |
+| T4 | Build a real eagle | gameplay | scene | T3 | 2 | M | game-reviewer | |
+| T7 | Keep volumes, tempers and their best times | gameplay | logic | T1 | 2 | S | — | |
+| T8 | Set music, sounds and hens | gameplay | scene | T6, T2, T7 | 3 | M | game-reviewer | |
+| T9 | Let a stone upset the whole yard | gameplay | logic | T6, T2, T3 | 3 | M | game-reviewer, asset-reviewer | |
+| T10 | Choose a level, learn to play, name the makers | gameplay | scene | T6, T7 | 3 | M | game-reviewer | |
+| T11 | Play music and farmyard | gameplay | scene | T5, T8, T9 | 4 | M | game-reviewer, asset-reviewer | |
+| T12 | Give every menu its look | gameplay | scene | T10, T11 | 5 | M | game-reviewer | |
+
+Kinds: `logic`, `scene`, `level`, `asset`, `tooling`, `docs`. `verifier` and `code-reviewer` always run.
+
+T1 is the first that can be played: the page opens on a plain home screen that starts a round.
+`src/farm/main.ts` changes only in T1, T6, T8 and T11, one wave after another. T1 makes a file for every panel,
+so that T8 and T10 fill theirs side by side. `flock.ts` and `rules.ts` change in T2, then T9. Each sound file is
+made by the task it belongs to: `scripts/make-sounds.py` changes in T3, T9 and T11.
+
+For "three" under Skill, read `.claude/skills/three/SKILL.md`. Browser tests of the game live in
+`tests/e2e/farm/`, sharing `support.ts`; those that judge no pixels skip drawing. A simulation in a unit test
+takes at most a second: split it by seed, count of hens and temper.
+
+## T1 - Open on a home screen
+
+- **Goal:** the page opens on a home screen that starts a round, with a panel behind each other button.
+- **Requirements:** R1, R2, R7 (home)
+- **Flows:** D1
+- **Skill:** three
+- **Files:** `src/logic/hens/game.ts`, `src/farm/main.ts`, `src/farm/input.ts`, `index.html`, `src/farm/menu/` (new:
+  `menus.ts`, `menu.css`, `home.ts`, and `settings.ts`, `levels.ts`, `how-to.ts`, `credits.ts` of a few lines each,
+  title and "Back" only), `docs/scenes.md`, `tests/unit/hens/game.test.ts`, `tests/e2e/farm/home.spec.ts` (new),
+  `tests/e2e/farm/support.ts`, `loading.spec.ts`, `levels.spec.ts`, `sound.spec.ts`, `pause.spec.ts`,
+  `timer.spec.ts`, `child.spec.ts`, `leaves-and-wings.spec.ts`
+- **Done when:**
+  - [ ] the arrows of design.md from Loading to Home, within Home and from Home to Playing are in `docs/scenes.md`,
+        and unit tests cover each
+  - [ ] the agreements about `Game` and `menus.ts` under "Logic and state" hold for `play`, `open`, `back`, `change`
+        and `pressed`; `change` keeps what it is given with today's `changeSave`
+  - [ ] home shows wandering hens, a still timer and no surprise; "Play" starts a round and nothing else
+  - [ ] a tap, P or Space beside an open panel does nothing; "Back" and Escape close it
+  - [ ] the pause panel and "Start from level 1" work as before
+  - [ ] the browser tests of before pass, getting past home in the shared `loaded` helper
+  - [ ] the picture tests that wait for "Playing" by themselves (in the child and leaves-and-wings specs) get past home
+        too, tried once with `EVIDENCE_DIR`
+  - [ ] tests that compare the whole kept save (in the sound, pause and timer specs) ask only for the values they are
+        about, so that T7 can add more
+- **Verify:** `npm run check`, `npm run test:e2e`
+- **Evidence:** none (plain here; drawn by T12)
+- **Out of scope:** the pause and result cards, what the panels hold, the final look, arrow keys between buttons
+
+## T6 - Lead from pause and result back home
+
+- **Goal:** pause and result are cards with buttons, and every screen leads home, by keys alone too.
+- **Requirements:** R4 (start again), R5, R6, R7 (pause), R8, R9 (menus)
+- **Flows:** D2
+- **Skill:** three
+- **Files:** `src/logic/hens/game.ts`, `src/farm/main.ts`, `src/farm/hud.ts`, `src/farm/input.ts`, `index.html`,
+  `src/farm/menu/menus.ts`, `src/farm/menu/menu.css`, `src/farm/menu/cards.ts` (new), `docs/scenes.md`,
+  `tests/unit/hens/game.test.ts`, `tests/e2e/farm/cards.spec.ts` (new), `tests/e2e/farm/support.ts`, and the specs that press "Start from
+  level 1": `grass`, `night`, `pause`, `scatter`, `sound`, `surprises`, `timer`, `walk`
+- **Done when:**
+  - [ ] the whole diagram of design.md is in `docs/scenes.md`, and unit tests cover each of its arrows
+  - [ ] both cards have their buttons; Space and a tap beside them do what they did
+  - [ ] "Start again" starts the same level and never changes the level kept
+  - [ ] Escape does what R8 says on each screen
+  - [ ] arrows and Tab reach every button, Enter and Space press it, and the focus is seen
+  - [ ] the specs that used "Start from level 1" for a new round press "Start again" through one shared helper; the
+        two that went from level 3 to level 1 change: the night test wins level 3 and finds day on level 4, and the
+        older-tab test finds the kept level still 3 after "Start again"
+- **Verify:** `npm run check`, `npm run test:e2e`
+- **Evidence:** none (plain here; drawn by T12)
+- **Out of scope:** what the panels hold, the final look, sounds
+
+## T2 - Make hens walk far and turn unforeseen
+
+- **Goal:** `stepFlock` takes a temper, and lively and wild hens walk further and turn on the way.
+- **Requirements:** R20, R21, R22, R23, R26 (wandering)
+- **Flows:** D5
+- **Skill:** testing
+- **Files:** `src/logic/hens/tempers.ts` (new), `src/logic/hens/flock.ts`, `src/logic/hens/kinds.ts`,
+  `src/logic/hens/rules.ts`, `tests/unit/hens/tempers.test.ts` (new)
+- **Done when:**
+  - [ ] `tempers.ts` holds the calm, lively and wild rows of the table in D5 and the type `Temper`
+  - [ ] without a temper, or calm, the flock moves exactly as before; `flock.test.ts` passes unchanged
+  - [ ] walks and guesses reach the numbers of R20 and R21
+  - [ ] 6, 15 and 30 hens of each temper stay fenced, apart, under 2 metres per second and pecking
+  - [ ] a stretch cut 4, 30 and 120 times per second ends within 0.05 metres, turns included
+- **Verify:** `npm run check`
+- **Evidence:** none (no player sees it before T8)
+- **Out of scope:** choosing a temper, stones, uneasy hens
+
+## T3 - Let the eagle stoop and scream
+
+- **Goal:** the bird of today flies the new path, down over a hen and up again, with an eagle's cry.
+- **Requirements:** R27, R28 (path)
+- **Flows:** D7
+- **Skill:** three
+- **Files:** `src/logic/hens/crossings.ts`, `src/farm/bird.ts` (its height over the ground only),
+  `tests/unit/hens/crossings.test.ts`, `tests/unit/farm/bird.test.ts`, `tests/unit/farm/crossings.test.ts`,
+  `tests/e2e/farm/gusts.spec.ts`, `scripts/make-sounds.py`, `public/assets/audio/bird.wav`,
+  `tests/scripts/test_make_sounds.py`
+- **Done when:**
+  - [ ] in 200 flights, also over hens in corners and along the fence, height, speed, the lowest point and the
+        distance from trees are those of R27 and R28
+  - [ ] place and scares are the same however time is cut, and scares still reach 2 metres round the point below
+  - [ ] one function says how far along its flight the eagle is, 0 to 1, with the lowest point named
+  - [ ] the soft spot of the lighter picture stays on the ground below it
+  - [ ] the gust flies as before
+  - [ ] the scream falls in pitch, stays the shrillest sound, and is followed by one low wing beat; the file is what
+        the script makes and within the Assets table
+- **Verify:** `npm run check`, `npm run test:e2e`
+- **Evidence:** none (drawn by T4)
+- **Out of scope:** the eagle's shape and poses
+
+## T4 - Build a real eagle
+
+- **Goal:** what stoops over the yard looks and moves like a golden eagle.
+- **Requirements:** R28 (size), R29, R30, R31 (shaders)
+- **Flows:** D7
+- **Skill:** three
+- **Files:** `src/farm/bird.ts`, `src/farm/eagle-shape.ts` (new), `src/logic/hens/crossings.ts` (`BIRD_WINGS`),
+  `tests/unit/farm/bird.test.ts`, `tests/e2e/farm/leaves-and-wings.spec.ts`
+- **Done when:**
+  - [ ] shape and colours follow the row "Eagle" of the Look table: no bright stripes, no round toy head, no
+        gaps between feathers inside the wing
+  - [ ] the four poses of the table in D7 follow one another smoothly, wings, tail, feet and tilt
+  - [ ] it is 1.8 metres wide, covers no hen longer than R28 allows, has at most 8,000 triangles
+  - [ ] its shadow has its shape in the full picture; no shader is built during play
+  - [ ] the implementer looked at numbered pictures 0.1 seconds apart at 375 by 667 and 1440 by 900 beside
+        pictures of the old bird, and says in the PR what still looks false
+- **Verify:** `npm run check`, `npm run test:e2e`
+- **Evidence:** `eagle-glides`, `eagle-drops`, `eagle-lowest`, `eagle-climbs`, `eagle-375`
+- **Out of scope:** its path and its cry; models from files
+
+## T5 - Compose a tune and farmyard sounds
+
+- **Goal:** the score of the tune, and two modules that render it and the farmyard sounds, not yet in the game.
+- **Requirements:** R15 (notes), R16 (which), R19 (cannot be made)
+- **Flows:** D4
+- **Skill:** testing
+- **Files:** `src/logic/hens/tune.ts` (new), `src/farm/music.ts` (new), `src/farm/farmyard.ts` (new),
+  `tests/unit/hens/tune.test.ts` (new), `tests/unit/farm/music.test.ts` (new)
+- **Done when:**
+  - [ ] the tune is ours, about 30 seconds, and all its notes come from `tune.ts`; it copies no known melody
+  - [ ] what rings past the end is mixed into the start, so the seam is silent of clicks
+  - [ ] the implementer rendered the tune and the three farmyard loops in Chrome from a scratch page, and gives their
+        length and loudness in the PR; T11 proves them in the game
+  - [ ] each light names its farmyard sounds as in "Sound"
+  - [ ] a player that starts, stops, changes loudness and light is given its audio context, and stays silent
+        without an error when the browser refuses
+- **Verify:** `npm run check`
+- **Evidence:** none (sound; the user hears it on the epic PR)
+- **Out of scope:** `main.ts`, `sound.ts`, settings
+
+## T7 - Keep volumes, tempers and their best times
+
+- **Goal:** the save holds every setting and the best times of each temper.
+- **Requirements:** R12 (kept), R13, R14
+- **Flows:** D3
+- **Skill:** none
+- **Files:** `src/logic/hens/save.ts`, `tests/unit/hens/save.test.ts`
+- **Done when:**
+  - [ ] the agreements about `Save` under "Logic and state" hold; a win without a temper counts as calm, so that
+        `main.ts` still compiles and behaves as before
+  - [ ] a save of the version before gives its level, its bests as calm ones, its sound, and defaults for the rest
+  - [ ] each value broken alone falls back alone; a volume of 11, -1 or 2.5 is broken
+  - [ ] two tabs that win with different tempers lose neither best
+- **Verify:** `npm run check`, `npm run test:e2e`
+- **Evidence:** none (nothing to see)
+- **Out of scope:** showing or changing settings
+
+## T8 - Set music, sounds and hens
+
+- **Goal:** the settings panel works, and the next round has the hens that were chosen.
+- **Requirements:** R9 (settings), R11, R12, R14 (used)
+- **Flows:** D3
+- **Skill:** three
+- **Files:** `src/farm/menu/settings.ts`, `src/farm/menu/settings.css` (new), `src/farm/main.ts`,
+  `tests/e2e/farm/settings.spec.ts` (new), `tests/e2e/farm/support.ts`
+- **Done when:**
+  - [ ] two sliders, the sound switch and the three tempers with a line each, by keys and by touch
+  - [ ] changes are kept at once and are there after a reload
+  - [ ] a new round takes the chosen temper; a paused round keeps its own, and the panel says so
+  - [ ] a win counts for the temper of the round, and the bar shows the best of that temper
+  - [ ] `open` in `support.ts` adds calm hens to the save a test has put in place, if it names none, through a helper
+        that specs which load the page themselves can call too; the state holds `hensAre`
+  - [ ] hens behind the home screen take the chosen temper at once
+- **Verify:** `npm run check`, `npm run test:e2e`
+- **Evidence:** none (drawn by T12)
+- **Out of scope:** hearing the volumes, which T11 adds; the final look
+
+## T9 - Let a stone upset the whole yard
+
+- **Goal:** a stone sends half the flock running and leaves all of it uneasy.
+- **Requirements:** R23 (uneasy), R24, R25, R26
+- **Flows:** D6
+- **Skill:** three
+- **Files:** `src/logic/hens/surprises.ts`, `src/logic/hens/flock.ts`, `src/logic/hens/tempers.ts`,
+  `src/logic/hens/rules.ts`, `src/farm/view.ts`, `src/farm/feathers.ts`, `tests/unit/hens/fright.test.ts`,
+  `tests/unit/hens/surprises.test.ts`, `tests/unit/farm/feathers.test.ts`, `tests/e2e/farm/scatter.spec.ts`,
+  `tests/e2e/farm/surprises.spec.ts`, `scripts/make-sounds.py`, `public/assets/audio/stone.wav`,
+  `tests/scripts/test_make_sounds.py`
+- **Done when:**
+  - [ ] a stone's scare carries its reach, its seconds and the 8 uneasy seconds; gust and eagle scare as before
+  - [ ] hens beyond 5 metres do not run but walk as the row "Uneasy" of D5; runners do so once they have stopped
+  - [ ] after 8 seconds each is as before the stone; a second stone starts the time anew
+  - [ ] 6, 15 and 30 hens of each temper stay apart with a stone, or a stone and a gust, every 11 seconds
+  - [ ] feathers fly where a hen begins to run from a stone, also for 30 hens at once
+  - [ ] pause freezes uneasy hens, a new round has none
+  - [ ] after the same thud the alarm is longer than today's, with more voices, within the Assets table
+- **Verify:** `npm run check`, `npm run test:e2e`
+- **Evidence:** `stone-lands`, `stone-two-seconds-later`
+- **Out of scope:** the child and the stone themselves; more than one stone
+
+## T10 - Choose a level, learn to play, name the makers
+
+- **Goal:** the three other panels are filled.
+- **Requirements:** R3, R4, R32
+- **Flows:** D1
+- **Skill:** none
+- **Files:** `src/logic/hens/level-pages.ts` (new), `src/farm/menu/levels.ts`, `src/farm/menu/levels.css` (new),
+  `src/farm/menu/how-to.ts`, `src/farm/menu/how-to.css` (new), `src/farm/menu/credits.ts`,
+  `tests/unit/hens/level-pages.test.ts` (new), `tests/unit/farm/credits.test.ts` (new),
+  `tests/e2e/farm/level-list.spec.ts` (new)
+- **Done when:**
+  - [ ] pages of 12, opened on the last, with number and best time for the hens chosen in the save
+  - [ ] an earlier level can be played, and level reached and bests are kept
+  - [ ] how to play says walk, pick and remember, with keys and with a finger, in our own small pictures
+  - [ ] credits name every author and license of `credits.json`
+- **Verify:** `npm run check`, `npm run test:e2e`
+- **Evidence:** none (drawn by T12)
+- **Out of scope:** the final look; levels not reached yet
+
+## T11 - Play music and farmyard
+
+- **Goal:** the game is heard: tune, farmyard, short sounds together, each at its volume.
+- **Requirements:** R12 (heard), R15, R16, R17, R18, R19, R31 (size)
+- **Flows:** D2, D4
+- **Skill:** three
+- **Files:** `src/farm/sound.ts`, `src/farm/music.ts`, `src/farm/farmyard.ts`, `src/farm/main.ts`,
+  `tests/unit/farm/sound.test.ts`, `tests/e2e/farm/sound.spec.ts`, `tests/e2e/farm/music.spec.ts` (new),
+  `tests/e2e/farm/support.ts`, `scripts/make-sounds.py`, `public/assets/audio/press.wav` (new),
+  `public/assets/credits.json`, `tests/scripts/test_make_sounds.py`
+- **Done when:**
+  - [ ] one audio context for all, made at the first press
+  - [ ] what the browser rendered for the tune and the three farmyard loops is not silent, stays under 0.9, and the
+        tune does not jump at its seam
+  - [ ] the tune plays at home and in rounds, at half when paused, and is silent in a hidden tab
+  - [ ] the farmyard follows the light of the level
+  - [ ] both sliders, the switch, the sound button and M are heard at once
+  - [ ] short sounds overlap; a button in a menu knocks, for less than 0.15 seconds
+  - [ ] with audio blocked a round is won without an error
+- **Verify:** `npm run check`, `npm run test:e2e`
+- **Evidence:** none (sound)
+- **Out of scope:** other new sounds
+
+## T12 - Give every menu its look
+
+- **Goal:** all menus look like one finished game in the four windows.
+- **Requirements:** R9 (all), R10, R31 (size)
+- **Flows:** D1, D2, D3
+- **Skill:** none
+- **Files:** `index.html`, `src/farm/hud.ts`, `src/farm/menu/*.ts`, `src/farm/menu/*.css`,
+  `tests/unit/farm/menu-colours.test.ts` (new), `tests/e2e/farm/menus.spec.ts` (new)
+- **Done when:**
+  - [ ] the Look table holds for name, buttons, cards, panels, home, focus, bar and movement; the loading and
+        failure screens wear it too
+  - [ ] every menu fits the four windows without scrolling, with the sizes and contrast of R10
+  - [ ] a whole visit works by keyboard, and one by touch at 375 by 667
+  - [ ] less motion is respected; the download stays within 6 MB
+- **Verify:** `npm run check`, `npm run test:e2e`
+- **Evidence:** `home-375`, `home-sideways`, `home-desktop`, `levels-375`, `settings-375`, `how-to-375`,
+  `credits-375`, `paused-375`, `won-375`, `lost-desktop`
+- **Out of scope:** new menus or settings
+
+## Change log
