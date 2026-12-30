@@ -90,6 +90,20 @@ async function loadedSounds(audio: Audio) {
   return sounds;
 }
 
+type Request = 'resume' | 'suspend';
+
+function answerLater(context: ReturnType<typeof fakeAudio>['context'], refused?: Request) {
+  const answer = (request: Request, state: string) => async () => {
+    await settled();
+    if (request === refused) throw new Error('refused');
+    context.state = state;
+  };
+  Object.assign(context, {
+    resume: answer('resume', 'running'),
+    suspend: answer('suspend', 'suspended'),
+  });
+}
+
 const settled = () => new Promise((done) => setTimeout(done));
 
 describe('sounds', () => {
@@ -149,7 +163,7 @@ describe('sounds', () => {
   });
 
   it('share one speaker with the music, opened by the first press', async () => {
-    const { audio, speaker, started, context } = fakeAudio();
+    const { audio, speaker, started } = fakeAudio();
     const sounds = await loadedSounds(audio);
     sounds.setSky('day');
     sounds.setPaused(false);
@@ -162,7 +176,6 @@ describe('sounds', () => {
     sounds.unlock();
     sounds.play('pick');
     expect(speaker).toHaveBeenCalledOnce();
-    expect(context.resume).toHaveBeenCalledOnce();
     expect(started.map(({ loop }) => loop)).toEqual([true, true, false]);
   });
 
@@ -207,6 +220,72 @@ describe('sounds', () => {
     sounds.setMuted(false);
     expect(context.state).toBe('running');
     expect(sounds.heard()).toMatchObject({ music: { playing: true }, farmyard: 'night' });
+  });
+
+  it.each(['setHidden', 'setMuted'] as const)(
+    'go on after a quick %s and back, though the speaker answers later',
+    async (turn) => {
+      for (const refused of [undefined, 'suspend'] as const) {
+        const { audio, context } = fakeAudio();
+        answerLater(context, refused);
+        const sounds = await loadedSounds(audio);
+        sounds.setSky('day');
+        sounds.unlock();
+        await settled();
+        await settled();
+        expect(context.state).toBe('running');
+        sounds[turn](true);
+        sounds[turn](false);
+        await settled();
+        await settled();
+        expect(context.state).toBe('running');
+        expect(sounds.heard()).toMatchObject({ music: { playing: true }, farmyard: 'day' });
+        sounds[turn](true);
+        sounds[turn](false);
+        sounds[turn](true);
+        await settled();
+        await settled();
+        expect(context.state).toBe(refused ? 'running' : 'suspended');
+        expect(sounds.heard()).toMatchObject({ music: { playing: false }, farmyard: 'none' });
+      }
+    },
+  );
+
+  it('ask again at the next press when the speaker refused to go on', async () => {
+    const { audio, context } = fakeAudio();
+    const sounds = await loadedSounds(audio);
+    sounds.unlock();
+    await settled();
+    answerLater(context, 'resume');
+    sounds.setHidden(true);
+    sounds.setHidden(false);
+    await settled();
+    await settled();
+    expect(context.state).toBe('suspended');
+    answerLater(context);
+    sounds.unlock();
+    await settled();
+    await settled();
+    expect(context.state).toBe('running');
+  });
+
+  it('close a speaker they cannot use, and open no other', async () => {
+    const { audio } = fakeAudio();
+    let closed = 0;
+    const close = async () => {
+      closed++;
+      throw new Error('closed already');
+    };
+    const speaker = vi.fn(() => ({ state: 'running', close }) as unknown as AudioContext);
+    const sounds = await loadedSounds({ ...audio, speaker });
+    sounds.unlock();
+    sounds.unlock();
+    sounds.play('pick');
+    sounds.setHidden(true);
+    sounds.setHidden(false);
+    await settled();
+    expect(speaker).toHaveBeenCalledOnce();
+    expect(closed).toBe(1);
   });
 
   it('open no speaker while muted, and play once sound is back', async () => {

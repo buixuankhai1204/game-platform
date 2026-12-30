@@ -5,6 +5,7 @@ import { SAVE_KEY } from '../../../src/logic/hens/save';
 import { CHILD_HAND, CHILD_HEIGHT, STONE_SECONDS } from '../../../src/logic/hens/surprises';
 import { watchForProblems } from '../support';
 import {
+  keepCalmHens,
   evidence,
   frameTakes,
   loaded,
@@ -97,6 +98,7 @@ test.describe('pictures', () => {
     });
 
   const openDrawn = async (page: Page) => {
+    await keepCalmHens(page);
     await page.goto('/?quality=full&surprise=stone');
     await loaded(page, DRAWN_WITHIN_MS);
   };

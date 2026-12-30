@@ -183,6 +183,8 @@ No pace goes over 1.95 metres per second, so the farmer, at 3, catches every hen
 A lively, wild or uneasy hen keeps 0.7 metres from the others, the rule `KEEP_APART` that frightened hens follow
 today. Without it, 2 of 330 longer runs came under the 0.4 metres of R26. Calm hens do not have the rule, since R22
 keeps them as they are.
+Calm hens keep it too from the first scare that reaches the yard until the next round, as R26 needs it; calm hens
+that nothing has frightened move as before (R22).
 
 This was tried in a throwaway copy of `flock.ts` before the numbers were written down: 6, 15 and 30 hens, a
 farmer walking about, 8 runs of 120 seconds each. "Off after 2 s" is the middle error of guessing that a walking
@@ -343,7 +345,7 @@ What the parts agree on, so that tasks need not change each other's files:
 
 | Screen | Keyboard | Touch | At 375 px wide |
 |---|---|---|---|
-| Home | Up, Down or Tab, Enter or Space; "Play" has the focus | buttons | name in two lines, five buttons in one column |
+| Home | Up, Down or Tab, Enter or Space; "Play" has the focus | buttons | name in two lines, "Play" across, the other four buttons in two columns under it |
 | Levels | arrows, Enter; Escape goes back | level, next page, "Back" | 3 across, 4 down, number and best time |
 | Settings | Up and Down between controls, Left and Right to change; Escape | drag or tap a slider, tap a choice | one control below the other |
 | How to play | Escape | "Back" | three short lines with pictures: walk, pick, remember; keys and fingers both |
@@ -396,17 +398,17 @@ The page loads about 5.5 MB today, so these and the new code stay under 6 MB.
 | R6 | D2 | T6 |
 | R7 | D1, D2 | T1 (home), T6 (pause) |
 | R8 | D2 | T6 |
-| R9 | D1, D3 | T6 (menus), T8 (settings), T12 (all) |
-| R10 | D1, D2, D3 | T12 |
+| R9 | D1, D3 | T6 (menus), T8 (settings), T15, T12 (all) |
+| R10 | D1, D2, D3 | T15, T12 |
 | R11 | D3 | T8 |
 | R12 | D3 | T7 (kept), T8, T11 (volumes heard) |
 | R13 | D3, D8 | T7 |
 | R14 | D3 | T7, T8 (used) |
-| R15 | D4 | T13 (notes), T5 (loop), T11 |
+| R15 | D4 | T13 (notes), T5 (loop), T14, T11 |
 | R16 | D4 | T13 (which), T11 |
 | R17 | D2, D4 | T11 |
-| R18 | D4 | T11 |
-| R19 | D4, D8 | T5, T11 |
+| R18 | D4 | T14 (overlap), T11 |
+| R19 | D4, D8 | T5, T14, T11 |
 | R20 | D5 | T2 |
 | R21 | D5 | T2 |
 | R22 | D5 | T2 |
@@ -418,5 +420,5 @@ The page loads about 5.5 MB today, so these and the new code stay under 6 MB.
 | R28 | D7 | T3 (path), T4 (size) |
 | R29 | D7 | T4 |
 | R30 | D7 | T4 |
-| R31 | D8 | T4 (shaders), T11 and T12 (size) |
+| R31 | D8 | T4 (shaders), T11 and T15, T12 (size) |
 | R32 | D1 | T10 |

@@ -10,6 +10,7 @@ export const FARMER_SPEED = 3;
 export const HEN_LENGTH = 0.8;
 export const SMALLEST_FAR_HEN_PX = 20;
 export const HEN_SPEED_LIMIT = 2;
+export const FASTEST_WALK = 1.95;
 export const HEN_SPEEDS = { wanderer: 0.8, dawdler: 0.5, sprinter: 1.8, shy: 1.2 };
 export const KIND_MIX = ['wanderer', 'wanderer', 'dawdler', 'sprinter', 'shy'] as const;
 const USUAL_SECONDS = { walk: [2, 5], peck: [1, 2], stand: [0.5, 1.5] } as const;

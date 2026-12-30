@@ -82,6 +82,7 @@ export function createSounds(audio: Audio = inBrowser): Sounds {
   const buffers = new Map<SoundName, AudioBuffer>();
   const playing = new Set<AudioBufferSourceNode>();
   let opened: { speaker: AudioContext; desk: Desk; music: Music } | null = null;
+  let unusable = false;
   let pressed = false;
   let muted = false;
   let hidden = false;
@@ -102,11 +103,17 @@ export function createSounds(audio: Audio = inBrowser): Sounds {
 
   function openUp() {
     const speaker = audio.speaker();
-    const desk = createDesk(speaker, volumes);
-    const music = createMusic(speaker, desk.outlets, audio.render);
-    music.setPaused(paused);
-    begin(music);
-    return { speaker, desk, music };
+    try {
+      const desk = createDesk(speaker, volumes);
+      const music = createMusic(speaker, desk.outlets, audio.render);
+      music.setPaused(paused);
+      begin(music);
+      return { speaker, desk, music };
+    } catch {
+      unusable = true;
+      speaker.close().catch(() => {});
+      return null;
+    }
   }
 
   function begin(music: Music) {
@@ -118,10 +125,10 @@ export function createSounds(audio: Audio = inBrowser): Sounds {
   function follow() {
     const allowed = pressed && !muted && !hidden;
     try {
-      if (allowed) opened ??= openUp();
+      if (allowed && !unusable) opened ??= openUp();
       const speaker = opened?.speaker;
-      if (allowed && speaker?.state !== 'running') speaker?.resume().catch(() => {});
-      if (!allowed) speaker?.suspend().catch(() => {});
+      const asked = allowed ? speaker?.resume() : speaker?.suspend();
+      asked?.catch(() => {});
     } catch {
       return null;
     }
