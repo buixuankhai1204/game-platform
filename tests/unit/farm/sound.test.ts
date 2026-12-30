@@ -93,14 +93,15 @@ async function loadedSounds(audio: Audio) {
 type Request = 'resume' | 'suspend';
 
 function answerLater(context: ReturnType<typeof fakeAudio>['context'], refused?: Request) {
-  const answer = (request: Request, state: string) =>
-    context[request].mockImplementation(async () => {
-      await settled();
-      if (request === refused) throw new Error('refused');
-      context.state = state;
-    });
-  answer('resume', 'running');
-  answer('suspend', 'suspended');
+  const answer = (request: Request, state: string) => async () => {
+    await settled();
+    if (request === refused) throw new Error('refused');
+    context.state = state;
+  };
+  Object.assign(context, {
+    resume: answer('resume', 'running'),
+    suspend: answer('suspend', 'suspended'),
+  });
 }
 
 const settled = () => new Promise((done) => setTimeout(done));
@@ -270,7 +271,11 @@ describe('sounds', () => {
 
   it('close a speaker they cannot use, and open no other', async () => {
     const { audio } = fakeAudio();
-    const close = vi.fn(() => Promise.reject(new Error('closed already')));
+    let closed = 0;
+    const close = async () => {
+      closed++;
+      throw new Error('closed already');
+    };
     const speaker = vi.fn(() => ({ state: 'running', close }) as unknown as AudioContext);
     const sounds = await loadedSounds({ ...audio, speaker });
     sounds.unlock();
@@ -280,7 +285,7 @@ describe('sounds', () => {
     sounds.setHidden(false);
     await settled();
     expect(speaker).toHaveBeenCalledOnce();
-    expect(close).toHaveBeenCalledOnce();
+    expect(closed).toBe(1);
   });
 
   it('open no speaker while muted, and play once sound is back', async () => {
