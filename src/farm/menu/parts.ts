@@ -11,7 +11,7 @@ export interface MenuActions {
   goOn(time: number): void;
   restart(): void;
   change(part: Partial<Save>): void;
-  pressed(): void;
+  pressed(time: number): void;
 }
 
 export interface Menu {

@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
+  HUD_BAR_PX,
   PICK_GAP_SECONDS,
   ROUND_OVER_WAIT_SECONDS,
   SMALLEST_BUTTON_PX,
@@ -347,6 +348,7 @@ test('a new player sees the paper shrink to a single level', async ({ page }) =>
 
 type Hold = (x: number, y: number) => Promise<void>;
 
+const HINT_BELOW_BAR_PX = 12;
 const HELD_MS = 150;
 const INSIDE_PX = 0.5;
 
@@ -460,6 +462,7 @@ test('the first hint wears the look, beside the bar and never over the yard', as
     await expectWholeAndReadable(page, '#hint');
     const paper = (await hint.boundingBox())!;
     const { corners } = await state(page);
+    expect(paper.y).toBeLessThanOrEqual(HUD_BAR_PX + HINT_BELOW_BAR_PX);
     expect(paper.y + paper.height).toBeLessThan(Math.min(...corners.map(({ y }) => y)));
     const onBar = await page.locator('#bar span:visible, #buttons button').all();
     for (const one of onBar) {

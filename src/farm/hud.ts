@@ -79,8 +79,10 @@ export function createHud(
       const isPlaying = game.name === 'playing';
       if (isPlaying && !wasPlaying) for (const button of [sound, pause]) button.blur();
       wasPlaying = isPlaying;
-      const isPaused = String(game.name === 'paused');
-      if (pause.ariaPressed !== isPaused) pause.ariaPressed = isPaused;
+      const isPaused = game.name === 'paused';
+      const does = isPaused ? 'Go on with the round' : 'Pause';
+      if (pause.ariaLabel !== does) pause.ariaLabel = does;
+      pause.classList.toggle('goes-on', isPaused);
       const isOver = game.name === 'won' || game.name === 'lost';
       pause.style.visibility = isOver ? 'hidden' : '';
       hint.hidden = !(isPlaying && game.level === 1 && untouched);

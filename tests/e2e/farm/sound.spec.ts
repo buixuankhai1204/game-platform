@@ -1,6 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
 import { SOUND_NAMES } from '../../../src/farm/sound';
-import { PICK_GAP_SECONDS, REACH, SMALLEST_BUTTON_PX } from '../../../src/logic/hens/rules';
+import {
+  PICK_GAP_SECONDS,
+  REACH,
+  ROUND_OVER_WAIT_SECONDS,
+  SMALLEST_BUTTON_PX,
+} from '../../../src/logic/hens/rules';
+import { DOUBLE_PRESS_SECONDS } from '../../../src/logic/hens/presses';
 import { SAVE_KEY } from '../../../src/logic/hens/save';
 import { watchForProblems } from '../support';
 import {
@@ -411,5 +417,59 @@ test('each button pressed in a menu knocks, and nothing cuts the knock', async (
   await expect(allSound).toBeChecked();
   expect(await heard(page)).toEqual({ ...before, knocks: before.knocks + 1 });
   expect((await state(page)).lastSound).toBe('press');
+  expect(problems).toEqual([]);
+});
+
+test('a result card knocks only for a press it takes', async ({ page }) => {
+  const problems = watchForProblems(page);
+  await openWithSounds(page);
+  await walkUpTo(page, 0);
+  await pickRinged(page);
+  await page.waitForTimeout(PICK_GAP_SECONDS * 1000 + 50);
+  await walkUpTo(page, 0);
+  const { knocks } = await heard(page);
+  await page.evaluate(() => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' }));
+    const buttons = document.querySelectorAll<HTMLButtonElement>('#result-card button');
+    for (const button of buttons) button.click();
+  });
+  await expect.poll(() => named(page)).toBe('Lost');
+  expect((await state(page)).lastSound).toBe('lose');
+  expect((await heard(page)).knocks).toBe(knocks);
+  await page.waitForTimeout(ROUND_OVER_WAIT_SECONDS * 1000);
+  await pressApart(page, page.getByRole('button', { name: 'Try again' }));
+  await expect.poll(() => named(page)).toBe('Playing');
+  expect((await heard(page)).knocks).toBe(knocks + 1);
+  expect(problems).toEqual([]);
+});
+
+test('a switched-off page arrow neither knocks, brightens nor sinks', async ({ page }) => {
+  const problems = watchForProblems(page);
+  await page.addInitScript((key) => localStorage.setItem(key, '{"level":13}'), SAVE_KEY);
+  await skipDrawing(page);
+  await countEndlessSounds(page);
+  await page.goto('/?quality=lighter&surprise=none');
+  await atHome(page);
+  await pressApart(page, page.getByRole('button', { name: 'Levels' }));
+  const looks = (name: string) =>
+    page.getByRole('button', { name }).evaluate((one) => {
+      const { filter, borderTopWidth } = getComputedStyle(one);
+      return { filter, borderTopWidth };
+    });
+  const holdOn = async (name: string) => {
+    await page.waitForTimeout(DOUBLE_PRESS_SECONDS * 1000 + 50);
+    await page.getByRole('button', { name }).hover();
+    await page.mouse.down();
+    const held = await looks(name);
+    await page.mouse.up();
+    return held;
+  };
+  await expect(page.getByText('Page 2 of 2')).toBeVisible();
+  const { knocks } = await heard(page);
+  expect(await holdOn('Next page')).toEqual({ filter: 'none', borderTopWidth: '2px' });
+  expect((await heard(page)).knocks).toBe(knocks);
+  expect(await holdOn('Previous page')).toMatchObject({ borderTopWidth: '4px' });
+  await expect(page.getByText('Page 1 of 2')).toBeVisible();
+  expect((await heard(page)).knocks).toBe(knocks + 1);
   expect(problems).toEqual([]);
 });

@@ -67,8 +67,8 @@
       #buttons .solid {
         fill: var(--cream);
       }
-      #pause[aria-pressed='true'] .bars,
-      #pause[aria-pressed='false'] .play,
+      #pause.goes-on .bars,
+      #pause:not(.goes-on) .play,
       #sound[aria-pressed='true'] .cross,
       #sound[aria-pressed='false'] .waves {
         display: none;
@@ -148,7 +148,7 @@
         <span>or hold + tap</span>
       </p>
       <div id="buttons">
-        <button id="pause" type="button" aria-label="Pause" aria-pressed="false">
+        <button id="pause" type="button" aria-label="Pause">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path class="solid bars" d="M4.5 4h4v16h-4zM15.5 4h4v16h-4z" />
             <path class="solid play" d="M6.5 4v16L20 12z" />

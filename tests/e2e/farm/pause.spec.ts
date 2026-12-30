@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { DOUBLE_PRESS_SECONDS } from '../../../src/logic/hens/presses';
 import { PICK_GAP_SECONDS, REACH, SMALLEST_BUTTON_PX } from '../../../src/logic/hens/rules';
 import { SAVE_KEY } from '../../../src/logic/hens/save';
 import { watchForProblems } from '../support';
@@ -24,6 +25,8 @@ test.beforeEach(async ({ page }) => {
 });
 
 const pauseButton = (page: Page) => page.getByRole('button', { name: 'Pause' });
+const goOnInBar = (page: Page) =>
+  page.getByRole('button', { name: 'Go on with the round', exact: true });
 const named = async (page: Page) => (await state(page)).name;
 
 async function walkUpTo(page: Page) {
@@ -139,7 +142,7 @@ test('start again plays the same level and keeps the level reached, by keys and 
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   await expect(startAgainButton(page)).toBeFocused();
-  for (const button of [pauseButton(page), startAgainButton(page)]) {
+  for (const button of [goOnInBar(page), startAgainButton(page)]) {
     const { width, height } = (await button.boundingBox())!;
     expect(Math.min(width, height)).toBeGreaterThanOrEqual(SMALLEST_BUTTON_PX);
   }
@@ -203,5 +206,33 @@ test('a finger tap just beside the pause button pauses, beside start again it ne
   await tapBeside(restart.x + restart.width / 2, restart.y - 12);
   await frames(page, 3);
   expect(await state(page)).toMatchObject({ level: 2, picked });
+  expect(problems).toEqual([]);
+});
+
+test('the button that paused goes on, by mouse, finger and key, and says so', async ({ page }) => {
+  const problems = watchForProblems(page);
+  await open(page);
+  const { x, y, width, height } = (await pauseButton(page).boundingBox())!;
+  const at = [x + width / 2, y + height / 2] as const;
+  const ways = [
+    (button: Locator) => button.click(),
+    (button: Locator) => button.tap(),
+    (button: Locator) => button.press('Enter'),
+    (button: Locator) => button.press('Space'),
+  ];
+  for (const press of ways) {
+    await page.waitForTimeout(DOUBLE_PRESS_SECONDS * 1000 + 50);
+    await press(pauseButton(page));
+    await expect.poll(() => named(page)).toBe('Paused');
+    await page.waitForTimeout(DOUBLE_PRESS_SECONDS * 1000 + 50);
+    await press(goOnInBar(page));
+    await expect.poll(() => named(page)).toBe('Playing');
+    await expect(pauseButton(page)).toBeVisible();
+  }
+  await page.waitForTimeout(DOUBLE_PRESS_SECONDS * 1000 + 50);
+  await page.touchscreen.tap(...at);
+  await page.touchscreen.tap(...at);
+  await frames(page, 3);
+  expect(await named(page)).toBe('Paused');
   expect(problems).toEqual([]);
 });

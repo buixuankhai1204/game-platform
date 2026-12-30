@@ -41,6 +41,9 @@ async function pictureOf(page: Page, name: string) {
   await page.evaluate(() => Object.assign(window, { drawing: false }));
 }
 
+const expectKnockAndTune = (page: Page) =>
+  expect.poll(() => state(page)).toMatchObject({ lastSound: 'press', music: { playing: true } });
+
 async function arrive(page: Page) {
   await page.addInitScript(
     ([key, text]) => {
@@ -114,6 +117,7 @@ test.describe('by touch', () => {
       await page.getByText('Calm', { exact: true }).tap();
       await expect.poll(async () => (await kept(page)).hens).toBe('calm');
     });
+    await expectKnockAndTune(page);
     await look('How to play', 'how-to-375');
     await look('Credits', 'credits-375');
     await button(page, 'Levels').tap();
@@ -179,6 +183,7 @@ test.describe('by keyboard', () => {
     await keyboard.press('ArrowLeft');
     await expect.poll(async () => (await kept(page)).hens).toBe('calm');
     await closeWithEscape('Settings');
+    await expectKnockAndTune(page);
     await walkTo('Credits', 'ArrowDown');
     await keyboard.press('Space');
     await expect(heading(page, 'Credits')).toBeVisible();
