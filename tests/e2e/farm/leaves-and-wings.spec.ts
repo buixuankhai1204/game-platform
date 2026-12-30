@@ -155,9 +155,7 @@ test.describe('pictures', () => {
     await drawWhenAsked(page);
     await page.setViewportSize(size);
     await page.goto(address);
-    await expect
-      .poll(async () => (await state(page)).name, { timeout: DRAWN_WITHIN_MS })
-      .toBe('Playing');
+    await loaded(page, DRAWN_WITHIN_MS);
     await drawing(page, false);
     await startTimer(page);
   }
