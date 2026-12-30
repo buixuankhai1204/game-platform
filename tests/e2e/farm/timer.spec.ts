@@ -69,7 +69,7 @@ async function expectStopped(page: Page) {
   const at = await time(page);
   await frames(page, 5);
   expect(await time(page)).toBe(at);
-  await expect(page.getByText(timeText(at), { exact: true })).toBeVisible();
+  await expect(page.locator('#clock').getByText(timeText(at), { exact: true })).toBeVisible();
   return at;
 }
 
@@ -170,7 +170,9 @@ test('a first win stops the timer and is kept as the best of its level', async (
   await winLevel1(page);
   const won = await expectStopped(page);
   const best = Math.round(won);
-  await expect(page.getByText(`${timeText(won)} · New best!`)).toBeVisible();
+  const card = page.getByRole('region', { name: 'Result' });
+  await expect(card.getByText(timeText(won), { exact: true })).toBeVisible();
+  await expect(card.getByText('New best!')).toBeVisible();
   await expect(page.getByText(`Best ${timeText(won)}`)).toBeVisible();
   await evidence(page, 'new-best');
   expect(await kept(page)).toMatchObject({ level: 2, bests: { 1: best }, sound: true });

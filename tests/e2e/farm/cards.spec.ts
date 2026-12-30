@@ -31,6 +31,8 @@ const WINDOWS = [
   { width: 568, height: 320 },
 ];
 
+const TALLEST_HEN_PX = 60;
+
 test.use({ viewport: PHONE, hasTouch: true });
 test.beforeEach(({ page }) => skipDrawing(page));
 
@@ -49,6 +51,7 @@ const keepLevel = (page: Page, level: number) =>
 async function pause(page: Page) {
   await page.keyboard.press('p');
   await expect(button(page, 'Go on')).toBeVisible();
+  await page.evaluate(() => Promise.all(document.getAnimations().map(({ finished }) => finished)));
 }
 
 async function lose(page: Page) {
@@ -318,7 +321,8 @@ const LONGEST = {
   '#count': 'Level 100 · Picked 30/30',
   '#clock span:first-child': '10:00.0',
   '#clock span:last-child': 'Best 10:00.0',
-  '#result-card p': '10:00.0 · New best!',
+  '#result-card p': '10:00.0',
+  '#result-card strong': 'New best!',
   '#result-card button': 'Next level',
 };
 
@@ -343,6 +347,7 @@ async function expectWhole(page: Page, name: string, buttons: number) {
   for (const size of WINDOWS) {
     await page.setViewportSize(size);
     await expect.poll(async () => (await state(page)).width).toBe(size.width);
+    await card.evaluate((one) => Promise.all(one.getAnimations().map(({ finished }) => finished)));
     const outer = (await card.boundingBox())!;
     const parts = await card.locator(':is(h2, p, button)').all();
     expect(await card.getByRole('button').count()).toBe(buttons);
@@ -363,7 +368,11 @@ async function expectWhole(page: Page, name: string, buttons: number) {
     expect(outer.y + outer.height).toBeLessThanOrEqual(size.height);
     if (name === 'Paused') continue;
     const wide = size.width > size.height;
-    expect(outer.y + outer.height).toBeLessThanOrEqual(HUD_BAR_PX + (wide ? 0 : HUD_STRIP_PX));
+    const yardTop = Math.min(...(await state(page)).corners.map(({ y }) => y));
+    const hasRoom = Math.min(size.width, size.height) >= 700;
+    const strip = HUD_BAR_PX + (wide ? 0 : HUD_STRIP_PX);
+    const lowest = hasRoom ? yardTop - TALLEST_HEN_PX : strip;
+    expect(outer.y + outer.height).toBeLessThanOrEqual(lowest);
     if (wide) {
       for (const title of ['Same hen twice!', 'Level 100 done!']) {
         const { whole, room } = await roomBesideLongest(page, title);

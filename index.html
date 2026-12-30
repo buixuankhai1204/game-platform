@@ -5,10 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Same Hen Twice</title>
     <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/farm/menu/look.css" />
     <style>
       body {
         margin: 0;
-        background: #111;
+        background: var(--meadow-edge);
         overflow: hidden;
         touch-action: none;
         overscroll-behavior: none;
@@ -22,42 +23,9 @@
         width: 100%;
         height: 100%;
       }
-      .screen {
-        position: fixed;
-        inset: 0;
-        margin: 0;
-        padding: 16px;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-        color: #fff;
-        font:
-          18px/1.4 system-ui,
-          sans-serif;
-        text-align: center;
-        pointer-events: none;
-      }
-      #loading progress {
-        width: min(260px, 80%);
-        height: 12px;
-        accent-color: #e3a61f;
-      }
-      .screen[hidden],
-      #hud[hidden],
-      #hint[hidden] {
-        display: none;
-      }
       #hud {
-        position: fixed;
-        inset: 0;
         pointer-events: none;
         user-select: none;
-        color: #fff;
-        font:
-          18px/1.4 system-ui,
-          sans-serif;
       }
       #bar {
         box-sizing: border-box;
@@ -68,7 +36,7 @@
         flex-direction: column;
         align-items: flex-start;
         justify-content: center;
-        background: rgb(0 0 0 / 60%);
+        background: var(--bar);
         font-size: clamp(14px, 4.4vw, 18px);
         font-variant-numeric: tabular-nums;
         white-space: nowrap;
@@ -77,16 +45,6 @@
         display: flex;
         gap: 12px;
       }
-      button {
-        pointer-events: auto;
-        min-width: 48px;
-        height: 48px;
-        border: 0;
-        border-radius: 8px;
-        color: #fff;
-        background: rgb(255 255 255 / 25%);
-        font: inherit;
-      }
       #buttons {
         position: absolute;
         top: 8px;
@@ -94,29 +52,20 @@
         display: flex;
         gap: 8px;
       }
-      #pause::before {
-        content: '';
-        display: block;
-        width: 6px;
-        height: 20px;
-        margin: auto;
-        border: solid #fff;
-        border-width: 0 6px;
-      }
-      #sound svg {
+      #buttons svg {
         display: block;
         width: 26px;
         height: 26px;
         margin: auto;
         fill: none;
-        stroke: #fff;
+        stroke: var(--cream);
         stroke-width: 2;
         stroke-linecap: round;
         stroke-linejoin: round;
         pointer-events: none;
       }
-      #sound .speaker {
-        fill: #fff;
+      #buttons .solid {
+        fill: var(--cream);
       }
       #sound[aria-pressed='true'] .cross,
       #sound[aria-pressed='false'] .waves {
@@ -130,8 +79,8 @@
         display: flex;
         flex-direction: column;
         align-items: center;
-        border-radius: 8px;
-        background: rgb(0 0 0 / 70%);
+        border-radius: 14px;
+        background: var(--bar);
         font-size: 15px;
         line-height: 1.3;
         text-align: center;
@@ -141,7 +90,7 @@
           display: grid;
           grid-template: 64px / auto 1fr 112px;
           align-content: start;
-          background: linear-gradient(rgb(0 0 0 / 60%), rgb(0 0 0 / 60%)) top / 100% 64px no-repeat;
+          background: linear-gradient(var(--bar), var(--bar)) top / 100% 64px no-repeat;
         }
         #bar {
           padding-right: 4px;
@@ -172,29 +121,40 @@
         <span>or hold + tap</span>
       </p>
       <div id="buttons">
+        <button id="pause" type="button" aria-label="Pause">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path class="solid" d="M4.5 4h4v16h-4zM15.5 4h4v16h-4z" />
+          </svg>
+        </button>
         <button id="sound" type="button" aria-label="Sound" aria-pressed="true">
           <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path class="speaker" d="M3 9h4l5-4v14l-5-4H3z" />
+            <path class="solid" d="M3 9h4l5-4v14l-5-4H3z" />
             <path class="waves" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />
             <path class="cross" d="m15.5 9 6 6m0-6-6 6" />
           </svg>
         </button>
-        <button id="pause" type="button" aria-label="Pause"></button>
       </div>
     </div>
     <div id="menu" hidden></div>
     <div id="loading" class="screen">
-      <span>Loading the farm</span>
+      <img class="title" src="/src/farm/menu/title.svg" alt="Same Hen Twice" />
       <progress max="1" value="0" aria-label="Loading the farm"></progress>
+      <span>Loading the farm</span>
     </div>
-    <p id="failed" class="screen" hidden>
-      <span>Could not load the farm.</span>
-      <span>Tap or space to try again</span>
-    </p>
-    <p id="message" class="screen" hidden>
-      <span>This game needs WebGL 2</span>
-      <span>Try another browser or device.</span>
-    </p>
+    <div id="failed" class="screen" hidden>
+      <img class="title" src="/src/farm/menu/title.svg" alt="Same Hen Twice" />
+      <p class="paper">
+        <span>Could not load the farm.</span>
+        <span>Tap or space to try again</span>
+      </p>
+    </div>
+    <div id="message" class="screen" hidden>
+      <img class="title" src="/src/farm/menu/title.svg" alt="Same Hen Twice" />
+      <p class="paper">
+        <span>This game needs WebGL 2</span>
+        <span>Try another browser or device.</span>
+      </p>
+    </div>
     <script type="module" src="/src/farm/main.ts"></script>
   </body>
 </html>

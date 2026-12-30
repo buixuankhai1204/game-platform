@@ -12,14 +12,15 @@ export function createCredits(actions: MenuActions): Menu {
   const menu = createPanel('Credits', actions);
   menu.element.id = 'credits';
   const list = document.createElement('ul');
-  const lines = [
-    ...CREDITS.map(({ work, author, license }) => `${work}: ${author}, ${license}`),
-    'Everything else was made for this game.',
-  ];
+  const lines = CREDITS.map(({ work, author, license }) => {
+    const about = document.createElement('small');
+    about.textContent = `${work} · ${license}`;
+    return [author, about];
+  });
   list.append(
-    ...lines.map((line) => {
+    ...[...lines, ['Everything else was made for this game.']].map((parts) => {
       const item = document.createElement('li');
-      item.textContent = line;
+      item.append(...parts);
       return item;
     }),
   );

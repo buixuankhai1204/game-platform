@@ -2,9 +2,7 @@ import { LEVELS_A_PAGE, levelPage, rowStep } from '../../logic/hens/level-pages'
 import { bestsOf, type Save } from '../../logic/hens/save';
 import { timeText } from '../../logic/hens/timing';
 import './levels.css';
-import { createButton, createPanel, type Menu, type MenuActions } from './parts';
-
-const ROW_STEPS: Record<string, -1 | 1> = { ArrowUp: -1, ArrowDown: 1 };
+import { createButton, createPanel, ROW_STEPS, type Menu, type MenuActions } from './parts';
 
 function write(element: Element, text: string) {
   if (element.textContent !== text) element.textContent = text;
@@ -61,6 +59,7 @@ export function createLevels(actions: MenuActions): Menu {
     const shown = levelPage(save.level, bestsOf(save, save.hens), page);
     page = shown.page;
     levels.forEach(({ show }, index) => show(shown.levels[index]));
+    grid.style.setProperty('--tiles', String(shown.levels.length));
     grid.classList.toggle('paged', shown.pages > 1);
     turns.hidden = previous.disabled = next.disabled = shown.pages === 1;
     write(where, `Page ${shown.page} of ${shown.pages}`);
