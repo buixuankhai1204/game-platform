@@ -12,6 +12,7 @@ export interface Surprise {
   from: Spot;
   to: Spot | null;
   way: number;
+  lowest?: Spot;
 }
 
 interface Hide {
