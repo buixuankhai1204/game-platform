@@ -44,6 +44,9 @@ HTML games in TypeScript 6 and Vite. Each game has one engine:
 - After every merge: `/retro` runs without asking and opens a PR when the workflow should change; only the
   user merges it.
 - Every session and agent runs on Opus: working right comes first. Only the user lowers a model for cost.
+- A run writes to the user only for news: a task merged, a decision that is theirs, something blocked, the
+  hand-over; three sentences at most before the hand-over. On any other report or notice, go on working or
+  write only "Still running."
 - Never wait by the clock: no `sleep` over 2 seconds and no loop that watches a log. Run a command directly, or
   in the background and go on with other work until you are told it ended.
 - By hand: `/new-level`, `/add-asset`, `/playtest`, `/trailer`, `/pr-writeup`.
