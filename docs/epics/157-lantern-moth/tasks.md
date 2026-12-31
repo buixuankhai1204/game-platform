@@ -106,3 +106,5 @@ All tasks add files only, all under `lantern-moth.html`, `src/games/lantern-moth
   that three pull requests would each be well over 400 lines.
 - 2026-12-31: the candle given back keeps falling after moth 15, as A5 allows: a player who always knew the shortest way
   never ended a round. T4 measured it by simulation; an ordinary round stays as long as it was.
+- 2026-12-31: T4 stays one pull request of about 980 changed lines in four commits, so that the finished game is checked
+  once. No requirement changes.
