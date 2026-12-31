@@ -52,7 +52,7 @@ export class PlayScene extends Scene {
     this.sounds = createSounds(this);
     this.board = createBoard(this);
     this.title = this.addText(280, 112);
-    this.intro = this.addText(820, 44).setLineSpacing(16);
+    this.intro = this.addText(870, 44).setLineSpacing(16);
     this.score = this.addText(110, 72);
     this.ending = this.addText(ENDING.y, ENDING.fontSize).setLineSpacing(6);
     this.pausedWords = this.addText(920, 48).setLineSpacing(16);
@@ -190,6 +190,11 @@ export class PlayScene extends Scene {
       .filter((child) => child instanceof GameObjects.Text)
       .filter((text) => text.visible && text.text !== '')
       .map((text) => ({ text: text.text, ...onScreen(text.getBounds()) }));
+    const drawnWagons = this.children
+      .getAll()
+      .filter((child) => child instanceof GameObjects.Image)
+      .filter(({ visible, texture }) => visible && texture.key.startsWith('wagon-'))
+      .map((wagon) => ({ alpha: wagon.alpha, ...onScreen(wagon.getBounds()) }));
     document.body.dataset.state = JSON.stringify({
       phase,
       showing: showing && currentStep(showing).happening.kind,
@@ -204,6 +209,7 @@ export class PlayScene extends Scene {
       signal: signal && onScreen(signal),
       mark: mark && { siding: marked.siding, ...onScreen(mark) },
       texts,
+      drawnWagons,
     });
   }
 }

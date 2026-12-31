@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { watchForProblems } from '../support';
 import {
   careless,
+  coloursIn,
   expectAllOnScreen,
   movesIn,
   nextFrame,
@@ -12,10 +13,12 @@ import {
   press,
   state,
   picture,
+  showToTheEnd,
   tapAt,
   tapSiding,
   words,
   yardOf,
+  type Place,
   type State,
 } from './playing';
 
@@ -32,6 +35,9 @@ const SOUNDS_OF: Record<string, string[]> = {
   trainLeft: ['tone', 'tone'],
   full: ['tone'],
 };
+const CLEARLY_APART = 0.015;
+const WAGON_LENGTH = 116 / 1334;
+const middleOf = ({ top, bottom }: Place) => (top + bottom) / 2;
 const isOver = ({ phase }: State) => phase === 'over';
 
 async function listen(page: Page) {
@@ -72,6 +78,27 @@ async function soundsOf(page: Page, act: () => Promise<void>) {
     await nextFrame(page);
   }
   return { kinds, sounds: (await heard(page)).slice(before) };
+}
+
+function writeWide() {
+  const { prototype } = CanvasRenderingContext2D;
+  const font = Object.getOwnPropertyDescriptor(prototype, 'font')!;
+  Object.defineProperty(prototype, 'font', {
+    ...font,
+    set(value: string) {
+      font.set!.call(this, value.replace('system-ui', "Verdana, 'DejaVu Sans'"));
+    },
+  });
+}
+
+async function expectTextsApart(page: Page) {
+  await expectAllOnScreen(page);
+  const { texts } = await state(page);
+  expect(texts.length).toBeGreaterThan(1);
+  const down = [...texts].sort((a, b) => a.top - b.top);
+  down.slice(1).forEach(({ top }, nth) => {
+    expect(top - down[nth]!.bottom).toBeGreaterThan(CLEARLY_APART);
+  });
 }
 
 async function refusal(page: Page) {
@@ -118,6 +145,95 @@ test('every happening is shown in its turn and heard through the node that mutes
   await playUntil(page, isOver, (_page, siding) => check(() => tapSiding(page, siding)));
   expect([...seen].sort()).toEqual(Object.keys(SOUNDS_OF).sort());
   expect(problems).toEqual([]);
+});
+
+test('the fourth wagon rolls up to a full siding, and its train leaves with it', async ({
+  page,
+}) => {
+  const problems = watchForProblems(page);
+  await listen(page);
+  await open(page);
+  await tapSiding(page, 0);
+  await page.evaluate(() => (Math.random = () => 0.7));
+  for (const [from, to] of [
+    [0, 1],
+    [0, 4],
+    [1, 0],
+    [1, 3],
+    [2, 0],
+  ] as const) {
+    await tapSiding(page, from);
+    await tapSiding(page, to);
+    await showToTheEnd(page);
+  }
+  expect(await state(page)).toMatchObject({
+    trains: 0,
+    next: { siding: 3, colour: 2, movesLeft: 1 },
+  });
+  expect(coloursIn(await state(page))).toEqual([[1, 1], [], [1, 2], [2, 0, 2, 2], [0]]);
+  await tapSiding(page, 2);
+
+  const before = (await heard(page)).length;
+  await tapSiding(page, 3);
+  const frames: State[] = [];
+  for (let now = await state(page); now.showing; now = await state(page)) {
+    frames.push(now);
+    await nextFrame(page);
+  }
+  expect([...new Set(frames.map(({ showing }) => showing))]).toEqual([
+    'moved',
+    'arrived',
+    'trainLeft',
+    'announced',
+  ]);
+  expect((await heard(page)).slice(before)).toEqual([
+    ...SOUNDS_OF.moved!,
+    ...SOUNDS_OF.arrived!,
+    ...SOUNDS_OF.trainLeft!,
+  ]);
+
+  const during = (kind: string) => frames.filter(({ showing }) => showing === kind);
+  const inSiding = ({ drawnWagons, sidings }: State) =>
+    drawnWagons
+      .filter(
+        ({ alpha, left }) => alpha > 0 && left > sidings[2]!.right && left < sidings[3]!.right,
+      )
+      .sort((a, b) => b.top - a.top);
+  const lastOf = (kind: string) => inSiding(during(kind).at(-1)!).at(-1)!;
+  for (const now of during('arrived')) expect(inSiding(now)).toHaveLength(6);
+  expect(lastOf('arrived').top).toBeGreaterThan(inSiding(during('arrived')[0]!).at(-1)!.top);
+  expect(inSiding(during('trainLeft')[0]!)).toHaveLength(6);
+  const [behind, coupled, last] = inSiding(during('trainLeft')[0]!).slice(-3).map(middleOf);
+  expect(coupled! - last!).toBeCloseTo(behind! - coupled!, 3);
+  for (const now of [...during('arrived'), ...during('trainLeft')]) {
+    const wagons = inSiding(now);
+    const score = now.texts.find(({ text }) => text.startsWith('Trains'))!;
+    expect(now.texts.map(({ text }) => text).sort()).toEqual(['II', score.text]);
+    expect(wagons.at(-1)!.top).toBeGreaterThan(score.bottom);
+    wagons.slice(1).forEach((wagon, nth) => {
+      expect(middleOf(wagons[nth]!) - middleOf(wagon)).toBeGreaterThan(WAGON_LENGTH);
+    });
+  }
+  const scoreIn = (kind: string) => during(kind)[0]!.texts.map(({ text }) => text);
+  expect(scoreIn('arrived')).toContain('Trains 0');
+  expect(scoreIn('trainLeft')).toContain('Trains 1');
+
+  const after = await state(page);
+  expect(coloursIn(after)).toEqual([[1, 1], [], [1], [2, 0], [0]]);
+  expect(after).toMatchObject({ phase: 'playing', trains: 1 });
+  expect(after.next).toMatchObject({ siding: 3, colour: 2, movesLeft: 3 });
+  expect(after.drawnWagons).toHaveLength(7);
+  expect(await words(page)).toContain('Trains 1');
+  expect(problems).toEqual([]);
+});
+
+test('no two texts of the start screen touch in wide letters', async ({ page }) => {
+  await page.addInitScript(writeWide);
+  await open(page);
+  await expectTextsApart(page);
+  await page.setViewportSize({ width: PHONE.height, height: PHONE.width });
+  await page.clock.runFor(1000);
+  await expectTextsApart(page);
 });
 
 test('a pause holds the showing, and a tap ends it, is counted and lets a train be heard', async ({
