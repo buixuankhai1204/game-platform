@@ -3,9 +3,14 @@ import {
   act,
   createRound,
   pause,
+  pressArrow,
+  pressP,
+  pressSpace,
   RESTART_AFTER_MS,
   resume,
   step,
+  tap,
+  tapPauseMark,
   type Round,
 } from '../../../src/logic/night-shunting/round';
 import { choose, type Siding } from '../../../src/logic/night-shunting/yard';
@@ -85,5 +90,49 @@ describe('an act while playing', () => {
     const { yard, happenings } = choose(round.yard, 1, MIDDLE);
     expect(act(round, 1, MIDDLE)).toEqual({ ...round, yard, happenings });
     expect(happenings.map(({ kind }) => kind)).toEqual(['moved', 'arrived', 'announced']);
+  });
+});
+
+describe('the mark', () => {
+  const marked = (siding: number, isShown: boolean) => ({ mark: { siding, isShown } });
+
+  it('stands at the middle siding, unseen until the first key', () => {
+    const ready = createRound(MIDDLE);
+    expect(ready).toMatchObject(marked(2, false));
+    expect(pressSpace(ready, MIDDLE)).toEqual({ ...ready, phase: 'playing', ...marked(2, true) });
+    expect(tap(ready, 0, MIDDLE)).toEqual({ ...ready, phase: 'playing' });
+    expect(pressArrow(playing(), 1)).toMatchObject(marked(3, true));
+    expect(pressP(playing())).toMatchObject({ phase: 'paused', ...marked(2, true) });
+    expect(pressP(pressP(playing()))).toMatchObject({ phase: 'playing', ...marked(2, true) });
+  });
+
+  it('moves by one and stops at the ends', () => {
+    const along = (by: -1 | 1) => {
+      let round = playing();
+      return [1, 2, 3].map(() => (round = pressArrow(round, by)).mark.siding);
+    };
+    expect(along(-1)).toEqual([1, 0, 0]);
+    expect(along(1)).toEqual([3, 4, 4]);
+  });
+
+  it('stays where it is outside a round being played', () => {
+    for (const round of [createRound(MIDDLE), pause(playing()), over()]) {
+      expect(pressArrow(round, 1)).toBe(round);
+    }
+  });
+
+  it('is where Space acts as a tap does', () => {
+    const round = pressArrow(lastMove([]), -1);
+    const { yard, happenings } = tap(round, 1, MIDDLE);
+    expect(yard).not.toEqual(round.yard);
+    expect(pressSpace(round, MIDDLE)).toMatchObject({ yard, happenings, ...marked(1, true) });
+  });
+
+  it('hides at a touch and goes along to the siding touched', () => {
+    const shown = pressArrow(playing(), 1);
+    expect(tap(shown, 0, MIDDLE)).toMatchObject(marked(0, false));
+    expect(tap(shown, null, MIDDLE)).toMatchObject(marked(3, false));
+    expect(tapPauseMark(shown)).toMatchObject({ phase: 'paused', ...marked(3, false) });
+    expect(tap(pause(shown), 0, MIDDLE)).toMatchObject({ phase: 'playing', ...marked(3, false) });
   });
 });

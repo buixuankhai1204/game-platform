@@ -4,7 +4,6 @@ import {
   coloursIn,
   expectAllOnScreen,
   movesIn,
-  nextFrame,
   open,
   PAUSE_BUTTON,
   PHONE,
@@ -22,11 +21,6 @@ const SIGNS = ['ring', 'triangle', 'square', 'cross', 'star', 'bar'];
 
 const holdingWagons = async (page: Page) =>
   coloursIn(await state(page)).findIndex((wagons) => wagons.length > 0);
-
-const press = async (page: Page) => {
-  await page.keyboard.press('Space');
-  await nextFrame(page);
-};
 
 test('a round is played to its end and started again by touch', async ({ page }) => {
   const problems = watchForProblems(page);
@@ -50,7 +44,9 @@ test('a round is played to its end and started again by touch', async ({ page })
   const full = over.next!.siding;
   expect(over.sidings[full]!.wagons).toHaveLength(5);
   expect(over).toMatchObject({ best: over.trains, signal: null });
-  expect(await words(page)).toContain(`Siding ${full + 1} was full\nBest ${over.trains}`);
+  expect(await words(page)).toContain(
+    `No room for the next wagon\nin siding ${full + 1}\nBest ${over.trains}`,
+  );
   await expectAllOnScreen(page);
 
   await tapSiding(page, 0);
@@ -115,9 +111,9 @@ test('a refused siding is chosen instead, and the same one twice is set down', a
   await tapSiding(page, from);
   await tapSiding(page, refusing);
   expect(yardOf(await state(page))).toEqual({ ...yardOf(before), chosen: refusing });
-  await tapAt(page, 200, 230);
+  await tapAt(page, 200, 210);
   expect((await state(page)).chosen).toBe(refusing);
-  await tapSiding(page, refusing);
+  await tapSiding(page, refusing, 230);
   expect(yardOf(await state(page))).toEqual(yardOf(before));
 });
 
@@ -136,32 +132,6 @@ test('the pause mark stops the round, and the tap that goes on chooses nothing',
   expect(await state(page)).toEqual(before);
 });
 
-test('Space starts, goes on and restarts, does nothing while playing, and the best score stays', async ({
-  page,
-}) => {
-  await open(page);
-  await press(page);
-  const before = await state(page);
-  expect(before.phase).toBe('playing');
-  await press(page);
-  expect(await state(page)).toEqual(before);
-  await page.keyboard.press('p');
-  await nextFrame(page);
-  expect((await state(page)).phase).toBe('paused');
-  await press(page);
-  expect(await state(page)).toEqual(before);
-  await playUntil(page, ({ phase }) => phase === 'over');
-  await page.clock.runFor(600);
-  await press(page);
-  const { phase, best } = await state(page);
-  expect(phase).toBe('ready');
-  expect(best).toBeGreaterThan(0);
-  await page.clock.resume();
-  await page.reload();
-  await expect.poll(async () => (await state(page)).phase).toBe('ready');
-  expect((await state(page)).best).toBe(best);
-});
-
 test('a siding is found under the finger after the phone is turned', async ({ page }) => {
   await open(page);
   await tapSiding(page, 0);
@@ -169,7 +139,9 @@ test('a siding is found under the finger after the phone is turned', async ({ pa
   await page.setViewportSize({ width: PHONE.height, height: PHONE.width });
   await page.clock.runFor(1000);
   await expectAllOnScreen(page);
-  const { left, right, bottom } = (await state(page)).sidings[holding]!;
+  const { sidings } = await state(page);
+  expect((sidings[0]!.left + sidings.at(-1)!.right) / 2).toBeCloseTo(0.5);
+  const { left, right, bottom } = sidings[holding]!;
   await tapAt(page, ((left + right) / 2) * PHONE.height, bottom * PHONE.width - 10);
   expect(await state(page)).toMatchObject({ phase: 'playing', chosen: holding });
 });
