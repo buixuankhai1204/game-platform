@@ -25,17 +25,18 @@ test('a thing for the first pocket flies at once while the first jar says farewe
 }) => {
   await open(page, 11);
   await tap(page);
+  const asked = (await state(page)).jars[0]!.kind;
   const forFirstJar: Choose = ({ things, jars }) =>
     things.find(({ kind, covered }) => !covered && kind === jars[0]!.kind);
   while ((await state(page)).filled === 0) await pickFirst(page, forFirstJar, wanted);
   const { jars, pockets } = await state(page);
-  expect(jars[0]!.held).toBe(0);
+  expect(jars[0]!.kind).not.toBe(asked);
   expect(pockets[0]!.kind).toBeNull();
 
   const { kind } = await pickFirst(page, unwanted);
-  const [start] = await flightsOf(page, kind);
+  const start = (await flightsOf(page, kind)).at(-1);
   await page.clock.runFor(100);
-  const [later] = await flightsOf(page, kind);
+  const later = (await flightsOf(page, kind)).at(-1);
   expect(later!.y - start!.y).toBeGreaterThan(20);
 });
 

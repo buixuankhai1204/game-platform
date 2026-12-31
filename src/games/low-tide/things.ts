@@ -213,7 +213,7 @@ const LOOKS: Record<Kind, Look> = {
       brush.lineStyle(9, mix(dark, light, 0.5));
       drawLine(brush, acrossSpire(27));
       const opening = turned(oval(12, 18), 0.06).map(({ x, y }) =>
-        leaning({ x: x + 13, y: y + 39 }),
+        leaning({ x: x + 13, y: y + 32 }),
       );
       brush.fillStyle(dark);
       drawShape(brush, opening, 'fill');
