@@ -1,4 +1,4 @@
-import { Core, GameObjects, Input, Scale, Scene, Scenes, Sound, type Types } from 'phaser';
+import { Core, GameObjects, Input, Scale, Scene, Scenes, type Types } from 'phaser';
 import {
   dragged,
   MOTH_RADIUS,
@@ -9,12 +9,14 @@ import {
   act,
   chooseRing,
   createRound,
+  isNewLastSecond,
   pause,
   resume,
   step,
   turnRing,
   type Round,
 } from '../../../logic/lantern-moth/round';
+import { createSounds, type Sounds } from '../sounds';
 import { createLanternView, MIDDLE, type Box, type LanternView } from '../view';
 
 export const WIDTH = 750;
@@ -25,8 +27,6 @@ const HOW_TO_PLAY =
 const BEST_KEY = 'lantern-moth-best';
 const MESSAGE_Y = 350;
 const FONT = { fontFamily: 'system-ui, sans-serif', color: '#f4f1e8', align: 'center' };
-const POINT_SOUND = { from: 660, to: 990, seconds: 0.12 };
-const END_SOUND = { from: 220, to: 90, seconds: 0.4 };
 
 interface Drag {
   readonly pointer: Input.Pointer;
@@ -45,6 +45,7 @@ export class PlayScene extends Scene {
   private heldKeys!: readonly Direction[];
   private heldMs = 0;
   private view!: LanternView;
+  private sounds!: Sounds;
   private headline!: GameObjects.Text;
   private message!: GameObjects.Text;
   private hint!: GameObjects.Text;
@@ -61,6 +62,7 @@ export class PlayScene extends Scene {
     this.drag = null;
     this.heldKeys = [];
     this.view = createLanternView(this);
+    this.sounds = createSounds(this);
     this.headline = this.addText(180, 112);
     this.message = this.addText(MESSAGE_Y, 44).setLineSpacing(16);
     this.hint = this.addText(1220, 44).setLineSpacing(16);
@@ -221,9 +223,12 @@ export class PlayScene extends Scene {
       this.drag = null;
       this.heldKeys = [];
     }
-    if (next.score > before.score) this.playSound(POINT_SOUND);
+    if (next.phase === 'playing' && before.flightMs === 0 && next.lantern !== before.lantern)
+      this.sounds.notch();
+    if (next.score > before.score) this.sounds.freed();
+    if (isNewLastSecond(before, next)) this.sounds.beat();
     if (next.phase === 'over' && before.phase !== 'over') {
-      this.playSound(END_SOUND);
+      this.sounds.end();
       this.best = Math.max(this.best, next.score);
       writeBest(this.best);
     }
@@ -280,21 +285,6 @@ export class PlayScene extends Scene {
       wheels: wheels.map(onScreen),
       candle: candle.map(onScreen),
     });
-  }
-
-  private playSound({ from, to, seconds }: typeof POINT_SOUND) {
-    if (!(this.sound instanceof Sound.WebAudioSoundManager)) return;
-    const { context, destination } = this.sound;
-    const tone = context.createOscillator();
-    const volume = context.createGain();
-    const end = context.currentTime + seconds;
-    tone.frequency.setValueAtTime(from, context.currentTime);
-    tone.frequency.exponentialRampToValueAtTime(to, end);
-    volume.gain.setValueAtTime(0.2, context.currentTime);
-    volume.gain.exponentialRampToValueAtTime(0.001, end);
-    tone.connect(volume).connect(destination);
-    tone.start();
-    tone.stop(end);
   }
 }
 
