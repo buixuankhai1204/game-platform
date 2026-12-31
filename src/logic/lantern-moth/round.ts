@@ -4,6 +4,7 @@ import { createLantern, isOpen, turn, type Lantern } from './lantern';
 export const RESTART_AFTER_MS = 500;
 export const FULL_CANDLE_MS = 60_000;
 export const FLIGHT_MS = 700;
+export const LAST_SECONDS_MS = 10_000;
 
 export type Phase = 'ready' | 'playing' | 'paused' | 'over';
 
@@ -60,6 +61,11 @@ export function step(round: Round, elapsedMs: number, random: () => number): Rou
   const landed =
     round.flightMs > 0 ? { ...round, ...lanternAfter(round.score, random), flightMs: 0 } : round;
   return burn(landed, elapsedMs - round.flightMs);
+}
+
+export function isNewLastSecond(before: Round, now: Round): boolean {
+  if (now.phase !== 'playing' || now.candleMs > LAST_SECONDS_MS) return false;
+  return Math.ceil(now.candleMs / 1000) < Math.ceil(before.candleMs / 1000);
 }
 
 export function pause(round: Round): Round {

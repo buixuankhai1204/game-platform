@@ -11,6 +11,9 @@ export interface State extends Round {
   rings: Box[];
   wheels: Box[];
   candle: Box[];
+  drawnNotches: number[];
+  wingBeat: number;
+  litRings: number;
 }
 
 export interface Finger {
@@ -42,9 +45,14 @@ export async function open(page: Page) {
     };
     window.requestAnimationFrame = (draw) =>
       window.setTimeout(() => draw(performance.now()), frameMs);
-    for (const draw of ['drawArrays', 'drawElements'] as const) {
-      WebGLRenderingContext.prototype[draw] = () => {};
-      WebGL2RenderingContext.prototype[draw] = () => {};
+    for (const { prototype } of [WebGLRenderingContext, WebGL2RenderingContext]) {
+      const whenAsked = <Draw extends (...how: never[]) => void>(draw: Draw) =>
+        new Proxy(draw, {
+          apply: (drawNow, gl, how) =>
+            document.body.dataset.draws ? Reflect.apply(drawNow, gl, how) : undefined,
+        });
+      prototype.drawArrays = whenAsked(prototype.drawArrays);
+      prototype.drawElements = whenAsked(prototype.drawElements);
     }
     window.cancelAnimationFrame = (frame) => window.clearTimeout(frame);
   }, LONG_FRAME_MS);

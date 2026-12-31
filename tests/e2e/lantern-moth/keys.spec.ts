@@ -111,3 +111,31 @@ test('of two held keys the later one turns, also when the earlier one is let go'
   await page.clock.runFor(300);
   expect((await state(page)).lantern).toEqual(turn(lantern, 1, 4));
 });
+
+test('the key still held takes over from the later one after a fresh wait', async ({ page }) => {
+  await open(page);
+  await press(page);
+  await frame(page);
+  const { lantern } = await state(page);
+  const turnedBy = async (notches: number) =>
+    expect(await state(page)).toMatchObject({ flightMs: 0, lantern: turn(lantern, 1, notches) });
+  await page.keyboard.down('ArrowRight');
+  await page.keyboard.down('ArrowLeft');
+  await page.keyboard.up('ArrowRight');
+  await turnedBy(0);
+  await page.keyboard.up('ArrowLeft');
+  await page.clock.runFor(500);
+  await turnedBy(0);
+
+  await page.keyboard.down('ArrowRight');
+  await page.keyboard.down('ArrowLeft');
+  await page.clock.runFor(200);
+  await page.keyboard.up('ArrowLeft');
+  await page.clock.runFor(200);
+  await turnedBy(0);
+  await page.clock.runFor(100);
+  await turnedBy(1);
+  await page.keyboard.up('ArrowRight');
+  await page.clock.runFor(500);
+  await turnedBy(1);
+});

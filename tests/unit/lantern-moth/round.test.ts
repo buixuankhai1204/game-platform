@@ -6,6 +6,7 @@ import {
   createRound,
   FLIGHT_MS,
   FULL_CANDLE_MS,
+  isNewLastSecond,
   pause,
   RESTART_AFTER_MS,
   resume,
@@ -136,5 +137,30 @@ describe('a turn', () => {
     expect(next).toMatchObject({ flightMs: 0, score: 2, chosen: 2, candleMs: 31_990 });
     expect(next.lantern.rings).toHaveLength(3);
     expect(isOpen(next.lantern)).toBe(false);
+  });
+});
+
+describe('the last ten seconds', () => {
+  it.each([
+    [10_001, 10_000, true],
+    [10_000, 9_001, false],
+    [9_001, 9_000, true],
+    [12_001, 12_000, false],
+    [1_001, 1_000, true],
+  ])('a candle from %i to %i ms begins a new one: %s', (before, now, begins) => {
+    expect(isNewLastSecond(playing({ candleMs: before }), playing({ candleMs: now }))).toBe(begins);
+  });
+
+  it('are ten, and neither the end nor a freed moth is one', () => {
+    let round = playing({ candleMs: 12_000 });
+    let seconds = 0;
+    while (round.phase === 'playing') {
+      const next = later(round, 16);
+      if (isNewLastSecond(round, next)) seconds++;
+      round = next;
+    }
+    expect(seconds).toBe(10);
+    const low = playing({ candleMs: 3_000 });
+    expect(isNewLastSecond(low, turnRing(low, 1, -1))).toBe(false);
   });
 });
