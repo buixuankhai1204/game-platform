@@ -29,7 +29,7 @@ test('a round is played to its end and started again by touch', async ({ page })
   await expectAllOnScreen(page);
   expect(await words(page)).toContain('Low Tide Pockets');
   expect(await words(page)).toContain(
-    'Tap or press Space to start\nArrow keys and Space pick\nPress P to pause\nBest 0',
+    'Tap or press Space to start\nArrow keys move, Space picks\nPress P to pause\nBest 0',
   );
   expect((await state(page)).things).toEqual([]);
 

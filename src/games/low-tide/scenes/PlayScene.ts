@@ -20,7 +20,7 @@ import {
 import { createBoard, HEIGHT, pointInField, WIDTH, type Board } from '../view';
 
 const HOW_TO_PLAY = 'Give each jar three of what it asks for; anything else fills a pocket';
-const KEYS = 'Arrow keys and Space pick\nPress P to pause';
+const KEYS = 'Arrow keys move, Space picks\nPress P to pause';
 const BEST_KEY = 'low-tide-best';
 const FONT = { fontFamily: 'system-ui, sans-serif', color: '#f4f1e8', align: 'center' };
 const POINT_SOUND = { from: 660, to: 990, seconds: 0.12 };
@@ -106,9 +106,12 @@ export class PlayScene extends Scene {
     this.input.keyboard?.addCapture('SPACE,LEFT,RIGHT,UP,DOWN');
     this.input.keyboard?.on(`${KEY_DOWN}SPACE`, oncePerPress(pressSpace));
     for (const direction of ['left', 'right', 'up', 'down'] as const) {
-      const move = oncePerFrame(() => {
-        this.mark = moveMark(this.round, this.mark, direction);
-      });
+      const move = () => {
+        const moved = moveMark(this.round, this.mark, direction);
+        if (this.actedThisFrame || moved === this.mark) return;
+        this.actedThisFrame = true;
+        this.mark = moved;
+      };
       this.input.keyboard?.on(`${KEY_DOWN}${direction.toUpperCase()}`, move);
     }
     this.input.keyboard?.on(`${KEY_DOWN}P`, oncePerPress(togglePause));
