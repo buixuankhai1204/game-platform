@@ -154,6 +154,8 @@ type Happening =
 
 A siding lists its wagons from the closed end to the open one. `round.ts` passes the happenings on to the scene, which moves
 and sounds by them. The next colour is drawn evenly among the colours in play, its siding evenly among those with room.
+After 100 arrivals in one turn a colour that repeats the open end of its siding is no longer drawn, so that no chain can go on
+for ever; in play chains stay far below that.
 
 | Value | At the start | Later |
 |---|---|---|

@@ -101,3 +101,4 @@ All tasks add files only, all under `night-shunting.html`, `src/games/night-shun
 
 - 2026-12-31: four tasks in place of the three the brief estimates. The game is the same; the review of this spec found
   that three pull requests would each be well over 400 lines.
+- 2026-12-31: `design.md` names the limit for a chain of arrivals that T1 added. No requirement changes.
