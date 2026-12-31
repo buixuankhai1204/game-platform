@@ -20,6 +20,7 @@ export interface State {
   filled: number;
   picksLeft: number;
   best: number;
+  marked: ({ id: number } & Place) | null;
   texts: ({ text: string } & Place)[];
   things: ThingOnScreen[];
   jars: ({ kind: number; held: number } & Place)[];
@@ -33,6 +34,7 @@ export const FINGER_REACH = 31;
 
 export const state = (page: Page): Promise<State> =>
   page.evaluate(() => JSON.parse(document.body.dataset.state ?? '{}'));
+export const phase = async (page: Page) => (await state(page)).phase;
 export const words = async (page: Page) =>
   (await state(page)).texts.map(({ text }) => text).join('\n');
 export const nextFrame = (page: Page) => page.clock.runFor(48);
@@ -48,15 +50,47 @@ export async function open(page: Page, seed = 7) {
   await page.clock.pauseAt(Date.now() + 60_000);
 }
 
-export function middleOf({ left, right, top, bottom }: Place) {
-  return { x: ((left + right) / 2) * PHONE.width, y: ((top + bottom) / 2) * PHONE.height };
+export function middleOf({ left, right, top, bottom }: Place, screen = PHONE) {
+  return { x: ((left + right) / 2) * screen.width, y: ((top + bottom) / 2) * screen.height };
 }
 
 export async function tapOn(page: Page, place: Place) {
-  const { x, y } = middleOf(place);
+  const { x, y } = middleOf(place, page.viewportSize()!);
   await page.touchscreen.tap(x, y);
   await nextFrame(page);
 }
+
+export async function tap(page: Page) {
+  await page.touchscreen.tap(PHONE.width / 2, 320);
+  await nextFrame(page);
+}
+
+export async function press(page: Page, key: string) {
+  await page.keyboard.press(key);
+  await nextFrame(page);
+}
+
+export async function expectAllOnScreen(page: Page) {
+  const canvas = (await page.locator('canvas').boundingBox())!;
+  const screen = page.viewportSize()!;
+  expect(Math.min(canvas.x, canvas.y)).toBeGreaterThanOrEqual(0);
+  expect(canvas.x + canvas.width).toBeLessThanOrEqual(screen.width);
+  expect(canvas.y + canvas.height).toBeLessThanOrEqual(screen.height);
+  const { texts, things, jars, pockets } = await state(page);
+  expect(texts.length).toBeGreaterThan(0);
+  for (const { left, right, top, bottom } of [...texts, ...things, ...jars, ...pockets]) {
+    expect(Math.min(left, top)).toBeGreaterThanOrEqual(0);
+    expect(Math.max(right, bottom)).toBeLessThanOrEqual(1);
+  }
+}
+
+export const beachOf = ({ things, jars, pockets, filled, picksLeft }: State) => ({
+  ids: things.map(({ id }) => id),
+  held: jars.map(({ kind, held }) => [kind, held]),
+  pocketed: pockets.map(({ kind }) => kind),
+  filled,
+  picksLeft,
+});
 
 export async function untilCalm(page: Page) {
   await expect(async () => {
@@ -65,9 +99,9 @@ export async function untilCalm(page: Page) {
   }).toPass({ timeout: 5_000, intervals: [1] });
 }
 
-const isWanted = ({ jars }: State, { kind }: ThingOnScreen) =>
+export const isWanted = ({ jars }: State, { kind }: ThingOnScreen) =>
   jars.some((jar) => jar.kind === kind);
-const uncovered = ({ things }: State) => things.filter(({ covered }) => !covered);
+export const uncovered = ({ things }: State) => things.filter(({ covered }) => !covered);
 
 export const wanted: Choose = (now) => uncovered(now).find((thing) => isWanted(now, thing));
 export const unwanted: Choose = (now) => uncovered(now).find((thing) => !isWanted(now, thing));
