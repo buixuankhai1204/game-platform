@@ -37,6 +37,8 @@ const PICTURED_LANTERN: Lantern = {
   rings: [22, 1, 15].map((gapStart) => ({ gapStart, partner: null })),
 };
 
+export const PICTURE_TOP = topOf(PICTURE);
+
 export interface Box {
   readonly left: number;
   readonly right: number;
@@ -154,7 +156,7 @@ export function createLanternView(scene: Scene): LanternView {
       };
       if (phase === 'ready') {
         const { left, right } = around(x, y, LANTERN_RADIUS * scale);
-        const top = y - (LANTERN_RADIUS + STRING_LENGTH) * scale;
+        const top = topOf(lanternArt);
         const bottom = y + (LANTERN_RADIUS + TASSEL_LENGTH) * scale;
         return {
           ...shared,
@@ -178,6 +180,10 @@ export function createLanternView(scene: Scene): LanternView {
       };
     },
   };
+}
+
+function topOf({ y, scale }: { y: number; scale: number }): number {
+  return y - (LANTERN_RADIUS + STRING_LENGTH) * scale;
 }
 
 function restingAngle(gapStart: number): number {

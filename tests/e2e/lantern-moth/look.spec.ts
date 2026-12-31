@@ -17,6 +17,7 @@ import {
   start,
   state,
   touchRing,
+  widenLetters,
 } from './support';
 
 const WIDTH = 750;
@@ -180,3 +181,23 @@ test('a still lantern stands below the words and is gone in every round', async 
     await frame(page);
   }
 });
+
+for (const letters of ['usual', 'wide']) {
+  test(`the start screen keeps its words and its lantern apart in ${letters} letters`, async ({
+    page,
+  }) => {
+    if (letters === 'wide') await widenLetters(page);
+    await open(page);
+    for (const size of [PHONE, { width: PHONE.height, height: PHONE.width }]) {
+      await page.setViewportSize(size);
+      await page.clock.runFor(1000);
+      await expectAllOnScreen(page);
+      const { texts, picture } = await state(page);
+      expect(texts).toHaveLength(2);
+      const downwards = [...texts, ...picture];
+      downwards.slice(1).forEach(({ top }, above) => {
+        expect(top - downwards[above]!.bottom).toBeGreaterThan(-1e-6);
+      });
+    }
+  });
+}

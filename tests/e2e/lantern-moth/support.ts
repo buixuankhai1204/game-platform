@@ -63,6 +63,18 @@ export async function open(page: Page) {
   await page.clock.pauseAt(Date.now() + 60_000);
 }
 
+export const widenLetters = (page: Page) =>
+  page.addInitScript(() => {
+    const { prototype } = CanvasRenderingContext2D;
+    const font = Object.getOwnPropertyDescriptor(prototype, 'font')!;
+    Object.defineProperty(prototype, 'font', {
+      ...font,
+      set(value: string) {
+        font.set!.call(this, value.replace('system-ui', "Verdana, 'DejaVu Sans'"));
+      },
+    });
+  });
+
 export const frame = (page: Page) => page.clock.runFor(LONG_FRAME_MS);
 
 export async function start(page: Page) {
