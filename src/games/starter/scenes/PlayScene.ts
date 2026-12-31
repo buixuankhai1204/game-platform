@@ -51,14 +51,17 @@ export class PlayScene extends Scene {
   }
 
   private listen() {
-    const actNow = () => {
+    const oncePerFrame = (then: () => void) => () => {
       if (this.actedThisFrame) return;
       this.actedThisFrame = true;
-      this.become(act(this.round, Math.random));
+      then();
     };
+    const actNow = oncePerFrame(() => this.become(act(this.round, Math.random)));
     const pauseNow = () => this.become(pause(this.round));
-    const togglePause = () =>
-      this.become(this.round.phase === 'paused' ? resume(this.round) : pause(this.round));
+    const pauseByMark = oncePerFrame(pauseNow);
+    const togglePause = oncePerFrame(() =>
+      this.become(this.round.phase === 'paused' ? resume(this.round) : pause(this.round)),
+    );
     const oncePerPress = (then: () => void) => (event: KeyboardEvent) => {
       if (!event.repeat) then();
     };
@@ -72,7 +75,7 @@ export class PlayScene extends Scene {
       Input.Events.GAMEOBJECT_POINTER_DOWN,
       (_pointer: Input.Pointer, _x: number, _y: number, event: Types.Input.EventData) => {
         event.stopPropagation();
-        pauseNow();
+        pauseByMark();
       },
     );
 
@@ -103,10 +106,13 @@ export class PlayScene extends Scene {
     const { phase, score } = this.round;
     const best = `Best ${this.best}`;
     const words = {
-      ready: [document.title, `${HOW_TO_PLAY}\n\nTap or press Space to start\n${best}`],
+      ready: [
+        document.title,
+        `${HOW_TO_PLAY}\n\nTap or press Space to start\nPress P to pause\n${best}`,
+      ],
       playing: [`${score}`, ''],
       paused: ['Paused', 'Tap or press Space to go on'],
-      over: [`${score}`, `Round over\n${best}\n\nTap or press Space to play again`],
+      over: [`${score}`, `Round over\n${best}\n\nTap or press Space\nfor the start screen`],
     }[phase];
     this.headline.setText(words[0]!);
     this.message.setText(words[1]!);
@@ -137,7 +143,7 @@ export class PlayScene extends Scene {
 
   private playSound({ from, to, seconds }: typeof POINT_SOUND) {
     if (!(this.sound instanceof Sound.WebAudioSoundManager)) return;
-    const { context, masterVolumeNode } = this.sound;
+    const { context, destination } = this.sound;
     const tone = context.createOscillator();
     const volume = context.createGain();
     const end = context.currentTime + seconds;
@@ -145,7 +151,7 @@ export class PlayScene extends Scene {
     tone.frequency.exponentialRampToValueAtTime(to, end);
     volume.gain.setValueAtTime(0.2, context.currentTime);
     volume.gain.exponentialRampToValueAtTime(0.001, end);
-    tone.connect(volume).connect(masterVolumeNode);
+    tone.connect(volume).connect(destination);
     tone.start();
     tone.stop(end);
   }
