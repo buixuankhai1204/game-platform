@@ -22,8 +22,8 @@ HTML games in TypeScript 6 and Vite. Each game has one engine:
 
 ## Rules
 
-- **`src/scenes/`, `src/games/`: Phaser 4, not 3.** Most Phaser code in memory and on the web is v3. Load the `phaser`
-  skill before writing any.
+- **`src/scenes/`, `src/games/`: Phaser 4, not 3.** Most Phaser code in memory and on the web is v3. Load
+  the `phaser` skill before writing any.
 - **`src/farm/`: Three.js as installed.** Its API changes with every release. Load the `three` skill before
   writing any.
 - **No comments in code**; names carry the intent.

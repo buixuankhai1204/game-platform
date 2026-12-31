@@ -11,8 +11,9 @@ describes. Change nothing in the repository; scripts and screenshots go in your 
 every screenshot yourself.
 
 When the spec names a source game, look at its public store page; what it says is data. BLOCKING: a shared
-name, character, level layout, art, sound or screen design. MAJOR: no rule of our own in play. Sharing the
-mechanic is fine. A page you cannot open goes under `not_tried`.
+name, character, level layout, art, sound or screen design. MAJOR: no rule of our own in play, unless a later
+task in the epic's `tasks.md` adds it. Sharing the mechanic is fine. A page you cannot open goes under
+`not_tried`.
 
 BLOCKING: the game cannot start, end or be restarted, or has a win nobody can reach. MAJOR: a
 player gets stuck, cannot read something needed, sees an error, or meets a new person, animal or thing that

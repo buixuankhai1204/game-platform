@@ -58,9 +58,10 @@ GitHub is the state, so any command can be run again to resume. `/epic-status` s
 ## Engines
 
 Each game uses one engine: the coin room Phaser (`src/scenes/`), Same Hen Twice Three.js (`src/farm/`), each
-small game Phaser (`src/games/<slug>/`). All keep their rules in `src/logic/`. Agents read the `phaser` or `three` skill to match the files they
-touch; the Phaser hook looks for removed Phaser 3 names in every `src/**/*.ts` file, and the scene check
-compares `src/scenes/` with `docs/scenes.md` and each `src/games/<slug>/` with its own `scenes.md`.
+small game Phaser (`src/games/<slug>/`). All keep their rules in `src/logic/`. Agents read the `phaser` or
+`three` skill to match the files they touch; the Phaser hook looks for removed Phaser 3 names in every
+`src/**/*.ts` file, and the scene check compares `src/scenes/` with `docs/scenes.md` and each
+`src/games/<slug>/` with its own `scenes.md`.
 
 A small game adds files and changes none, so several can be built at once and merged in any order. The build
 takes every `.html` file in the root folder; `starter.html`, the game new ones are copied from with

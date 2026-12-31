@@ -38,17 +38,18 @@ every pick has ended, close the batch issue and go on as if none were open.
 
 1. **Known games**: the keys in `gh issue list --label clones --state closed --limit 500 --json number,body`. A
    key is the store id; for a web find, its name in lower case and its page address.
-2. **Charts**: `node scripts/scout.mjs --known <store ids, by comma>`; leave the option out when there are none.
-   It prints `games`, already in order, and `failed`. Name every failed chart to the user. Exit code 1 means no
-   chart could be read: go on with web search alone, and say that no numbers stand behind the list.
+2. **Charts**: `node scripts/scout.mjs --known <store ids, by comma>`. Only store ids: leave the keys of web finds
+   out, and the option too when no id is left. It prints `games`, already in order, and `failed`. Name every
+   entry of `failed` to the user. Exit code 1: nothing was measured, so go on with web search alone and say that
+   no numbers stand behind the list. Exit code 2: an option is badly formed; correct it and run again.
 3. **Web search** for browser games and social hits the charts do not show. Drop a find whose key is known, by
    its name or by its address, and one that is already in the charts' list.
 4. **Fit**: the loop is one sentence, works with one thumb upright, can be drawn with plain shapes, and gets
    harder by rule, not by handmade levels. Drop what needs a brand, other players, 3D, a story or a download,
    and a mechanic that is already in this repo or on the list. Count what you drop, by reason.
 5. **Brief** at most six games with `${CLAUDE_SKILL_DIR}/templates/brief.md`, and recommend up to three. No two
-   share a mechanic. A slug is lower-case words joined by hyphens, and new: no such page, `src/games/` folder,
-   `epic/` branch or other brief.
+   share a mechanic. A slug is lower-case words joined by hyphens, starting with a letter, and new: no path
+   under "Files of a game" exists for it, and no `epic/` branch or other brief has it.
 6. `scripts/setup-labels.sh` if the label is missing, then `gh issue create --label clones --title "Clones:
    <date>"` with `${CLAUDE_SKILL_DIR}/templates/shortlist.md`. **Nothing fits**: say so, with the counts, and
    open no issue.
@@ -73,8 +74,8 @@ game, side by side, the first of these that is not done yet, so that a stopped s
    - the first line under the title of `epic.md` is `Batch: #<n>, continue with /clones`, and the brief follows
      word for word; `merge_policy: human`;
    - at most four tasks, and only new files, all under "Files of a game" below;
-   - T1 says: "Start with `node scripts/new-game.mjs <slug> "<title>"`, then change the copy." The copied lines
-     count toward its size, so it does little more;
+   - T1 says: "Start with `node scripts/new-game.mjs <slug> "<title>"` and commit the untouched copy on its own.
+     The copy, about 680 lines, does not count toward the 400; what changes after that commit does.";
    - every task that changes what a player sees has `game-reviewer` under Reviewers.
 4. **The brief no longer holds**, or a finding is open after three rounds: ask the user about this game only,
    with what would change, and go on with the others. Record the question and the answer on the batch issue.
