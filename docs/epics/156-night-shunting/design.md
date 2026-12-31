@@ -176,7 +176,7 @@ The game is 750 by 1334 units; at 375 px wide one unit is half a pixel.
 | Ready | Space starts | tap starts, and chooses nothing | name, one sentence, how to start and pause, best score; no yard yet |
 | Playing | left, right move the mark, Space chooses and moves, P pauses | tap a siding, anywhere on its length; pause mark at the top right | from top to bottom: score, announcement, five upright sidings with the open end at the top; a siding is 65 px wide to the finger |
 | Paused | Space or P goes on, and chooses nothing | tap goes on, and chooses nothing | everything stands still; yard dimmed, the words over it on a dark band, "Paused" |
-| Over | Space, half a second later | tap, half a second later | the full siding and the wagon before it stay in sight and are marked; the words below the score, in place of the announcement of the next wagon |
+| Over | Space, half a second later | tap, half a second later | the full siding and the wagon before it stay in sight and are marked; the words below the score, in place of the announcement of the next wagon; beside the yard in a window much wider than high |
 
 From top to bottom, in units: score to 200, words of the over screen to 420, next wagon and signal to 560, sidings from 580
 to 1260.
