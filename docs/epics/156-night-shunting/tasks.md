@@ -8,6 +8,7 @@
 | T2 | Play a night in the yard by touch | gameplay | scene | T1 | 2 | M | game-reviewer | #159 |
 | T3 | Play it by keyboard and through every interruption | gameplay | scene | T2 | 3 | M | game-reviewer | #160 |
 | T4 | Draw the yard and let it sound | gameplay | scene | T3 | 4 | M | game-reviewer | #161 |
+| T5 | Let the fourth wagon leave from a full siding | gameplay | logic | T4 | 5 | S | game-reviewer | #187 |
 
 Kinds: `logic`, `scene`, `level`, `asset`, `tooling`, `docs`. `verifier` and `code-reviewer` always run.
 
@@ -98,6 +99,28 @@ All tasks add files only, all under `night-shunting.html`, `src/games/night-shun
   `night-shunting-paused`, `night-shunting-over`, `night-shunting-over-turned`, `night-shunting-turned`; drawn once, before the epic is handed over
 - **Out of scope:** new rules, music
 
+## T5 - Let the fourth wagon leave from a full siding
+
+- **Goal:** Four of one colour at the open end leave as a train, also when the fourth arrives at a full siding.
+- **Requirements:** R3, R8, R10
+- **Flows:** D2
+- **Skill:** testing, phaser
+- **Files:** `src/logic/night-shunting/yard.ts`, `tests/unit/night-shunting/yard.test.ts`,
+  `src/games/night-shunting/view.ts`, `src/games/night-shunting/scenes/PlayScene.ts`,
+  `tests/e2e/night-shunting/look.spec.ts`; about 100 lines
+- **Done when:**
+  - [ ] a wagon that arrives at a full siding ending in three of its colour completes the train: it is counted, the four
+        leave, the next wagon is announced and the round goes on; also as a link in a chain of arrivals
+  - [ ] every other arrival at a full siding ends the round as before, also when all five sidings are full, and no chain can
+        go on for ever
+  - [ ] the player sees the wagon roll up, the four leave, and hears both; no wagon is drawn over another or left behind
+  - [ ] on the start screen the title keeps a clear distance from the words in a wide system font too
+  - [ ] the simulated rounds still end, and care is still rewarded over chance; the pull request names the medians before
+        and after
+- **Verify:** `npm run check`; `npm run test:e2e -- tests/e2e/night-shunting`
+- **Evidence:** none of its own
+- **Out of scope:** a new word or sign for the rescue, other numbers of the timetable
+
 ## Change log
 
 - 2026-12-31: four tasks in place of the three the brief estimates. The game is the same; the review of this spec found
@@ -110,3 +133,5 @@ All tasks add files only, all under `night-shunting.html`, `src/games/night-shun
   them. No requirement changes.
 - 2026-12-31: two moves between arrivals come from 3 trains on, not 5. Played at three paces, the step before was a lull of
   up to 23 moves a train. The number was open to change in play; no requirement changes.
+- 2026-12-31: R8 changes with the user's yes in chat: the fourth wagon of a colour leaves with its train from a full siding
+  too. T5 builds it, and moves the words of the start screen a little for wide fonts.

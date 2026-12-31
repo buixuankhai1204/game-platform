@@ -5,7 +5,7 @@
 The player chooses a siding and then where its wagons go. Same colours come together; four at the open end leave as a
 train. After every few moves a wagon rolls into the siding that was announced, so the player keeps that one open while
 sorting the rest. It gets harder with more colours and with fewer moves between arrivals. It ends when a wagon arrives
-at a siding that is full.
+at a siding that is full and does not complete a train there.
 
 The mechanic comes from [Sort Streak](https://apps.apple.com/us/app/sort-streak-color-puzzle/id6812166638). Taken:
 moving same-coloured groups between short rows until a group is complete. Ours: the yard, the drawing, the sounds, one
@@ -29,7 +29,7 @@ stateDiagram-v2
     [*] --> Ready
     Ready --> Playing: tap or space
     Playing --> Playing: move, arrival, train
-    Playing --> Over: wagon arrives at a full siding
+    Playing --> Over: wagon arrives at a full siding, no train
     Playing --> Paused: P, pause mark, tab hidden
     Paused --> Playing: P, space, tap
     Over --> Ready: tap or space, half a second later
@@ -78,7 +78,7 @@ sequenceDiagram
     participant T as timetable.ts
     loop while no move is left before the arrival, or no move is possible
         R->>Y: arrive
-        alt the announced siding is full
+        alt the announced siding is full and does not end in three of the wagon's colour
             Y-->>R: full
             R-->>S: over
         else
@@ -203,6 +203,7 @@ None: everything is drawn or made in code.
 |---|---|---|
 | A group moves as far as there is room | fewer refused taps, known from other sorting games | all or nothing: feels like a broken tap |
 | Four at the open end leave, others stay | an endless yard cannot wait for a pure siding | whole siding of one colour: rounds jam |
+| The fourth of a colour leaves from a full siding too | the start screen promises a train for four of one colour; ending the night there looked like a mistake of the game. The user's decision | the full siding always ends the round: played, felt unfair |
 | Five sidings of five places | in the trial six sidings, or six places, made careful play nearly endless | tried: 6 by 6, 6 by 5, 5 by 6 |
 | Moves count, not seconds | planning is what the mechanic is good at | a clock: another game |
 

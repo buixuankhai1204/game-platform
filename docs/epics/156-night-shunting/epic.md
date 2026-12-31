@@ -2,7 +2,7 @@
 id: 156-night-shunting
 title: Night Shunting
 issue: 156
-status: done
+status: running
 merge_policy: human
 approved_by: buixuankhai1204
 approved_at: 2026-12-31T05:35:57Z
@@ -48,7 +48,7 @@ player, careful play sent off about 32 trains and random moves about 14.
 | R5 | WHEN the announced number of moves has been made THE game SHALL roll that wagon into that siding and announce the next one. | unit: count, siding, colour, next announcement |
 | R6 | IF no move is possible THEN THE game SHALL bring the next wagon at once, one after the other, each with its announcement, until a move is possible or the round ends. | unit: a chain of arrivals; a yard with every siding full |
 | R7 | WHEN more trains have been sent off THE game SHALL bring more colours, up to six, and quicker arrivals. | unit: the table of `timetable.ts` at its limits |
-| R8 | WHEN a wagon arrives at a full siding THE game SHALL end the round. | unit: a full siding; browser: a round played to its end |
+| R8 | WHEN a wagon arrives at a full siding THE game SHALL end the round, unless it is the fourth of its colour at the open end: then the train leaves (R3) and the round goes on. | unit: a full siding, with and without three of the colour at its end; browser: a round played to its end |
 | R19 | WHEN a move, a refused move, an arrival, a train or the end happens THE game SHALL show it moving and play its own sound through the node that mutes the game. | browser: the sounds started for each event, noise as well as tones; game-reviewer: the movements |
 | R9 | THE game SHALL show on each wagon a sign that belongs to its colour alone. | browser: colour and sign are published together; evidence looked at in grey; game-reviewer |
 | R10 | WHEN the page has loaded THE game SHALL show its name, what to do in one sentence, how to start and to pause, and the best score, and SHALL start a round at a tap or Space. | browser: words on the ready screen; a round starts by each |
@@ -66,7 +66,8 @@ player, careful play sent off about 32 trains and random moves about 14.
   engine the player steers.
 - A2: Moving a single group to and fro is allowed. It costs moves, and moves bring wagons.
 - A3: The next siding is chosen among those that have room when it is announced, so the player can always see the
-  danger coming. When every siding is full there is no move either: the first siding is announced and the round ends.
+  danger coming. When every siding is full there is no move either: the first siding is announced and the round ends,
+  unless that wagon completes a train there.
 - A4: There is no asset that can fail to load: pictures are drawn in code and sounds are made with Web Audio, as in
   the starter.
 - A5: The numbers in the tables of `design.md` are starting values. A task may change one when its tests or play
