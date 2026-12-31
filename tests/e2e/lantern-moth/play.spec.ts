@@ -132,6 +132,14 @@ test('while a moth flies no ring turns and no candle burns', async ({ page }) =>
   await open(page);
   const setFingers = await fingers(page);
   await start(page);
+  await freeMoth(page, setFingers, false);
+  await awaitLantern(page);
+  const second = (await state(page)).lantern;
+  await setFingers('touchMove', [await pointOn(page, 300, 15)]);
+  await setFingers('touchMove', [await pointOn(page, 300, 18)]);
+  expect(await state(page)).toMatchObject({ lantern: second, held: null });
+  await setFingers('touchEnd', []);
+
   await freeMoth(page, setFingers);
   const { lantern, candleMs } = await state(page);
   await page.clock.runFor(300);
@@ -139,9 +147,9 @@ test('while a moth flies no ring turns and no candle burns', async ({ page }) =>
   await setFingers('touchMove', [await pointOn(page, 300, 3)]);
   expect(await state(page)).toMatchObject({ lantern, candleMs, held: null });
   await awaitLantern(page);
-  const next = (await state(page)).lantern;
+  const third = (await state(page)).lantern;
   await setFingers('touchMove', [await pointOn(page, 300, 9)]);
-  expect((await state(page)).lantern).toEqual(next);
+  expect((await state(page)).lantern).toEqual(third);
 });
 
 test('linked rings are shown and turn against each other', async ({ page }) => {
@@ -221,12 +229,14 @@ test('turning the phone in a drag keeps the lantern whole, centred and still', a
   const { lantern } = await state(page);
   await touchRing(page, setFingers, 1);
   await page.setViewportSize({ width: PHONE.height, height: PHONE.width });
-  await frame(page);
-  await frame(page);
+  await page.clock.runFor(1000);
   await expectAllOnScreen(page);
   const turned = await state(page);
+  expect(turned.rings[1]!.right - turned.rings[1]!.left).toBeLessThan(0.5);
   for (const box of [turned.texts[0]!, turned.rings[1]!, turned.candle[0]!])
     expect(middleOf(box)).toBeCloseTo(0.5);
-  await setFingers('touchMove', [await pointOn(page, 300, 9)]);
+  await setFingers('touchMove', [await pointOn(page, 300, 8.9)]);
   expect(await state(page)).toMatchObject({ phase: 'playing', held: 1, lantern });
+  await setFingers('touchMove', [await pointOn(page, 300, 10)]);
+  expect((await state(page)).lantern).toEqual(turn(lantern, 1, 1));
 });

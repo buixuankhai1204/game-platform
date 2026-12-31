@@ -106,13 +106,19 @@ export async function touchRing(page: Page, setFingers: SetFingers, ring: number
   await setFingers('touchStart', [await pointOn(page, radius, 0)]);
 }
 
-export async function dragRing(page: Page, setFingers: SetFingers, ring: number, notches: number) {
+export async function dragRing(
+  page: Page,
+  setFingers: SetFingers,
+  ring: number,
+  notches: number,
+  letGo = true,
+) {
   await touchRing(page, setFingers, ring);
   const direction = Math.sign(notches);
   for (let notch = 0; notch <= Math.abs(notches); notch++) {
     await setFingers('touchMove', [await pointOn(page, 350, direction * (notch + 0.1))]);
   }
-  await setFingers('touchEnd', []);
+  if (letGo || (await state(page)).flightMs === 0) await setFingers('touchEnd', []);
 }
 
 export function turnsToOpen({ rings, gap }: Lantern): { ring: number; notches: number }[] {
@@ -135,11 +141,11 @@ export function turnsToOpen({ rings, gap }: Lantern): { ring: number; notches: n
   throw new Error('this lantern cannot be opened');
 }
 
-export async function freeMoth(page: Page, setFingers: SetFingers) {
+export async function freeMoth(page: Page, setFingers: SetFingers, letGo = true) {
   const { lantern, score } = await state(page);
   for (const { ring, notches } of turnsToOpen(lantern)) {
     if ((await state(page)).score > score) break;
-    if (notches !== 0) await dragRing(page, setFingers, ring, notches);
+    if (notches !== 0) await dragRing(page, setFingers, ring, notches, letGo);
   }
   expect(await state(page)).toMatchObject({ score: score + 1, flightMs: FLIGHT_MS });
 }
