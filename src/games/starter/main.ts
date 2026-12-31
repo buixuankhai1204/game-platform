@@ -8,5 +8,6 @@ new Game({
   height: HEIGHT,
   backgroundColor: '#18212f',
   scale: { mode: Scale.EXPAND, autoCenter: Scale.CENTER_BOTH, expandParent: false },
+  input: { activePointers: 2 },
   scene: [PlayScene],
 });

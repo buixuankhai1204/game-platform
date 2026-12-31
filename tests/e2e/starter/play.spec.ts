@@ -49,6 +49,13 @@ async function miss(page: Page, act: typeof tap) {
   await act(page);
 }
 
+async function fingers(page: Page) {
+  const touch = await page.context().newCDPSession(page);
+  type Finger = { x: number; y: number; id: number };
+  return (type: 'touchStart' | 'touchEnd', touchPoints: Finger[]) =>
+    touch.send('Input.dispatchTouchEvent', { type, touchPoints });
+}
+
 async function setHidden(page: Page, hidden: boolean) {
   await page.evaluate((next) => {
     Object.defineProperty(document, 'hidden', { configurable: true, get: () => next });
@@ -56,7 +63,12 @@ async function setHidden(page: Page, hidden: boolean) {
   }, hidden);
 }
 
-async function expectTextsOnScreen(page: Page) {
+async function expectAllOnScreen(page: Page) {
+  const canvas = (await page.locator('canvas').boundingBox())!;
+  const screen = page.viewportSize()!;
+  expect(Math.min(canvas.x, canvas.y)).toBeGreaterThanOrEqual(0);
+  expect(canvas.x + canvas.width).toBeLessThanOrEqual(screen.width);
+  expect(canvas.y + canvas.height).toBeLessThanOrEqual(screen.height);
   const { texts } = await state(page);
   expect(texts.length).toBeGreaterThan(0);
   for (const { left, right, top, bottom } of texts) {
@@ -79,7 +91,7 @@ for (const { name, act, pause } of WAYS) {
     const problems = watchForProblems(page);
     const look = async (picture: string) => {
       await page.clock.runFor(48);
-      await expectTextsOnScreen(page);
+      await expectAllOnScreen(page);
       if (name === 'touch') await evidence(page, picture);
     };
     await start(page);
@@ -107,6 +119,9 @@ for (const { name, act, pause } of WAYS) {
     await act(page);
     await page.clock.runFor(48);
     expect(await state(page)).toMatchObject({ phase: 'ready', score: 0, best: 1 });
+    await act(page);
+    await page.clock.runFor(48);
+    expect(await state(page)).toMatchObject({ phase: 'playing', score: 0, best: 1 });
     expect(problems).toEqual([]);
   });
 }
@@ -156,6 +171,70 @@ test('a tap and Space in one frame act once', async ({ page }) => {
   expect(await state(page)).toMatchObject({ phase: 'playing', score: 1 });
 });
 
+test('a second finger plays and pauses while the first one rests', async ({ page }) => {
+  const problems = watchForProblems(page);
+  await start(page);
+  const setFingers = await fingers(page);
+  const resting = { x: 80, y: 500, id: 0 };
+  const second = { x: 200, y: 600, id: 1 };
+  await setFingers('touchStart', [resting]);
+  expect(await phase(page)).toBe('playing');
+  await runUntil(page, inLight);
+  await setFingers('touchStart', [resting, second]);
+  expect(await state(page)).toMatchObject({ phase: 'playing', score: 1 });
+  await setFingers('touchEnd', [second]);
+  await page.clock.runFor(48);
+  await setFingers('touchStart', [resting, { ...PAUSE_BUTTON, id: 1 }]);
+  expect(await state(page)).toMatchObject({ phase: 'paused', score: 1 });
+  expect(problems).toEqual([]);
+});
+
+test('two fingers in one frame act once', async ({ page }) => {
+  await start(page);
+  const setFingers = await fingers(page);
+  const left = { x: 80, y: 600, id: 0 };
+  const right = { x: 300, y: 600, id: 1 };
+  await setFingers('touchStart', [left, right]);
+  expect(await phase(page)).toBe('playing');
+  await setFingers('touchEnd', []);
+  await runUntil(page, inLight);
+  await setFingers('touchStart', [left, right]);
+  expect(await state(page)).toMatchObject({ phase: 'playing', score: 1 });
+  await setFingers('touchEnd', []);
+  await page.clock.runFor(48);
+  await setFingers('touchStart', [{ ...PAUSE_BUTTON, id: 0 }, right]);
+  expect(await state(page)).toMatchObject({ phase: 'paused', score: 1 });
+});
+
+test('the tones pass the node that mutes the game', async ({ page }) => {
+  await page.addInitScript(() => {
+    const next = new Map<AudioNode, AudioNode>();
+    const tones: boolean[] = [];
+    let muteNode: AudioNode | undefined;
+    const reachesMute = (node?: AudioNode): boolean =>
+      node !== undefined && (node === muteNode || reachesMute(next.get(node)));
+    AudioNode.prototype.connect = new Proxy(AudioNode.prototype.connect, {
+      apply(connect, from: AudioNode, to: [AudioNode]) {
+        muteNode ??= from;
+        next.set(from, to[0]);
+        return Reflect.apply(connect, from, to);
+      },
+    });
+    OscillatorNode.prototype.start = new Proxy(OscillatorNode.prototype.start, {
+      apply(begin, tone: OscillatorNode, when: [number?]) {
+        tones.push(reachesMute(tone));
+        document.body.dataset.tones = JSON.stringify(tones);
+        return Reflect.apply(begin, tone, when);
+      },
+    });
+  });
+  await start(page);
+  await tap(page);
+  await hit(page, tap);
+  await miss(page, tap);
+  expect(await page.evaluate(() => document.body.dataset.tones)).toBe('[true,true]');
+});
+
 test('the best score survives a reload', async ({ page }) => {
   await start(page);
   await tap(page);
@@ -192,7 +271,7 @@ test('turning the phone in a round keeps the game in the middle', async ({ page 
   await tap(page);
   await page.setViewportSize({ width: PHONE.height, height: PHONE.width });
   await page.clock.runFor(1000);
-  await expectTextsOnScreen(page);
+  await expectAllOnScreen(page);
   const [score] = (await state(page)).texts;
   expect((score!.left + score!.right) / 2).toBeCloseTo(0.5);
   expect(await phase(page)).toBe('playing');
