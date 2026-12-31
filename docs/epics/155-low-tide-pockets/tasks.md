@@ -87,7 +87,8 @@ All tasks add files only, all under `low-tide.html`, `src/games/low-tide/`, `src
 - **Files:** `src/games/low-tide/things.ts` (130 lines), `src/games/low-tide/sounds.ts` (60), `src/games/low-tide/view.ts`
   (80 changed), `src/games/low-tide/scenes/PlayScene.ts` (30 changed), `src/games/low-tide/main.ts`, `low-tide.html`,
   `tests/e2e/low-tide/look.spec.ts` (100), `src/games/low-tide/scenery.ts`, `src/logic/low-tide/marking.ts`,
-  `tests/e2e/low-tide/sounds.spec.ts`, `tests/unit/low-tide/things.test.ts`
+  `tests/e2e/low-tide/sounds.spec.ts`, `tests/unit/low-tide/things.test.ts`,
+  `tests/e2e/low-tide/pockets.spec.ts`, `src/logic/low-tide/beach.ts` (exports only)
 - **Done when:**
   - [ ] the eight kinds, jars, pockets, sand and water look as "Look and sound" says, and can be told apart in grey; the page
         around the game has the colour of the beach
