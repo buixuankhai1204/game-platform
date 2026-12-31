@@ -1,18 +1,50 @@
-import { choose, createYard, type Happening, type Yard } from './yard';
+import { choose, createYard, SIDINGS, type Happening, type Yard } from './yard';
 
 export const RESTART_AFTER_MS = 500;
 
 export type Phase = 'ready' | 'playing' | 'paused' | 'over';
+
+export interface Mark {
+  readonly siding: number;
+  readonly isShown: boolean;
+}
 
 export interface Round {
   readonly phase: Phase;
   readonly yard: Yard;
   readonly happenings: readonly Happening[];
   readonly overForMs: number;
+  readonly mark: Mark;
 }
 
 export function createRound(random: () => number): Round {
-  return { phase: 'ready', yard: createYard(random), happenings: [], overForMs: 0 };
+  const mark = { siding: Math.floor(SIDINGS / 2), isShown: false };
+  return { phase: 'ready', yard: createYard(random), happenings: [], overForMs: 0, mark };
+}
+
+export function tap(round: Round, siding: number | null, random: () => number): Round {
+  const touched = round.phase === 'playing' ? siding : null;
+  return act(markAt(round, touched ?? round.mark.siding, false), siding, random);
+}
+
+export function tapPauseMark(round: Round): Round {
+  return pause(markAt(round, round.mark.siding, false));
+}
+
+export function pressSpace(round: Round, random: () => number): Round {
+  const { siding } = round.mark;
+  return act(markAt(round, siding, true), siding, random);
+}
+
+export function pressP(round: Round): Round {
+  const marked = markAt(round, round.mark.siding, true);
+  return round.phase === 'paused' ? resume(marked) : pause(marked);
+}
+
+export function pressArrow(round: Round, by: -1 | 1): Round {
+  if (round.phase !== 'playing') return round;
+  const siding = Math.min(Math.max(round.mark.siding + by, 0), SIDINGS - 1);
+  return markAt(round, siding, true);
 }
 
 export function act(round: Round, siding: number | null, random: () => number): Round {
@@ -38,6 +70,10 @@ export function pause(round: Round): Round {
 
 export function resume(round: Round): Round {
   return round.phase === 'paused' ? { ...round, phase: 'playing' } : round;
+}
+
+function markAt(round: Round, siding: number, isShown: boolean): Round {
+  return { ...round, mark: { siding, isShown } };
 }
 
 function shunt(round: Round, siding: number, random: () => number): Round {

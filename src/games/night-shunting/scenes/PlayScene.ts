@@ -10,17 +10,21 @@ import {
   type Types,
 } from 'phaser';
 import {
-  act,
   createRound,
   pause,
-  resume,
+  pressArrow,
+  pressP,
+  pressSpace,
   step,
+  tap,
+  tapPauseMark,
   type Round,
 } from '../../../logic/night-shunting/round';
 import { createBoard, FONT, HEIGHT, layOut, sidingAt, WIDTH, type Board } from '../view';
 
 const HOW_TO_PLAY =
-  'Choose a siding, then where its wagons go: four of one colour leave as a train';
+  'Send trains of four in one colour, and keep room: wagons keep coming, and a full siding ends the night';
+const CONTROLS = 'Tap a siding, then where its wagons go, or use the arrow keys and Space';
 const BEST_KEY = 'night-shunting-best';
 const POINT_SOUND = { from: 660, to: 990, seconds: 0.12 };
 const END_SOUND = { from: 220, to: 90, seconds: 0.4 };
@@ -49,7 +53,7 @@ export class PlayScene extends Scene {
     this.title = this.addText(280, 112);
     this.intro = this.addText(820, 44).setLineSpacing(16);
     this.score = this.addText(110, 72);
-    this.ending = this.addText(310, 40).setLineSpacing(6);
+    this.ending = this.addText(300, 36).setLineSpacing(6);
     this.pausedWords = this.addText(920, 48).setLineSpacing(16);
     this.pauseButton = this.add
       .text(WIDTH, 0, 'II', { ...FONT, fontSize: 60, fontStyle: 'bold', padding: { x: 60, y: 45 } })
@@ -77,23 +81,24 @@ export class PlayScene extends Scene {
       this.actedThisFrame = true;
       then();
     };
-    const actNow = oncePerFrame(() => this.become(act(this.round, null, Math.random)));
     const tapNow = (pointer: Input.Pointer) => {
       const { x, y } = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
-      oncePerFrame(() => this.become(act(this.round, sidingAt(x, y), Math.random)))();
+      oncePerFrame(() => this.become(tap(this.round, sidingAt(x, y), Math.random)))();
     };
     const pauseNow = () => this.become(pause(this.round));
-    const pauseByMark = oncePerFrame(pauseNow);
-    const togglePause = oncePerFrame(() =>
-      this.become(this.round.phase === 'paused' ? resume(this.round) : pause(this.round)),
-    );
-    const oncePerPress = (then: () => void) => (event: KeyboardEvent) => {
-      if (!event.repeat) then();
-    };
+    const pauseByMark = oncePerFrame(() => this.become(tapPauseMark(this.round)));
     const { KEY_DOWN } = Input.Keyboard.Events;
-    this.input.keyboard?.addCapture('SPACE');
-    this.input.keyboard?.on(`${KEY_DOWN}SPACE`, oncePerPress(actNow));
-    this.input.keyboard?.on(`${KEY_DOWN}P`, oncePerPress(togglePause));
+    const onPress = (key: string, press: (round: Round) => Round) => {
+      const pressNow = oncePerFrame(() => this.become(press(this.round)));
+      this.input.keyboard?.on(`${KEY_DOWN}${key}`, (event: KeyboardEvent) => {
+        if (!event.repeat) pressNow();
+      });
+    };
+    this.input.keyboard?.addCapture('SPACE,LEFT,RIGHT');
+    onPress('SPACE', (round) => pressSpace(round, Math.random));
+    onPress('P', pressP);
+    onPress('LEFT', (round) => pressArrow(round, -1));
+    onPress('RIGHT', (round) => pressArrow(round, 1));
     this.input.on(Input.Events.POINTER_DOWN, tapNow);
 
     this.pauseButton.on(
@@ -134,13 +139,13 @@ export class PlayScene extends Scene {
     this.title.setText(isReady ? document.title : '');
     this.intro.setText(
       isReady
-        ? `${HOW_TO_PLAY}\n\nTap or press Space to start\nPress P or tap II to pause\n${best}`
+        ? `${HOW_TO_PLAY}\n\n${CONTROLS}\n\nTap or press Space to start\nPress P or tap II to pause\n${best}`
         : '',
     );
     this.score.setText(isReady ? '' : `Trains ${yard.trains}`);
     this.ending.setText(
       phase === 'over'
-        ? `Siding ${yard.next.siding + 1} was full\n${best}\nTap or press Space\nfor the start screen`
+        ? `No room for the next wagon\nin siding ${yard.next.siding + 1}\n${best}\nTap or press Space\nfor the start screen`
         : '',
     );
     this.pausedWords.setText(phase === 'paused' ? 'Paused\nTap or press Space to go on' : '');
@@ -162,8 +167,8 @@ export class PlayScene extends Scene {
       ...rest,
       ...onScreen(place),
     });
-    const { phase, yard } = this.round;
-    const { sidings, next, signal } = layOut(this.round);
+    const { phase, yard, mark: marked } = this.round;
+    const { sidings, next, signal, mark } = layOut(this.round);
     const texts = this.children
       .getAll()
       .filter((child) => child instanceof GameObjects.Text)
@@ -180,6 +185,7 @@ export class PlayScene extends Scene {
       })),
       next: next && { ...placed(next), siding: yard.next.siding, movesLeft: yard.next.movesLeft },
       signal: signal && onScreen(signal),
+      mark: mark && { siding: marked.siding, ...onScreen(mark) },
       texts,
     });
   }

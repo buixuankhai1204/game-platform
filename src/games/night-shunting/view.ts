@@ -16,6 +16,7 @@ const YARD = { left: 50, top: 580, sidingWidth: 130, sidingHeight: 680 };
 const PLACE_HEIGHT = 132;
 const WAGON = { width: 92, height: 116 };
 const NEXT_WAGON_Y = 498;
+const TOUCH_TOP = NEXT_WAGON_Y - WAGON.height / 2;
 const SIGNAL = { radius: 34, fromWagon: 96 };
 const LIFTED_BY = 18;
 const DIMMED = 0.3;
@@ -24,6 +25,7 @@ const TRACK_COLOUR = 0x26334a;
 const BUFFER_COLOUR = 0x5a6a86;
 const SIGN_COLOUR = 0x10182a;
 const CHOSEN_COLOUR = 0xffffff;
+const MARK_COLOUR = 0xffffff;
 const FULL_COLOUR = 0xff9f1c;
 const SIGNAL_COLOURS = { go: 0x1f7a4d, last: 0xc2303a };
 const BAND_COLOUR = 0x0b1120;
@@ -39,22 +41,23 @@ const LIVERIES = [
 
 type Sign = (typeof LIVERIES)[Colour]['sign'];
 
-export interface WagonShown {
+interface WagonShown {
   readonly colour: Colour;
   readonly sign: Sign;
   readonly isLifted: boolean;
   readonly place: Geom.Rectangle;
 }
 
-export interface SidingShown {
+interface SidingShown {
   readonly place: Geom.Rectangle;
   readonly wagons: readonly WagonShown[];
 }
 
-export interface YardShown {
+interface YardShown {
   readonly sidings: readonly SidingShown[];
   readonly next: WagonShown | null;
   readonly signal: Geom.Rectangle | null;
+  readonly mark: Geom.Rectangle | null;
 }
 
 export interface Board {
@@ -62,12 +65,14 @@ export interface Board {
 }
 
 export function sidingAt(x: number, y: number): number | null {
-  const siding = sidingPlaces().findIndex((place) => place.contains(x, y));
+  const siding = sidingPlaces().findIndex(
+    ({ left, right, bottom }) => x >= left && x < right && y >= TOUCH_TOP && y < bottom,
+  );
   return siding < 0 ? null : siding;
 }
 
-export function layOut({ phase, yard }: Round): YardShown {
-  if (phase === 'ready') return { sidings: [], next: null, signal: null };
+export function layOut({ phase, yard, mark }: Round): YardShown {
+  if (phase === 'ready') return { sidings: [], next: null, signal: null, mark: null };
   const { siding, colour } = yard.next;
   const places = sidingPlaces();
   const nextX = places[siding]!.centerX;
@@ -82,6 +87,7 @@ export function layOut({ phase, yard }: Round): YardShown {
       phase === 'over'
         ? null
         : centred(signalX, NEXT_WAGON_Y, SIGNAL.radius * 2, SIGNAL.radius * 2),
+    mark: mark.isShown && phase !== 'over' ? frameAround(places[mark.siding]!) : null,
   };
 }
 
@@ -95,7 +101,9 @@ export function createBoard(scene: Scene): Board {
   let drawn: Round | undefined;
   return {
     draw(round) {
-      if (round.yard === drawn?.yard && round.phase === drawn.phase) return;
+      const isDrawn =
+        round.yard === drawn?.yard && round.phase === drawn.phase && round.mark === drawn.mark;
+      if (isDrawn) return;
       drawn = round;
       const { next } = round.yard;
       const isOver = round.phase === 'over';
@@ -110,6 +118,7 @@ export function createBoard(scene: Scene): Board {
         }
         if (isOver && index === next.siding) outline(pen, trackIn(place), FULL_COLOUR);
       });
+      if (shown.mark) outline(pen, shown.mark, MARK_COLOUR);
       if (shown.next) drawWagon(pen, shown.next);
       if (shown.next && isOver) outline(pen, shown.next.place, FULL_COLOUR);
       if (shown.signal) {
@@ -153,6 +162,10 @@ function centred(x: number, y: number, width: number, height: number): Geom.Rect
 
 function trackIn(place: Geom.Rectangle): Geom.Rectangle {
   return centred(place.centerX, place.centerY, place.width - 14, place.height);
+}
+
+function frameAround(place: Geom.Rectangle): Geom.Rectangle {
+  return centred(place.centerX, place.centerY, place.width - 8, place.height + 8);
 }
 
 function outline(pen: GameObjects.Graphics, place: Geom.Rectangle, colour: number) {

@@ -21,6 +21,7 @@ export interface State {
   sidings: ({ wagons: WagonOnScreen[] } & Place)[];
   next: (WagonOnScreen & { siding: number; movesLeft: number }) | null;
   signal: Place | null;
+  mark: (Place & { siding: number }) | null;
   texts: ({ text: string } & Place)[];
 }
 
@@ -39,11 +40,13 @@ export const words = async (page: Page) =>
   (await state(page)).texts.map(({ text }) => text).join('\n');
 export const nextFrame = (page: Page) => page.clock.runFor(48);
 
-export async function open(page: Page, seed = 10) {
-  await page.addInitScript((first) => {
-    let last = first;
-    Math.random = () => (last = (last * 48271) % 2147483647) / 2147483647;
-  }, seed);
+export function seedRandom(first: number) {
+  let last = first;
+  Math.random = () => (last = (last * 48271) % 2147483647) / 2147483647;
+}
+
+export async function open(page: Page) {
+  await page.addInitScript(seedRandom, 10);
   await page.clock.install();
   await page.goto('/night-shunting.html');
   await expect.poll(async () => (await state(page)).phase).toBe('ready');
@@ -56,6 +59,11 @@ export async function tapAt(page: Page, x: number, y: number) {
 }
 
 export const tapSiding = (page: Page, siding: number, y = 460) => tapAt(page, 57 + siding * 65, y);
+
+export async function press(page: Page, key = 'Space') {
+  await page.keyboard.press(key);
+  await nextFrame(page);
+}
 
 export const coloursIn = ({ sidings }: State) =>
   sidings.map(({ wagons }) => wagons.map(({ colour }) => colour));
@@ -79,7 +87,7 @@ export function movesIn(now: State): Move[] {
   );
 }
 
-export function careless(now: State): Move {
+function careless(now: State): Move {
   const moves = movesIn(now);
   return moves.find(({ to }) => to === now.next!.siding) ?? moves[0]!;
 }
@@ -98,9 +106,11 @@ export async function playUntil(
 }
 
 export async function expectAllOnScreen(page: Page) {
-  const { texts, sidings, next, signal } = await state(page);
+  const { texts, sidings, next, signal, mark } = await state(page);
   const wagons = sidings.flatMap((siding) => siding.wagons);
-  const shown = [...texts, ...sidings, ...wagons, next, signal].filter((place) => place !== null);
+  const shown = [...texts, ...sidings, ...wagons, next, signal, mark].filter(
+    (place) => place !== null,
+  );
   expect(texts.length).toBeGreaterThan(0);
   for (const { left, right, top, bottom } of shown) {
     expect(Math.min(left, top)).toBeGreaterThanOrEqual(0);
