@@ -107,7 +107,7 @@ All tasks add files only, all under `night-shunting.html`, `src/games/night-shun
 - **Skill:** testing, phaser
 - **Files:** `src/logic/night-shunting/yard.ts`, `tests/unit/night-shunting/yard.test.ts`,
   `src/games/night-shunting/view.ts`, `src/games/night-shunting/scenes/PlayScene.ts`,
-  `tests/e2e/night-shunting/look.spec.ts`; about 100 lines
+  `tests/e2e/night-shunting/look.spec.ts`; about 200 lines
 - **Done when:**
   - [ ] a wagon that arrives at a full siding ending in three of its colour completes the train: it is counted, the four
         leave, the next wagon is announced and the round goes on; also as a link in a chain of arrivals
