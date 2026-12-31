@@ -111,7 +111,7 @@ All tasks add files only, all under `low-tide.html`, `src/games/low-tide/`, `src
   its size was measured; no requirement changed.
 - 2026-12-31: D4 changes with the user's yes in chat: an arrow with nothing within 45 degrees goes to the nearest thing on
   that side. About one press in six did nothing before. T4 builds it.
-- 2026-12-31: T4 stays one pull request of about 1,310 changed lines in ordered commits, input and sound and then the look, so
+- 2026-12-31: T4 stays one pull request of about 1,490 changed lines in ordered commits, input and sound and then the look, so
   that the finished game is checked once. No requirement changes.
 - 2026-12-31: `design.md` describes the samples, the water, jars, pockets, mark and rings as T4 built them. No
   requirement changes.
