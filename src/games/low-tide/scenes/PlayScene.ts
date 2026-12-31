@@ -1,4 +1,4 @@
-import { Core, GameObjects, Input, Scale, Scene, Scenes, Sound, type Types } from 'phaser';
+import { Core, GameObjects, Input, Scale, Scene, Scenes, type Types } from 'phaser';
 import { thingAt } from '../../../logic/low-tide/beach';
 import {
   createMark,
@@ -17,14 +17,13 @@ import {
   step,
   type Round,
 } from '../../../logic/low-tide/round';
+import { playSounds } from '../sounds';
 import { createBoard, HEIGHT, pointInField, WIDTH, type Board } from '../view';
 
 const HOW_TO_PLAY = 'Give each jar three of what it asks for; anything else fills a pocket';
 const KEYS = 'Arrow keys move, Space picks\nPress P to pause';
 const BEST_KEY = 'low-tide-best';
 const FONT = { fontFamily: 'system-ui, sans-serif', color: '#f4f1e8', align: 'center' };
-const POINT_SOUND = { from: 660, to: 990, seconds: 0.12 };
-const END_SOUND = { from: 220, to: 90, seconds: 0.4 };
 
 export class PlayScene extends Scene {
   private best = 0;
@@ -144,6 +143,7 @@ export class PlayScene extends Scene {
   private pickById(id: number) {
     const { round, happened } = pickThing(this.round, id, Math.random);
     this.board.react(happened);
+    playSounds(this, happened);
     this.become(round);
   }
 
@@ -151,9 +151,7 @@ export class PlayScene extends Scene {
     const before = this.round;
     this.round = next;
     this.mark = settleMark(next, this.mark);
-    if (next.beach.filled > before.beach.filled) this.playSound(POINT_SOUND);
     if (next.phase === 'over' && before.phase !== 'over') {
-      this.playSound(END_SOUND);
       this.best = Math.max(this.best, next.beach.filled);
       writeBest(this.best);
     }
@@ -208,21 +206,6 @@ export class PlayScene extends Scene {
       marked: mark && { id: this.mark.thing.id, ...placeOf(mark) },
       ...{ things: placed(things), jars: placed(jars), pockets: placed(pockets) },
     });
-  }
-
-  private playSound({ from, to, seconds }: typeof POINT_SOUND) {
-    if (!(this.sound instanceof Sound.WebAudioSoundManager)) return;
-    const { context, destination } = this.sound;
-    const tone = context.createOscillator();
-    const volume = context.createGain();
-    const end = context.currentTime + seconds;
-    tone.frequency.setValueAtTime(from, context.currentTime);
-    tone.frequency.exponentialRampToValueAtTime(to, end);
-    volume.gain.setValueAtTime(0.2, context.currentTime);
-    volume.gain.exponentialRampToValueAtTime(0.001, end);
-    tone.connect(volume).connect(destination);
-    tone.start();
-    tone.stop(end);
   }
 }
 

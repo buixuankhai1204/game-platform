@@ -30,7 +30,7 @@ export interface State {
 type Choose = (now: State) => ThingOnScreen | undefined;
 
 export const PHONE = { width: 375, height: 667 };
-export const FINGER_REACH = 31;
+const FINGER_REACH = 31;
 
 export const state = (page: Page): Promise<State> =>
   page.evaluate(() => JSON.parse(document.body.dataset.state ?? '{}'));
@@ -123,4 +123,14 @@ export async function loseRound(page: Page): Promise<ThingOnScreen> {
   let last = await pickFirst(page, unwanted, wanted);
   while ((await state(page)).phase === 'playing') last = await pickFirst(page, unwanted, wanted);
   return last;
+}
+
+export function heldDown({ things }: State): ThingOnScreen {
+  const isClearOf = (thing: ThingOnScreen) => (other: ThingOnScreen) => {
+    const [a, b] = [middleOf(thing), middleOf(other)];
+    return Math.hypot(a.x - b.x, a.y - b.y) > FINGER_REACH + 1;
+  };
+  return things.find(
+    (thing, index) => thing.covered && things.slice(index + 1).every(isClearOf(thing)),
+  )!;
 }

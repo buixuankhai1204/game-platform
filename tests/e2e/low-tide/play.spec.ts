@@ -3,9 +3,8 @@ import { watchForProblems } from '../support';
 import {
   beachOf,
   expectAllOnScreen,
-  FINGER_REACH,
+  heldDown,
   loseRound,
-  middleOf,
   nextFrame,
   open,
   PHONE,
@@ -85,25 +84,14 @@ test('a covered thing shakes and stays, and a tap beside the pile does nothing',
   await open(page);
   await tap(page);
   const before = await state(page);
-  const heldDown = before.things.find((thing, index) => {
-    const { x, y } = middleOf(thing);
-    const isClearOf = (other: { x: number; y: number }) =>
-      Math.hypot(other.x - x, other.y - y) > FINGER_REACH + 1;
-    return (
-      thing.covered &&
-      before.things
-        .slice(index + 1)
-        .map((other) => middleOf(other))
-        .every(isClearOf)
-    );
-  })!;
-  await tapOn(page, heldDown);
+  const thing = heldDown(before);
+  await tapOn(page, thing);
   const shaken = await state(page);
   expect(beachOf(shaken)).toEqual(beachOf(before));
-  const leftOf = (now: State) => now.things.find(({ id }) => id === heldDown.id)!.left;
-  expect(leftOf(shaken)).not.toBeCloseTo(heldDown.left, 3);
+  const leftOf = (now: State) => now.things.find(({ id }) => id === thing.id)!.left;
+  expect(leftOf(shaken)).not.toBeCloseTo(thing.left, 3);
   await page.clock.runFor(400);
-  expect(leftOf(await state(page))).toBeCloseTo(heldDown.left, 5);
+  expect(leftOf(await state(page))).toBeCloseTo(thing.left, 5);
 
   await page.touchscreen.tap(10, 400);
   await nextFrame(page);
