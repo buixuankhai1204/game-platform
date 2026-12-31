@@ -4,10 +4,10 @@
 
 | ID | Title | Area | Kind | Depends on | Wave | Size | Reviewers | Issue |
 |---|---|---|---|---|---|---|---|---|
-| T1 | Decide picks, jars and the tide | gameplay | logic | — | 1 | M | — | |
-| T2 | Play a round of the beach by touch | gameplay | scene | T1 | 2 | M | game-reviewer | |
-| T3 | Play it by keyboard and through every interruption | gameplay | scene | T2 | 3 | M | game-reviewer | |
-| T4 | Draw the beach and let it sound | gameplay | scene | T3 | 4 | M | game-reviewer | |
+| T1 | Decide picks, jars and the tide | gameplay | logic | — | 1 | M | — | #163 |
+| T2 | Play a round of the beach by touch | gameplay | scene | T1 | 2 | M | game-reviewer | #165 |
+| T3 | Play it by keyboard and through every interruption | gameplay | scene | T2 | 3 | M | game-reviewer | #167 |
+| T4 | Draw the beach and let it sound | gameplay | scene | T3 | 4 | M | game-reviewer | #169 |
 
 Kinds: `logic`, `scene`, `level`, `asset`, `tooling`, `docs`. `verifier` and `code-reviewer` always run.
 
