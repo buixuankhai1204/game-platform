@@ -41,7 +41,8 @@ You build one unit of work. Your prompt says which kind:
   you remove a line to see its test fail.
 - Build only this task. Never edit requirements or flows: if they cannot work, return `BLOCKED`
   with the smallest change that would fix them.
-- More than about 400 changed lines (lock file and maps excluded): return `NEEDS_SPLIT` first.
+- More than about 400 changed lines (lock file, maps and an untouched copy made by `scripts/new-game.mjs`,
+  committed on its own, excluded): return `NEEDS_SPLIT` first.
 
 ## Check and open the PR
 
