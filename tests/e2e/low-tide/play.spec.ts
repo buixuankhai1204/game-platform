@@ -1,6 +1,8 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { watchForProblems } from '../support';
 import {
+  beachOf,
+  expectAllOnScreen,
   FINGER_REACH,
   loseRound,
   middleOf,
@@ -9,6 +11,7 @@ import {
   PHONE,
   pickFirst,
   state,
+  tap,
   tapOn,
   untilCalm,
   untilFilled,
@@ -20,34 +23,14 @@ import {
 
 test.use({ viewport: PHONE, hasTouch: true });
 
-const tap = async (page: Page) => {
-  await page.touchscreen.tap(PHONE.width / 2, 320);
-  await nextFrame(page);
-};
-
-async function expectAllOnScreen(page: Page) {
-  const { texts, things, jars, pockets } = await state(page);
-  expect(texts.length).toBeGreaterThan(0);
-  for (const { left, right, top, bottom } of [...texts, ...things, ...jars, ...pockets]) {
-    expect(Math.min(left, top)).toBeGreaterThanOrEqual(0);
-    expect(Math.max(right, bottom)).toBeLessThanOrEqual(1);
-  }
-}
-
-const beachOf = ({ things, jars, pockets, filled, picksLeft }: State) => ({
-  ids: things.map(({ id }) => id),
-  held: jars.map(({ kind, held }) => [kind, held]),
-  pocketed: pockets.map(({ kind }) => kind),
-  filled,
-  picksLeft,
-});
-
 test('a round is played to its end and started again by touch', async ({ page }) => {
   const problems = watchForProblems(page);
   await open(page);
   await expectAllOnScreen(page);
   expect(await words(page)).toContain('Low Tide Pockets');
-  expect(await words(page)).toContain('Tap or press Space to start\nPress P to pause\nBest 0');
+  expect(await words(page)).toContain(
+    'Tap or press Space to start\nArrow keys and Space pick\nPress P to pause\nBest 0',
+  );
   expect((await state(page)).things).toEqual([]);
 
   await tap(page);
@@ -110,7 +93,7 @@ test('a covered thing shakes and stays, and a tap beside the pile does nothing',
       thing.covered &&
       before.things
         .slice(index + 1)
-        .map(middleOf)
+        .map((other) => middleOf(other))
         .every(isClearOf)
     );
   })!;

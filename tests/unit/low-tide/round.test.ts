@@ -44,6 +44,10 @@ describe('phases', () => {
     expect(act(ready, MIDDLE)).toEqual({ ...ready, phase: 'playing' });
   });
 
+  it('goes on unchanged when acted on while playing, also in a wave', () => {
+    for (const round of [playing(), inWave()]) expect(act(round, MIDDLE)).toBe(round);
+  });
+
   it('stands still while paused, also in a wave, and both ways back go on from there', () => {
     const before = step(inWave(), 200);
     const paused = pause(before);

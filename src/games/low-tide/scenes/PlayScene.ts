@@ -1,6 +1,14 @@
 import { Core, GameObjects, Input, Scale, Scene, Scenes, Sound, type Types } from 'phaser';
 import { thingAt } from '../../../logic/low-tide/beach';
 import {
+  createMark,
+  hideMark,
+  moveMark,
+  settleMark,
+  showMark,
+  type Mark,
+} from '../../../logic/low-tide/marking';
+import {
   act,
   createRound,
   pause,
@@ -11,7 +19,8 @@ import {
 } from '../../../logic/low-tide/round';
 import { createBoard, HEIGHT, pointInField, WIDTH, type Board } from '../view';
 
-const HOW_TO_PLAY = 'Pick the uncovered things the jars ask for before your pockets are full';
+const HOW_TO_PLAY = 'Give each jar three of what it asks for; anything else fills a pocket';
+const KEYS = 'Arrow keys and Space pick\nPress P to pause';
 const BEST_KEY = 'low-tide-best';
 const FONT = { fontFamily: 'system-ui, sans-serif', color: '#f4f1e8', align: 'center' };
 const POINT_SOUND = { from: 660, to: 990, seconds: 0.12 };
@@ -21,6 +30,7 @@ export class PlayScene extends Scene {
   private best = 0;
   private actedThisFrame = false;
   private round!: Round;
+  private mark!: Mark;
   private board!: Board;
   private title!: GameObjects.Text;
   private intro!: GameObjects.Text;
@@ -36,6 +46,7 @@ export class PlayScene extends Scene {
     this.best = Math.max(this.best, readBest());
     this.actedThisFrame = false;
     this.round = createRound(Math.random);
+    this.mark = createMark(this.round);
     this.board = createBoard(this);
     this.title = this.addText(280, 112);
     this.intro = this.addText(820, 44).setLineSpacing(16);
@@ -70,13 +81,21 @@ export class PlayScene extends Scene {
         this.actedThisFrame = true;
         then(...what);
       };
-    const actNow = oncePerFrame(() => this.become(act(this.round, Math.random)));
+    const pressSpace = oncePerFrame(() => {
+      if (this.round.phase !== 'playing') this.become(act(this.round, Math.random));
+      else if (this.mark.shown) this.pickById(this.mark.thing.id);
+      else this.mark = showMark(this.round, this.mark);
+    });
     const touch = oncePerFrame((pointer: Input.Pointer) => {
+      this.mark = hideMark(this.mark);
       if (this.round.phase === 'playing') this.pickAt(pointer);
       else this.become(act(this.round, Math.random));
     });
     const pauseNow = () => this.become(pause(this.round));
-    const pauseByMark = oncePerFrame(pauseNow);
+    const pauseByMark = oncePerFrame(() => {
+      this.mark = hideMark(this.mark);
+      pauseNow();
+    });
     const togglePause = oncePerFrame(() =>
       this.become(this.round.phase === 'paused' ? resume(this.round) : pause(this.round)),
     );
@@ -84,8 +103,14 @@ export class PlayScene extends Scene {
       if (!event.repeat) then();
     };
     const { KEY_DOWN } = Input.Keyboard.Events;
-    this.input.keyboard?.addCapture('SPACE');
-    this.input.keyboard?.on(`${KEY_DOWN}SPACE`, oncePerPress(actNow));
+    this.input.keyboard?.addCapture('SPACE,LEFT,RIGHT,UP,DOWN');
+    this.input.keyboard?.on(`${KEY_DOWN}SPACE`, oncePerPress(pressSpace));
+    for (const direction of ['left', 'right', 'up', 'down'] as const) {
+      const move = oncePerFrame(() => {
+        this.mark = moveMark(this.round, this.mark, direction);
+      });
+      this.input.keyboard?.on(`${KEY_DOWN}${direction.toUpperCase()}`, move);
+    }
     this.input.keyboard?.on(`${KEY_DOWN}P`, oncePerPress(togglePause));
     this.input.on(Input.Events.POINTER_DOWN, touch);
 
@@ -110,8 +135,11 @@ export class PlayScene extends Scene {
   private pickAt({ x, y }: Input.Pointer) {
     const point = pointInField(this.cameras.main.getWorldPoint(x, y));
     const thing = thingAt(this.round.beach, point);
-    if (!thing) return;
-    const { round, happened } = pickThing(this.round, thing.id, Math.random);
+    if (thing) this.pickById(thing.id);
+  }
+
+  private pickById(id: number) {
+    const { round, happened } = pickThing(this.round, id, Math.random);
     this.board.react(happened);
     this.become(round);
   }
@@ -119,6 +147,7 @@ export class PlayScene extends Scene {
   private become(next: Round) {
     const before = this.round;
     this.round = next;
+    this.mark = settleMark(next, this.mark);
     if (next.beach.filled > before.beach.filled) this.playSound(POINT_SOUND);
     if (next.phase === 'over' && before.phase !== 'over') {
       this.playSound(END_SOUND);
@@ -139,13 +168,13 @@ export class PlayScene extends Scene {
       paused: 'Paused\n\nTap or press Space to go on',
       over: `No jar and no free pocket\n${best}\n\nTap or press Space\nfor the start screen`,
     }[phase];
-    const intro = `${HOW_TO_PLAY}\n\nTap or press Space to start\nPress P to pause\n${best}`;
+    const intro = `${HOW_TO_PLAY}\n\nTap or press Space to start\n${KEYS}\n${best}`;
     this.title.setText(phase === 'ready' ? document.title : '');
     this.intro.setText(phase === 'ready' ? intro : '');
     this.score.setText(phase === 'ready' ? '' : `Jars ${beach.filled}`);
     this.note.setText(note);
     this.pauseButton.setVisible(phase === 'playing');
-    this.board.draw(this.round, elapsedMs);
+    this.board.draw(this.round, this.mark, elapsedMs);
     if (import.meta.env.MODE !== 'production') this.publish();
   }
 
@@ -170,9 +199,10 @@ export class PlayScene extends Scene {
       .map((text) => ({ text: text.text, ...placeOf(text) }));
     const { phase, waveMs, lost, beach } = this.round;
     const { filled, picksLeft } = beach;
-    const { things, jars, pockets } = this.board.parts();
+    const { mark, things, jars, pockets } = this.board.parts();
     document.body.dataset.state = JSON.stringify({
       ...{ phase, waveMs, lost, filled, picksLeft, best: this.best, texts },
+      marked: mark && { id: this.mark.thing.id, ...placeOf(mark) },
       ...{ things: placed(things), jars: placed(jars), pockets: placed(pockets) },
     });
   }

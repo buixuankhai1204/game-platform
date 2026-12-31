@@ -178,7 +178,7 @@ function isCovered(pile: readonly Thing[], index: number): boolean {
   return pile.some((other, above) => above > index && distance(other, thing) < COVERS_WITHIN);
 }
 
-function distance(a: Point, b: Point): number {
+export function distance(a: Point, b: Point): number {
   return Math.hypot(a.x - b.x, a.y - b.y);
 }
 

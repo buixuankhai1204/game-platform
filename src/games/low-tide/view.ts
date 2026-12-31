@@ -9,6 +9,7 @@ import {
   type Kind,
   type Point,
 } from '../../logic/low-tide/beach';
+import type { Mark } from '../../logic/low-tide/marking';
 import { WAVE_MS, type Round } from '../../logic/low-tide/round';
 
 export const WIDTH = 750;
@@ -32,6 +33,7 @@ const RIM_COLOUR = 0xffffff;
 const HOLE_COLOUR = 0x18212f;
 const COVERED_TINT = 0x6c7482;
 const LOST_COLOUR = 0xff5d5d;
+const MARK_COLOUR = 0xffc857;
 const EMPTY_PIP = 0x18212f;
 
 const ring = (corners: number, width: number, height: number, turn = 0): Point[] =>
@@ -57,11 +59,12 @@ const SHAPES: Record<Kind, { colour: number; outline: Point[]; holes: Point[] }>
 
 export interface Board {
   react(happened: readonly Happening[]): void;
-  draw(round: Round, elapsedMs: number): void;
+  draw(round: Round, mark: Mark, elapsedMs: number): void;
   parts(): Parts;
 }
 
 interface Parts {
+  mark: GameObjects.Arc | null;
   things: { id: number; kind: Kind; covered: boolean; shape: GameObjects.Image }[];
   jars: { kind: Kind; held: number; shape: GameObjects.Rectangle }[];
   pockets: { kind: Kind | null; shape: GameObjects.Rectangle }[];
@@ -78,13 +81,14 @@ export function createBoard(scene: Scene): Board {
   const pockets = createPockets(scene);
   const pile = scene.add.container(FIELD_LEFT, FIELD_TOP);
   const lostMark = scene.add.circle(0, 0, THING_WIDTH / 2).setStrokeStyle(10, LOST_COLOUR);
+  const markRing = scene.add.circle(0, 0, THING_WIDTH / 2).setStrokeStyle(10, MARK_COLOUR);
   const dimmer = scene.add.rectangle(WIDTH / 2, HEIGHT / 2, FAR, FAR, HOLE_COLOUR, 0.7);
   const holders = [...jars, ...pockets].flatMap(({ shapes }) => shapes);
-  const board = scene.add.container(0, 0, [water, ...holders, pile, lostMark, dimmer]);
+  const board = scene.add.container(0, 0, [water, ...holders, pile, markRing, lostMark, dimmer]);
   const images = new Map<number, GameObjects.Image>();
   let washedUp = new Set<number>();
   let shake = { id: -1, msLeft: 0 };
-  let parts: Parts = { things: [], jars: [], pockets: [] };
+  let parts: Parts = { mark: null, things: [], jars: [], pockets: [] };
 
   const imageOf = (id: number, kind: Kind) => {
     const image = images.get(id) ?? scene.add.image(0, 0, textureOf(kind));
@@ -124,7 +128,7 @@ export function createBoard(scene: Scene): Board {
         if (event.type === 'wave') washedUp = new Set(event.things.map(({ id }) => id));
       }
     },
-    draw(round, elapsedMs) {
+    draw(round, mark, elapsedMs) {
       const { phase, beach, waveMs, lost } = round;
       board.setVisible(phase !== 'ready');
       if (phase === 'ready') return;
@@ -134,8 +138,13 @@ export function createBoard(scene: Scene): Board {
       const lostThing = beach.pile.find(({ id }) => id === lost);
       lostMark.setVisible(lostThing !== undefined);
       if (lostThing) lostMark.setPosition(FIELD_LEFT + lostThing.x, FIELD_TOP + lostThing.y);
+      const things = drawPile(round);
+      const marked = things.find(({ id }) => id === mark.thing.id)?.shape;
+      markRing.setVisible(mark.shown && phase !== 'over');
+      if (marked) markRing.setPosition(FIELD_LEFT + marked.x, FIELD_TOP + marked.y);
       parts = {
-        things: drawPile(round),
+        mark: markRing.visible ? markRing : null,
+        things,
         jars: beach.jars.map((jar, place) => ({ ...jar, shape: jars[place]!.fill(jar) })),
         pockets: pockets.map(({ fill }, place) => {
           const kind = beach.pockets[place] ?? null;
