@@ -97,7 +97,7 @@ All tasks add files only, all under `lantern-moth.html`, `src/games/lantern-moth
   - [ ] the numbers of the table have been judged in play; a change is named in the pull request
 - **Verify:** `npm run check`; `npm run test:e2e -- tests/e2e/lantern-moth`
 - **Evidence:** `lantern-moth-ready`, `lantern-moth-playing`, `lantern-moth-pairs`, `lantern-moth-flight`,
-  `lantern-moth-paused`, `lantern-moth-over`, `lantern-moth-turned`; drawn once, before the epic goes into `main`
+  `lantern-moth-paused`, `lantern-moth-over`, `lantern-moth-turned`; drawn once, before the epic is handed over
 - **Out of scope:** new rules, music
 
 ## Change log
