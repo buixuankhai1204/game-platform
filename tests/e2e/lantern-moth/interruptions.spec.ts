@@ -120,6 +120,7 @@ test('a mouse turns a ring only while its first button is down', async ({ page }
   };
   await moveTo(0);
   await page.mouse.down({ button: 'right' });
+  expect((await state(page)).held).toBeNull();
   await moveTo(1);
   expect(await state(page)).toMatchObject({ held: null, lantern });
   await page.mouse.up({ button: 'right' });
