@@ -8,6 +8,7 @@
 | T2 | Play a round of the lantern by touch | gameplay | scene | T1 | 2 | M | game-reviewer | #166 |
 | T3 | Play it by keyboard and through every interruption | gameplay | scene | T2 | 3 | M | game-reviewer | #168 |
 | T4 | Draw the lantern and let it sound | gameplay | scene | T3 | 4 | M | game-reviewer | #170 |
+| T5 | Show the lantern on the start screen | gameplay | scene | T4 | 5 | S | game-reviewer | #185 |
 
 Kinds: `logic`, `scene`, `level`, `asset`, `tooling`, `docs`. `verifier` and `code-reviewer` always run.
 
@@ -100,6 +101,25 @@ All tasks add files only, all under `lantern-moth.html`, `src/games/lantern-moth
   `lantern-moth-paused`, `lantern-moth-over`, `lantern-moth-turned`; drawn once, before the epic is handed over
 - **Out of scope:** new rules, music
 
+## T5 - Show the lantern on the start screen
+
+- **Goal:** The start screen shows what the game is about: a still lantern with the moth in it.
+- **Requirements:** R10, R14, R15
+- **Flows:** D3
+- **Skill:** phaser
+- **Files:** `src/games/lantern-moth/view.ts`, `src/games/lantern-moth/scenes/PlayScene.ts`,
+  `tests/e2e/lantern-moth/play.spec.ts`, `tests/e2e/lantern-moth/look.spec.ts`; about 80 lines
+- **Done when:**
+  - [ ] below the words stands a smaller lantern in the drawing of the game: glow, hanging, paper rings with their gaps,
+        light and the moth; the same picture each time, no candle
+  - [ ] it stands still, and a finger that starts the round on it turns nothing
+  - [ ] every word of the start screen is still there, in the same size; no word touches the lantern, and all of it is on
+        the screen at 375x667 and turned, both proven by a browser test
+  - [ ] a round starts with a fresh lantern at full size and nothing of the picture stays, also after a restart
+- **Verify:** `npm run check`; `npm run test:e2e -- tests/e2e/lantern-moth`
+- **Evidence:** none of its own: `lantern-moth-ready` of T4 shows it
+- **Out of scope:** other screens, movement, new rules, words
+
 ## Change log
 
 - 2026-12-31: four tasks in place of the three the brief estimates. The game is the same; the review of this spec found
@@ -108,3 +128,4 @@ All tasks add files only, all under `lantern-moth.html`, `src/games/lantern-moth
   never ended a round. T4 measured it by simulation; an ordinary round stays as long as it was.
 - 2026-12-31: T4 stays one pull request of about 980 changed lines in four commits, so that the finished game is checked
   once. No requirement changes.
+- 2026-12-31: T5 added after the user's yes in chat to a lantern on the start screen. No requirement changes.

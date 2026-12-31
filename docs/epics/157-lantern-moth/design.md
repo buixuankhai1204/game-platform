@@ -175,7 +175,7 @@ The game is 750 by 1334 units; at 375 px wide one unit is half a pixel.
 
 | Screen | Keyboard | Touch | At 375 px wide |
 |---|---|---|---|
-| Ready | Space starts | tap starts, and turns nothing | name, one sentence that names both dragging and the arrow keys, how to start and pause, best score; no lantern yet |
+| Ready | Space starts | tap starts, and turns nothing | name, one sentence that names both dragging and the arrow keys, how to start and pause, best score; below them a small lantern with the moth in it, a still picture that nobody can turn; no candle |
 | Playing | up, down choose a ring, left, right turn it, held keys go on turning; P pauses | drag on the lantern, from 50 units off its middle outwards: the ring nearest to the finger turns, and an angle read nearer to the middle is skipped; pause mark at the top right | from top to bottom: score, candle, lantern; the lantern is 660 units wide, a ring 70 units, 35 px, so the ring held is lit up at once |
 | Paused | Space or P goes on | tap goes on, and turns nothing | rings dimmed, "Paused" |
 | Over | Space, half a second later | tap, half a second later | the lantern is dark; freed moths, best score |
