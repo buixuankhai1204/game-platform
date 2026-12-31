@@ -27,19 +27,22 @@ You build one unit of work. Your prompt says which kind:
 ## Build
 
 - Read the skill the task names, and the one for the files you touch, from your checkout:
-  `.claude/skills/phaser/SKILL.md` for `src/scenes/` (then the Phaser skills for those systems),
+  `.claude/skills/phaser/SKILL.md` for `src/scenes/` and `src/games/<slug>/` (then the Phaser skills for
+  those systems),
   `.claude/skills/three/SKILL.md` for `src/farm/`.
 - A bug is reproduced by a failing test first. If you cannot, return `CANNOT_REPRODUCE`.
 - Rules go in `src/logic/` with unit tests; scenes and views stay thin.
 - Before coding, list the edge cases: restart, pause, tab hidden, a key held through a scene
   change, two overlaps in one frame, resize, touch as well as keyboard. Each gets a test or a line
   in the PR saying why not.
-- A change to which scene starts which updates `docs/scenes.md`.
+- A change to which scene starts which updates `docs/scenes.md`, or in a small game its
+  `src/games/<slug>/scenes.md`.
 - You can be stopped at any time. Commit and push each step that passes `npm run check`, and commit before
   you remove a line to see its test fail.
 - Build only this task. Never edit requirements or flows: if they cannot work, return `BLOCKED`
   with the smallest change that would fix them.
-- More than about 400 changed lines (lock file and maps excluded): return `NEEDS_SPLIT` first.
+- More than about 400 changed lines (lock file, maps and an untouched copy made by `scripts/new-game.mjs`,
+  committed on its own, excluded): return `NEEDS_SPLIT` first.
 
 ## Check and open the PR
 
