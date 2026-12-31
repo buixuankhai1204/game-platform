@@ -86,7 +86,8 @@ All tasks add files only, all under `low-tide.html`, `src/games/low-tide/`, `src
 - **Skill:** phaser
 - **Files:** `src/games/low-tide/things.ts` (130 lines), `src/games/low-tide/sounds.ts` (60), `src/games/low-tide/view.ts`
   (80 changed), `src/games/low-tide/scenes/PlayScene.ts` (30 changed), `src/games/low-tide/main.ts`, `low-tide.html`,
-  `tests/e2e/low-tide/look.spec.ts` (100)
+  `tests/e2e/low-tide/look.spec.ts` (100), `src/games/low-tide/scenery.ts`, `src/logic/low-tide/marking.ts`,
+  `tests/e2e/low-tide/sounds.spec.ts`, `tests/unit/low-tide/things.test.ts`
 - **Done when:**
   - [ ] the eight kinds, jars, pockets, sand and water look as "Look and sound" says, and can be told apart in grey; the page
         around the game has the colour of the beach
@@ -110,5 +111,7 @@ All tasks add files only, all under `low-tide.html`, `src/games/low-tide/`, `src
   its size was measured; no requirement changed.
 - 2026-12-31: D4 changes with the user's yes in chat: an arrow with nothing within 45 degrees goes to the nearest thing on
   that side. About one press in six did nothing before. T4 builds it.
-- 2026-12-31: T4 stays one pull request of about 1,230 changed lines in ordered commits, input and sound and then the look, so
+- 2026-12-31: T4 stays one pull request of about 1,310 changed lines in ordered commits, input and sound and then the look, so
   that the finished game is checked once. No requirement changes.
+- 2026-12-31: `design.md` describes the samples, the water, jars, pockets, mark and rings as T4 built them. No
+  requirement changes.

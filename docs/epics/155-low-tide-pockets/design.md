@@ -137,7 +137,7 @@ a wave, and arrows do nothing on the ready, paused and over screens.
 |---|---|---|
 | `tide.ts` | how hard it is now | filled jars → kinds, picks between waves |
 | `beach.ts` | what covers what, what a finger hits, picks, jars, pockets, waves | point → thing id or none; beach, thing id, random → next beach and what happened, in order |
-| `marking.ts` | where the mark goes | uncovered things, place, direction → thing id |
+| `marking.ts` | where the mark goes | round, mark, direction → the next mark |
 | `round.ts` | phases, the wave's time, the score, the thing without room | round, action or elapsed ms → next round |
 
 ```ts
@@ -178,7 +178,7 @@ The game is 750 by 1334 units; at 375 px wide one unit is half a pixel.
 
 | Screen | Keyboard | Touch | At 375 px wide |
 |---|---|---|---|
-| Ready | Space starts | tap starts, and picks nothing | name, one sentence, how to start and pause, best score; no pile, jars or pockets yet |
+| Ready | Space starts | tap starts, and picks nothing | name, one sentence, how to start and pause, best score, and a row of the eight kinds as samples; no pile, jars or pockets yet |
 | Playing | arrows mark, Space picks, P pauses | tap a thing; pause mark at the top right | from top to bottom: score, jars, pile, water line with the picks left, pockets; a thing is 62 px wide |
 | Paused | Space or P goes on, and picks nothing | tap goes on, and picks nothing | board dimmed, "Paused" |
 | Over | Space, half a second later | tap, half a second later | "No jar and no free pocket"; the thing that had no room is marked, its id is `lost` in the round; jars filled, best score |
@@ -188,6 +188,9 @@ The game is 750 by 1334 units; at 375 px wide one unit is half a pixel.
 All drawn in code with Phaser graphics, once each into a texture: pale sand, dark wet sand at the water line. Three
 shells (fan, spiral, long), two pieces of sea glass (green rounded triangle, blue oval), a cork, a round button with
 two holes and a square one with four. Uncovered things have a light rim and a shadow; covered ones are flat and darker.
+The water lies below the line with the picks left; the jars are glass, the pockets cloth. The keyboard mark is a pulsing
+dark ring with a white border, a colour no kind has; a red ring closes round the thing that had no room. Words that
+things can pass stand on plates.
 Jars show the outline of what they ask for and fill up with it. Sounds: a pebble click for a pick, a low knock for a
 covered thing, a rising pair of tones for a full jar, soft noise for the wave, a falling tone at the end.
 
@@ -215,7 +218,7 @@ None: everything is drawn or made in code.
 | R10, R11, R12, R13 | D3 | T2, T3 |
 | R16 | D3 | T3 |
 | R14 | D1, Screens and input | T2, T3, T4 |
-| R15 | D1, D4 | T3 |
+| R15 | D1, D4 | T3, T4 |
 | R17 | D3 | T4 |
 | R19 | D1, D2, D3 | T4 |
 | R18 | D1, Look and sound | T4 |
