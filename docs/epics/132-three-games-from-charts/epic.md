@@ -2,7 +2,7 @@
 id: 132-three-games-from-charts
 title: Three Games From the Charts
 issue: 132
-status: running
+status: integrating
 merge_policy: human
 approved_by: buixuankhai1204
 approved_at: 2026-12-30T10:17:46Z
