@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import {
   cpSync,
   mkdirSync,
@@ -26,7 +26,7 @@ const STARTER_HOMES = [
   'tests/unit/starter',
   'tests/e2e/starter',
 ];
-const CONFIG = ['.prettierrc', '.prettierignore', 'eslint.config.js', 'package.json'];
+const CONFIG = ['.gitignore', '.prettierrc', '.prettierignore', 'eslint.config.js', 'package.json'];
 const SHARED = ['tsconfig.json', 'tests/e2e/support.ts'];
 
 let root: string;
@@ -38,6 +38,7 @@ beforeEach(() => {
   for (const path of [...STARTER_HOMES, ...CONFIG, ...SHARED]) {
     cpSync(path, join(root, path), { recursive: true });
   }
+  execFileSync('git', ['init', '--quiet'], { cwd: root });
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
@@ -51,6 +52,10 @@ describe('a refused game', () => {
     ['../block', 'not a slug'],
     ['block\n', 'not a slug'],
     ['starter', 'already used'],
+    ['dist', 'git would ignore "dist": src/games/dist/'],
+    ['dist-e2e', 'git would ignore'],
+    ['test-results', 'git would ignore'],
+    ['playwright-report', 'git would ignore'],
   ])('%j writes nothing and says why', async (slug, why) => {
     const before = everything();
     expect((await createGame(root, slug, 'Block Drop')).reason).toContain(why);
@@ -69,6 +74,13 @@ describe('a refused game', () => {
 
   it.each(['farm', 'hens', 'index', 'coin-room'])('is %s in this repository', (slug) => {
     expect(whyRefused('.', slug, 'Taken')).toContain('already used');
+  });
+
+  it('is one git cannot be asked about', async () => {
+    rmSync(join(root, '.git'), { recursive: true });
+    const before = everything();
+    expect((await createGame(root, 'block-drop', 'Block Drop')).reason).toContain('git cannot say');
+    expect(everything()).toEqual(before);
   });
 
   it('is one without a title', async () => {

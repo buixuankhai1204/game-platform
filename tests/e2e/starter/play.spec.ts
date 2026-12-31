@@ -18,6 +18,7 @@ test.use({ viewport: PHONE, hasTouch: true });
 const state = (page: Page): Promise<State> =>
   page.evaluate(() => JSON.parse(document.body.dataset.state ?? '{}'));
 const phase = async (page: Page) => (await state(page)).phase;
+const words = async (page: Page) => (await state(page)).texts.map(({ text }) => text).join('\n');
 
 const press = (page: Page) => page.keyboard.press('Space');
 const tap = (page: Page) => page.touchscreen.tap(PHONE.width / 2, 600);
@@ -96,6 +97,7 @@ for (const { name, act, pause } of WAYS) {
     };
     await start(page);
     await look('starter-ready');
+    expect(await words(page)).toContain('Press P to pause');
     await act(page);
     await hit(page, act);
     await look('starter-playing');
@@ -114,6 +116,7 @@ for (const { name, act, pause } of WAYS) {
     await page.clock.runFor(200);
     await act(page);
     await look('starter-over');
+    expect(await words(page)).toContain('for the start screen');
     expect(await phase(page)).toBe('over');
     await page.clock.runFor(600);
     await act(page);

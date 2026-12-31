@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
@@ -29,7 +30,20 @@ export function whyRefused(root, slug, title) {
   }
   if (title.trim() === '') return 'the title is empty';
   const taken = homesOf(slug).filter((path) => existsSync(join(root, path)));
-  return taken.length > 0 ? `"${slug}" is already used: ${taken.join(', ')}` : null;
+  if (taken.length > 0) return `"${slug}" is already used: ${taken.join(', ')}`;
+  return whyGitRefuses(root, slug);
+}
+
+function whyGitRefuses(root, slug) {
+  const folders = homesOf(slug).filter((home) => !home.endsWith('.html'));
+  const { status, stdout, stderr, error } = spawnSync(
+    'git',
+    ['check-ignore', ...folders.map((folder) => `${folder}/`)],
+    { cwd: root, encoding: 'utf8' },
+  );
+  if (status === 1) return null;
+  if (status === 0) return `git would ignore "${slug}": ${stdout.trim().split('\n').join(', ')}`;
+  return `git cannot say whether it would ignore "${slug}": ${(error?.message ?? stderr).trim()}`;
 }
 
 export async function createGame(root, slug, title) {
