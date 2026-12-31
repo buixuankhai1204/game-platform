@@ -46,7 +46,7 @@ You build one unit of work. Your prompt says which kind:
 
 ## Check and open the PR
 
-1. `npm run check`, `npm run test:e2e`, then the task's Verify list. Send output to a log; print
+1. `npm run check`, `python3 scripts/suite.py` (the whole browser suite), then the task's Verify list. Send output to a log; print
    the exit code and the failing lines. Tests use a port of their own per checkout.
 2. A player-visible change: follow the `playtest` skill. For each name on the task's Evidence
    line, call `evidence(page, '<name>')` in the browser test. Look at the change while you build, but do

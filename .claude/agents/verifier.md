@@ -9,7 +9,8 @@ You run checks and report. You do not fix, commit or push. Your prompt gives a c
 ref and a Verify list.
 
 1. `cd <checkout>`, `python3 scripts/worktree.py seed .`, and `npm ci` if it says so.
-2. `npm run check` and `npm run test:e2e` at the same time, each to its own log file.
+2. `npm run check` and `python3 scripts/suite.py`, the whole browser suite, at the same time, each to its own
+   log file. The second waits by itself while another suite runs.
 3. Every command in the Verify list. For an epic task,
    `python3 scripts/evidence.py check --epic <id> --task T<k> --present`: no pictures are needed yet, but
    those it has must be right. For a whole epic, `python3 scripts/evidence.py check --epic <id>`.

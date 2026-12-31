@@ -44,8 +44,8 @@ Return the JSON status block your instructions define.
 ```
 
 `python3 scripts/worktree.py gc --apply`, then one background `implementer` per ready task. Start the
-next as soon as its dependencies merge. At most two full browser suites run on this machine at once, one in a
-checkout: with a third, farm tests time out. Tell each agent whether another one runs.
+next as soon as its dependencies merge. The whole browser suite runs only through
+`python3 scripts/suite.py`: it splits the suite, and suites started side by side take turns by themselves.
 
 **Start ahead** with every free place: a waiting task starts on the files in its `Files` list that no
 running or waiting task before it changes, mostly new ones. Add to its prompt: the files it may touch now; the
@@ -82,7 +82,7 @@ GitHub's CI, whose Linux finds what a Mac does not: `gh workflow run ci.yml --re
 most.
 
 Evidence comes once, now: on the finished epic branch run
-`EVIDENCE_DIR=docs/epics/<id>/evidence npm run test:e2e`, look at every picture, fix what is wrong, commit
+`EVIDENCE_DIR=docs/epics/<id>/evidence python3 scripts/suite.py`, look at every picture, fix what is wrong, commit
 them, and `python3 scripts/evidence.py check --epic <id>` must pass.
 
 Then `status: done`, push, write the final description from the template (remove "How to approve"),

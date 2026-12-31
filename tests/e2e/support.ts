@@ -42,3 +42,23 @@ export async function evidence(page: Page, name: string) {
   const folder = process.env.EVIDENCE_DIR;
   if (folder) await page.screenshot({ path: `${folder}/${name}.png` });
 }
+
+export async function writeInWideLetters(page: Page) {
+  await page.addInitScript(() => {
+    const { prototype } = CanvasRenderingContext2D;
+    const font = Object.getOwnPropertyDescriptor(prototype, 'font')!;
+    Object.defineProperty(prototype, 'font', {
+      ...font,
+      set(value: string) {
+        font.set!.call(this, value.replace('system-ui', "Verdana, 'DejaVu Sans'"));
+      },
+    });
+  });
+}
+
+export const widthOfLetters = (page: Page, family: string) =>
+  page.evaluate((name) => {
+    const pen = document.createElement('canvas').getContext('2d')!;
+    pen.font = `100px ${name}`;
+    return pen.measureText('Tap or press Space').width;
+  }, family);
