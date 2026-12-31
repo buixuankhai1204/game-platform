@@ -128,7 +128,7 @@ sequenceDiagram
 
 ### D4 - The mark (R15)
 
-A white frame, the **mark**, stands round one siding, the middle one at first. Left and right move it by one and stop at
+A thin white frame with a pointer below it, the **mark**, stands round one siding, the middle one at first. Left and right move it by one and stop at
 the ends; a held arrow moves it once. Space does what a tap on the marked siding does. The mark is seen from the first key
 on, also the Space that starts the round, and hidden at the next touch, which moves it along. Outside a round being played
 arrows do nothing. The mark is drawn only while playing or paused:
@@ -141,6 +141,7 @@ on the over screen no key acts on a siding, and the frame of the full one says w
 | `timetable.ts` | how hard it is now | trains sent → colours, moves between arrivals |
 | `yard.ts` | choosing, moves, trains, arrivals, announcements, the first yard | yard, siding, random → next yard and what happened, in order |
 | `round.ts` | phases, the mark, the score | round, action or elapsed ms → next round |
+| `showing.ts` | what is shown while the happenings of an act follow each other | what happened, elapsed ms → the yard as it is drawn |
 
 ```ts
 type Colour = 0 | 1 | 2 | 3 | 4 | 5;
@@ -163,7 +164,7 @@ for ever; in play chains stay far below that.
 | sidings, places in each, wagons in a train | 5, 5, 4 | the same |
 | wagons in the yard | 8, in the first four sidings, at most 3 in each, no two neighbours in a siding alike | |
 | colours | 3 | 4 from 3 trains, 5 from 8, 6 from 14 |
-| moves between arrivals | 3 | 2 from 5 trains, 1 from 15 |
+| moves between arrivals | 3 | 2 from 3 trains, 1 from 15 |
 
 ## Screens and input
 
@@ -179,8 +180,8 @@ The game is 750 by 1334 units; at 375 px wide one unit is half a pixel.
 From top to bottom, in units: score to 200, words of the over screen to 420, next wagon and signal to 560, sidings from 580
 to 1260.
 
-The next wagon stands above its siding with the number of moves left on a signal beside it, so the announcement is
-where the eye already is. The chosen group is lifted a little towards the open end.
+The next wagon stands above its siding with the number of moves left on a signal above it, so the
+announcement is where the eye already is. A tap on either counts for that siding. The chosen group is lifted a little towards the open end.
 
 ## Look and sound
 
