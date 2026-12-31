@@ -216,10 +216,12 @@ export class PlayScene extends Scene {
       .map((text) => ({ text: text.text, ...placeOf(text) }));
     const { phase, waveMs, lost, beach } = this.round;
     const { filled, picksLeft } = beach;
-    const { mark, things, jars, pockets } = this.board.parts();
+    const { mark, lostRing, flights, things, jars, pockets } = this.board.parts();
     document.body.dataset.state = JSON.stringify({
       ...{ phase, waveMs, lost, filled, picksLeft, best: this.best, texts },
       marked: mark && { id: this.mark.thing.id, ...placeOf(mark) },
+      lostRing: lostRing && placeOf(lostRing),
+      flights: placed(flights),
       ...{ things: placed(things), jars: placed(jars), pockets: placed(pockets) },
     });
   }

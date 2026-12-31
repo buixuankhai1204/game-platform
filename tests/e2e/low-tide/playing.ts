@@ -21,6 +21,8 @@ export interface State {
   picksLeft: number;
   best: number;
   marked: ({ id: number } & Place) | null;
+  lostRing: Place | null;
+  flights: ({ kind: number } & Place)[];
   texts: ({ text: string } & Place)[];
   things: ThingOnScreen[];
   jars: ({ kind: number; held: number } & Place)[];

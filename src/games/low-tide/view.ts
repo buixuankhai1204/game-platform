@@ -49,6 +49,8 @@ export interface Board {
 
 interface Parts {
   mark: GameObjects.Image | null;
+  lostRing: GameObjects.Image | null;
+  flights: { kind: Kind; shape: GameObjects.Image }[];
   things: { id: number; kind: Kind; covered: boolean; shape: GameObjects.Image }[];
   jars: { kind: Kind; held: number; shape: GameObjects.Image }[];
   pockets: { kind: Kind | null; shape: GameObjects.Image }[];
@@ -114,7 +116,7 @@ export function createBoard(scene: Scene): Board {
   let washedUp = new Set<number>();
   let shake = { id: -1, msLeft: 0 };
   let clockMs = 0;
-  let parts: Parts = { mark: null, things: [], jars: [], pockets: [] };
+  let parts: Parts = { mark: null, lostRing: null, flights: [], things: [], jars: [], pockets: [] };
 
   const send = (kind: Kind, from: Point, into: 'jar' | 'pocket', place: number, slot = 0) => {
     const waitMs = farewells[place]?.reduce((sum, { msLeft }) => sum + msLeft, 0) ?? 0;
@@ -238,6 +240,8 @@ export function createBoard(scene: Scene): Board {
       );
       parts = {
         mark: markRing.visible ? markRing : null,
+        lostRing: lostRing.visible ? lostRing : null,
+        flights: flights.map(({ kind, image }) => ({ kind, shape: image })),
         things,
         jars: beach.jars.map((jar, place) => ({ ...jar, shape: drawJar(jar, place, passedMs) })),
         pockets: pockets.map(({ fill }, place) => {
