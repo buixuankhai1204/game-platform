@@ -108,3 +108,5 @@ All tasks add files only, all under `night-shunting.html`, `src/games/night-shun
   that the finished game is checked once. No requirement changes.
 - 2026-12-31: `design.md` says where the signal stands, what the mark looks like and what `showing.ts` does, as T4 built
   them. No requirement changes.
+- 2026-12-31: two moves between arrivals come from 3 trains on, not 5. Played at three paces, the step before was a lull of
+  up to 23 moves a train. The number was open to change in play; no requirement changes.
