@@ -104,3 +104,5 @@ All tasks add files only, all under `lantern-moth.html`, `src/games/lantern-moth
 
 - 2026-12-31: four tasks in place of the three the brief estimates. The game is the same; the review of this spec found
   that three pull requests would each be well over 400 lines.
+- 2026-12-31: the candle given back keeps falling after moth 15, as A5 allows: a player who always knew the shortest way
+  never ended a round. T4 measured it by simulation; an ordinary round stays as long as it was.

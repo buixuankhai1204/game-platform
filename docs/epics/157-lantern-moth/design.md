@@ -167,7 +167,7 @@ A gap covers `gap` notches from `gapStart`. A way is open when one notch lies in
 | gap in notches | 5 | 4 from 4 moths, 3 from 10 |
 | pairs | none | one from 3 moths, two from 8 |
 | candle | 60 s, which is also the most | |
-| candle back for a moth | 12 s for moths 1 and 2 | 11 s for 3 and 4, and so on, one second less for every 2 moths, 5 s from moth 15 on |
+| candle back for a moth | 12 s for moths 1 and 2 | 11 s for 3 and 4, and so on, one second less for every 2 moths, 5 s from moth 15, 4 s from 20, 3 s from 25, 2 s from 30 on |
 
 ## Screens and input
 
