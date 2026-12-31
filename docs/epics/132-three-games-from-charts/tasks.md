@@ -11,6 +11,7 @@
 | T5 | Measure which casual games are new and growing | tooling | tooling | — | 1 | M | — | #138 |
 | T6 | Teach the agents about small games and originality | tooling | docs | T1 | 2 | S | — | #139 |
 | T7 | Write the clones command | tooling | docs | T4, T5, T6 | 4 | M | — | #140 |
+| T8 | Fix what the starter would pass on | gameplay | scene | T3 | 3 | S | game-reviewer | #146 |
 
 Kinds: `logic`, `scene`, `level`, `asset`, `tooling`, `docs`. `verifier` and `code-reviewer` always run.
 
@@ -174,4 +175,26 @@ Kinds: `logic`, `scene`, `level`, `asset`, `tooling`, `docs`. `verifier` and `co
 - **Evidence:** `none` (a command, nothing a player sees)
 - **Out of scope:** building a real game; a timer
 
+## T8 - Fix what the starter would pass on
+
+- **Goal:** The small faults found in the review of T3 are gone before a game is copied from the starter.
+- **Requirements:** R12, R13, R14
+- **Flows:** D5
+- **Skill:** phaser
+- **Files:** `src/games/starter/main.ts`, `src/games/starter/scenes/PlayScene.ts`, `tests/e2e/starter/play.spec.ts`
+- **Done when:**
+  - [ ] while one finger rests on the screen, a second finger pauses on the pause mark and acts anywhere else;
+        two fingers in one frame still act once
+  - [ ] the tones go through the sound manager's entry node, so that muting it silences them
+  - [ ] a screen names P for pausing
+  - [ ] the text after a round says what the next act does: it leads to the start screen
+  - [ ] the browser test starts a second round by touch alone and by keyboard alone, at score 0
+  - [ ] the browser test also asserts that the canvas lies inside a 375x667 screen
+- **Verify:** `npm run check`, `npm run test:e2e`
+- **Evidence:** `none` (T3 names the pictures of these screens)
+- **Out of scope:** a mute button, new phases, any change to `src/logic/starter/`
+
 ## Change log
+
+- 2026-12-31: T8 was added from the minor findings of T3's review, since every new game copies the starter. No
+  requirement changed.
