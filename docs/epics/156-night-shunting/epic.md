@@ -2,11 +2,11 @@
 id: 156-night-shunting
 title: Night Shunting
 issue: 156
-status: in-review
+status: running
 merge_policy: human
-approved_by:
-approved_at:
-approved_spec_sha:
+approved_by: buixuankhai1204
+approved_at: 2026-12-31T05:35:57Z
+approved_spec_sha: 13a8d429a41f85f559623060bca9dc9cf06cd4c3
 ---
 
 # Night Shunting
