@@ -45,7 +45,8 @@ Return the JSON status block your instructions define.
 ```
 
 `python3 scripts/worktree.py gc --apply`, then one background `implementer` per ready task. Start the
-next as soon as its dependencies merge.
+next as soon as its dependencies merge. At most two full browser suites run on this machine at once, one in a
+checkout: with a third, farm tests time out. Tell each agent whether another one runs.
 
 **Start ahead** with every free place: a waiting task starts on the files in its `Files` list that no
 running or waiting task before it changes, mostly new ones. Add to its prompt: the files it may touch now; the
