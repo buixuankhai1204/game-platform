@@ -1,8 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import { evidence, watchForProblems } from '../support';
+import { LANTERN_RADIUS } from '../../../src/logic/lantern-moth/dragging';
 import {
   awaitLantern,
   burnDown,
+  expectAllOnScreen,
   fingers,
   frame,
   freeMoth,
@@ -16,6 +18,8 @@ import {
   state,
   touchRing,
 } from './support';
+
+const WIDTH = 750;
 
 test.use({ viewport: PHONE, hasTouch: true });
 
@@ -137,4 +141,42 @@ test('a new lantern starts at its own angles', async ({ page }) => {
   while ((await state(page)).flightMs > 0) await frame(page);
   const { lantern, drawnNotches } = await state(page);
   drawnNotches.forEach((drawn, ring) => expect(drawn).toBeCloseTo(lantern.rings[ring]!.gapStart));
+});
+
+test('a still lantern stands below the words and is gone in every round', async ({ page }) => {
+  await open(page);
+  const setFingers = await fingers(page);
+  for (let round = 0; round < 2; round++) {
+    for (const size of [{ width: PHONE.height, height: PHONE.width }, PHONE]) {
+      await page.setViewportSize(size);
+      await page.clock.runFor(1000);
+      await expectAllOnScreen(page);
+      const { texts, picture, moth } = await state(page);
+      expect(picture).toHaveLength(1);
+      expect(picture[0]!.top).toBeGreaterThan(Math.max(...texts.map(({ bottom }) => bottom)));
+      expect(moth.top).toBeGreaterThan(picture[0]!.top);
+      expect(moth.bottom).toBeLessThan(picture[0]!.bottom);
+    }
+    const ready = await state(page);
+    await page.clock.runFor(1000);
+    expect(await state(page)).toEqual(ready);
+
+    const { left, right, top, bottom } = ready.picture[0]!;
+    const y = ((top + bottom) / 2) * PHONE.height;
+    await setFingers('touchStart', [{ x: (left + 0.02) * PHONE.width, y, id: 0 }]);
+    await setFingers('touchMove', [{ x: (right - 0.02) * PHONE.width, y, id: 0 }]);
+    await frame(page);
+    const { phase, held, lantern, picture, rings, moth } = await state(page);
+    expect({ phase, held, picture }).toEqual({ phase: 'playing', held: null, picture: [] });
+    expect(lantern).toEqual(ready.lantern);
+    const outer = rings.at(-1)!;
+    expect((outer.right - outer.left) * WIDTH).toBeCloseTo(2 * LANTERN_RADIUS);
+    expect(moth.top + moth.bottom).toBeCloseTo(outer.top + outer.bottom);
+    await setFingers('touchEnd', []);
+    await burnDown(page);
+    expect((await state(page)).picture).toEqual([]);
+    await page.clock.runFor(600);
+    await press(page);
+    await frame(page);
+  }
 });

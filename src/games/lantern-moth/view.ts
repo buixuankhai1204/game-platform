@@ -23,11 +23,19 @@ import {
   drawRing,
   drawWheel,
   NIGHT,
+  STRING_LENGTH,
+  TASSEL_LENGTH,
   WHEEL_RADIUS,
   type Beam,
 } from './paper';
 
 export const MIDDLE = { x: 375, y: 790 };
+const FULL_SIZE = { ...MIDDLE, scale: 1 };
+const PICTURE = { x: 375, y: 1036, scale: 0.64 };
+const PICTURED_LANTERN: Lantern = {
+  gap: 5,
+  rings: [22, 1, 15].map((gapStart) => ({ gapStart, partner: null })),
+};
 
 export interface Box {
   readonly left: number;
@@ -42,6 +50,8 @@ export interface HeldRing {
 }
 
 export interface Places {
+  readonly picture: Box[];
+  readonly moth: Box;
   readonly rings: Box[];
   readonly wheels: Box[];
   readonly candle: Box[];
@@ -65,7 +75,7 @@ const { Wrap } = PhaserMath.Angle;
 
 export function createLanternView(scene: Scene): LanternView {
   drawNight(scene);
-  const lanternArt = scene.add.graphics({ x: MIDDLE.x, y: MIDDLE.y });
+  const lanternArt = scene.add.graphics();
   const candleArt = scene.add.graphics();
   const moth = createMoth(scene, MIDDLE.x, MIDDLE.y);
   const shade = scene.add.rectangle(MIDDLE.x, MIDDLE.y, 4000, 4000, NIGHT);
@@ -93,7 +103,10 @@ export function createLanternView(scene: Scene): LanternView {
       flickerMs += elapsedMs;
     },
     draw(round, isHeld) {
-      const { phase, lantern, chosen, candleMs, flightMs, overForMs } = round;
+      const { phase, chosen, candleMs, flightMs, overForMs } = round;
+      const isReady = phase === 'ready';
+      const lantern = isReady ? PICTURED_LANTERN : round.lantern;
+      const { x, y, scale } = isReady ? PICTURE : FULL_SIZE;
       if (wasFlying && flightMs === 0) drawnAngles = [];
       wasFlying = flightMs > 0;
       const isOver = phase === 'over';
@@ -103,7 +116,7 @@ export function createLanternView(scene: Scene): LanternView {
       const brightness = (0.5 + 0.5 * pulse) * (1 - goneOut);
       const angles = anglesOf(lantern);
       const width = ringWidth(lantern.rings.length);
-      lanternArt.clear().setVisible(phase !== 'ready');
+      lanternArt.clear().setPosition(x, y).setScale(scale);
       drawGlow(lanternArt, brightness);
       if (!isOver) drawHanging(lanternArt);
       drawBeams(lanternArt, beamsOf(lantern, angles), lantern.rings.length, brightness);
@@ -114,7 +127,7 @@ export function createLanternView(scene: Scene): LanternView {
           start: TOP + angle + lantern.gap * NOTCH_ANGLE,
           notches: NOTCHES - lantern.gap,
           pair: pairOf(lantern, ring),
-          isChosen: ring === chosen,
+          isChosen: !isReady && ring === chosen,
           isHeld: isHeld && ring === chosen,
         }),
       );
@@ -126,21 +139,37 @@ export function createLanternView(scene: Scene): LanternView {
       const flicker = 5 * Math.sin(flickerMs / 130) + 2 * Math.sin(flickerMs / 47);
       drawCandle(candleArt, candleMs / FULL_CANDLE_MS, flicker, 0.7 + 0.3 * pulse);
       placeMoth(moth, round, wingBeat);
+      if (isReady) moth.body.setPosition(x, y).setScale(scale);
       shade.setVisible(phase === 'paused' || isOver).setAlpha(isOver ? 0.75 * goneOut : 0.6);
     },
     places(round) {
       const { lantern, phase } = round;
+      const { x, y, scale } = lanternArt;
+      const { body } = moth;
       const shared = {
+        moth: around(body.x, body.y, MOTH_RADIUS * body.scale),
         drawnNotches: anglesOf(lantern).map((angle) => angle / NOTCH_ANGLE),
         wingBeat,
         litRings: beamsOf(lantern, anglesOf(lantern)).length,
       };
-      if (phase === 'ready') return { ...shared, rings: [], wheels: [], candle: [] };
+      if (phase === 'ready') {
+        const { left, right } = around(x, y, LANTERN_RADIUS * scale);
+        const top = y - (LANTERN_RADIUS + STRING_LENGTH) * scale;
+        const bottom = y + (LANTERN_RADIUS + TASSEL_LENGTH) * scale;
+        return {
+          ...shared,
+          picture: [{ left, right, top, bottom }],
+          rings: [],
+          wheels: [],
+          candle: [],
+        };
+      }
       const width = ringWidth(lantern.rings.length);
       return {
         ...shared,
+        picture: [],
         rings: lantern.rings.map((_, ring) =>
-          around(MIDDLE.x, MIDDLE.y, MOTH_RADIUS + (ring + 1) * width),
+          around(x, y, (MOTH_RADIUS + (ring + 1) * width) * scale),
         ),
         wheels: wheelsOf(lantern).map(({ below }) =>
           around(MIDDLE.x, MIDDLE.y + below, WHEEL_RADIUS),
@@ -170,7 +199,7 @@ function beamsOf(lantern: Lantern, angles: number[]): Beam[] {
   return beams;
 }
 
-function placeMoth({ body, beat }: Moth, { phase, lantern, flightMs }: Round, wingBeat: number) {
+function placeMoth({ body, beat }: Moth, { lantern, flightMs }: Round, wingBeat: number) {
   const flown = flightMs > 0 ? 1 - flightMs / FLIGHT_MS : 0;
   const own = lantern.rings.map(({ gapStart }) => restingAngle(gapStart));
   const { start, end } = beamsOf(lantern, own).at(-1)!;
@@ -183,8 +212,7 @@ function placeMoth({ body, beat }: Moth, { phase, lantern, flightMs }: Round, wi
       MIDDLE.y + Math.sin(way) * far + Math.cos(way) * sway,
     )
     .setRotation(Wrap(way - TOP) * Math.min(1, flown * 5))
-    .setScale(1 + 0.4 * flown)
-    .setVisible(phase !== 'ready');
+    .setScale(1 + 0.4 * flown);
   beat(wingBeat);
 }
 

@@ -10,6 +10,8 @@ export const NIGHT = 0x101a30;
 const LIGHT = 0xffcb68;
 const LIGHT_RADIUS = LANTERN_RADIUS + 90;
 export const WHEEL_RADIUS = 20;
+export const STRING_LENGTH = 78;
+export const TASSEL_LENGTH = 62;
 export const CANDLE = { left: 95, right: 655, top: 292, bottom: 372 };
 
 type Art = GameObjects.Graphics;
@@ -58,10 +60,10 @@ export function drawNight(scene: Scene) {
 
 export function drawHanging(art: Art) {
   const top = -LANTERN_RADIUS;
-  art.lineStyle(4, STRING).lineBetween(0, top - 78, 0, top + 20);
+  art.lineStyle(4, STRING).lineBetween(0, top - STRING_LENGTH, 0, top + 20);
   art.fillStyle(BRASS).fillCircle(0, top - 12, 9);
   for (const strand of [-2, -1, 0, 1, 2]) {
-    art.lineStyle(4, 0xa8452f).lineBetween(strand * 2, -top + 14, strand * 6, -top + 62);
+    art.lineStyle(4, 0xa8452f).lineBetween(strand * 2, -top + 14, strand * 6, -top + TASSEL_LENGTH);
   }
   art.fillStyle(BRASS).fillCircle(0, -top + 12, 9);
 }

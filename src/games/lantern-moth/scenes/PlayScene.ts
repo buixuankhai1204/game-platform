@@ -27,6 +27,7 @@ const HOW_TO_PLAY =
   'Drag the rings, or turn them with the arrow keys, until their gaps line up and the moth can fly out';
 const BEST_KEY = 'lantern-moth-best';
 const MESSAGE_Y = 350;
+const READY_MESSAGE_Y = 500;
 const FONT = { fontFamily: 'system-ui, sans-serif', color: '#f4f1e8', align: 'center' };
 
 interface Drag {
@@ -256,7 +257,7 @@ export class PlayScene extends Scene {
       ],
     }[phase];
     this.headline.setText(words[0]!);
-    this.message.setText(words[1]!).setY(phase === 'ready' ? HEIGHT / 2 : MESSAGE_Y);
+    this.message.setText(words[1]!).setY(phase === 'ready' ? READY_MESSAGE_Y : MESSAGE_Y);
     this.hint.setText(words[2]!);
     this.pauseButton.setVisible(phase === 'playing');
     this.view.draw(this.round, this.drag !== null);
@@ -277,20 +278,18 @@ export class PlayScene extends Scene {
       .filter((child) => child instanceof GameObjects.Text)
       .filter((text) => text.visible && text.text !== '')
       .map((text) => ({ text: text.text, ...onScreen(text.getBounds()) }));
-    const { rings, wheels, candle, drawnNotches, wingBeat, litRings } = this.view.places(
-      this.round,
-    );
+    const { picture, moth, rings, wheels, candle, ...drawn } = this.view.places(this.round);
     document.body.dataset.state = JSON.stringify({
       ...this.round,
       best: this.best,
       held: this.drag?.ring ?? null,
       texts,
+      picture: picture.map(onScreen),
+      moth: onScreen(moth),
       rings: rings.map(onScreen),
       wheels: wheels.map(onScreen),
       candle: candle.map(onScreen),
-      drawnNotches,
-      wingBeat,
-      litRings,
+      ...drawn,
     });
   }
 }

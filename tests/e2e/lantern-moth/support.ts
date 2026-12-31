@@ -8,6 +8,8 @@ export interface State extends Round {
   best: number;
   held: number | null;
   texts: (Box & { text: string })[];
+  picture: Box[];
+  moth: Box;
   rings: Box[];
   wheels: Box[];
   candle: Box[];
@@ -71,9 +73,10 @@ export async function start(page: Page) {
 export const pauseByMark = (page: Page) => page.touchscreen.tap(PAUSE_BUTTON.x, PAUSE_BUTTON.y);
 
 export async function expectAllOnScreen(page: Page) {
-  const { texts, rings, wheels, candle } = await state(page);
+  const { texts, picture, rings, wheels, candle } = await state(page);
   expect(texts.length).toBeGreaterThan(0);
-  for (const { left, right, top, bottom } of [...texts, ...rings, ...wheels, ...candle]) {
+  const drawn = [...texts, ...picture, ...rings, ...wheels, ...candle];
+  for (const { left, right, top, bottom } of drawn) {
     expect(Math.min(left, top)).toBeGreaterThanOrEqual(0);
     expect(Math.max(right, bottom)).toBeLessThanOrEqual(1);
   }
