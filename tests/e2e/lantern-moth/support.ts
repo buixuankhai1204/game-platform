@@ -13,6 +13,7 @@ export interface State extends Round {
   candle: Box[];
   drawnNotches: number[];
   wingBeat: number;
+  litRings: number;
 }
 
 export interface Finger {

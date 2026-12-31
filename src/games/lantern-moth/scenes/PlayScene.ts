@@ -5,6 +5,7 @@ import {
   notchesWhileHeld,
   ringAt,
 } from '../../../logic/lantern-moth/dragging';
+import { notchesBetween } from '../../../logic/lantern-moth/lantern';
 import {
   act,
   chooseRing,
@@ -224,8 +225,8 @@ export class PlayScene extends Scene {
       this.drag = null;
       this.heldKeys = [];
     }
-    if (next.phase === 'playing' && before.flightMs === 0 && next.lantern !== before.lantern)
-      this.sounds.notch();
+    if (next.phase === 'playing' && before.flightMs === 0)
+      this.sounds.notches(notchesBetween(before.lantern, next.lantern, next.chosen));
     if (next.score > before.score) this.sounds.freed();
     if (isNewLastSecond(before, next)) this.sounds.beat();
     if (next.phase === 'over' && before.phase !== 'over') {
@@ -276,7 +277,9 @@ export class PlayScene extends Scene {
       .filter((child) => child instanceof GameObjects.Text)
       .filter((text) => text.visible && text.text !== '')
       .map((text) => ({ text: text.text, ...onScreen(text.getBounds()) }));
-    const { rings, wheels, candle, drawnNotches, wingBeat } = this.view.places(this.round);
+    const { rings, wheels, candle, drawnNotches, wingBeat, litRings } = this.view.places(
+      this.round,
+    );
     document.body.dataset.state = JSON.stringify({
       ...this.round,
       best: this.best,
@@ -287,6 +290,7 @@ export class PlayScene extends Scene {
       candle: candle.map(onScreen),
       drawnNotches,
       wingBeat,
+      litRings,
     });
   }
 }

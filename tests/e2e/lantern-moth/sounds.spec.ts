@@ -1,18 +1,23 @@
 import { expect, test, type Page } from '@playwright/test';
+import { turn } from '../../../src/logic/lantern-moth/lantern';
 import { watchForProblems } from '../support';
 import {
   awaitLantern,
   burnDown,
+  fingers,
   frame,
   freeMothByKeys,
   open,
   phase,
   PHONE,
+  pointOn,
   press,
+  start,
   state,
+  touchRing,
 } from './support';
 
-test.use({ viewport: PHONE });
+test.use({ viewport: PHONE, hasTouch: true });
 
 async function listen(page: Page) {
   await page.addInitScript(() => {
@@ -72,6 +77,21 @@ test('a notch, a freed moth, the last ten seconds and the end each sound', async
   await press(page);
   await burnDown(page);
   expect(await heard()).toEqual(Array(6).fill('tone'));
+});
+
+test('several notches in one move tick apart, at most three times', async ({ page }) => {
+  const heard = await listen(page);
+  await open(page);
+  const setFingers = await fingers(page);
+  await start(page);
+  const { lantern } = await state(page);
+  await touchRing(page, setFingers, 1);
+  await setFingers('touchMove', [await pointOn(page, 260, 4.1)]);
+  expect((await state(page)).lantern).toEqual(turn(lantern, 1, 4));
+  expect(await heard()).toEqual(Array(3).fill('paper'));
+  await setFingers('touchMove', [await pointOn(page, 260, 1.9)]);
+  expect((await state(page)).lantern).toEqual(turn(lantern, 1, 2));
+  expect(await heard()).toEqual(Array(2).fill('paper'));
 });
 
 test('a round without Web Audio plays on', async ({ page }) => {

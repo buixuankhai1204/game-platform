@@ -35,6 +35,11 @@ export function turn(lantern: Lantern, ring: number, notches: number): Lantern {
   return turned;
 }
 
+export function notchesBetween(before: Lantern, after: Lantern, ring: number): number {
+  const away = wrapped((after.rings[ring]?.gapStart ?? 0) - (before.rings[ring]?.gapStart ?? 0));
+  return Math.min(away, NOTCHES - away);
+}
+
 export function createLantern(craft: Craft, random: () => number): Lantern {
   const partners = choosePartners(craft, random);
   const wayOut = below(NOTCHES, random);

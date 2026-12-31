@@ -102,3 +102,39 @@ test('the wings beat by elapsed time and stand still while paused', async ({ pag
   await page.keyboard.press('p');
   expect(await beatsIn(1000)).toBe(0);
 });
+
+test('light leaves only a lantern that is open', async ({ page }) => {
+  await open(page);
+  const setFingers = await fingers(page);
+  await start(page);
+  const turnBy = async (notches: number) => {
+    const key = notches > 0 ? 'ArrowRight' : 'ArrowLeft';
+    for (let left = Math.abs(notches); left > 0; left--) await page.keyboard.press(key);
+    await page.clock.runFor(700);
+  };
+  const { lantern } = await state(page);
+  const [inner, outer] = lantern.rings.map(({ gapStart }) => gapStart);
+  const toTouching = (inner! + lantern.gap - outer! + 24) % 24;
+  await turnBy(toTouching > 14 ? toTouching - 24 : toTouching);
+  for (let back = 1; back <= 14; back++) {
+    expect(await state(page)).toMatchObject({ score: 0, litRings: 1 });
+    await turnBy(back);
+    await turnBy(-back);
+  }
+
+  await touchRing(page, setFingers, 1);
+  await setFingers('touchMove', [await pointOn(page, 260, -0.55)]);
+  await page.clock.runFor(500);
+  expect(await state(page)).toMatchObject({ held: 1, score: 0, litRings: 1 });
+  await setFingers('touchMove', [await pointOn(page, 260, -0.7)]);
+  expect(await state(page)).toMatchObject({ score: 1, litRings: 2 });
+});
+
+test('a new lantern starts at its own angles', async ({ page }) => {
+  await open(page);
+  await press(page);
+  await freeMothByKeys(page);
+  while ((await state(page)).flightMs > 0) await frame(page);
+  const { lantern, drawnNotches } = await state(page);
+  drawnNotches.forEach((drawn, ring) => expect(drawn).toBeCloseTo(lantern.rings[ring]!.gapStart));
+});

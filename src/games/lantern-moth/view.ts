@@ -47,6 +47,7 @@ export interface Places {
   readonly candle: Box[];
   readonly drawnNotches: number[];
   readonly wingBeat: number;
+  readonly litRings: number;
 }
 
 export interface LanternView {
@@ -59,6 +60,7 @@ const TOP = -Math.PI / 2;
 const FLIGHT_LENGTH = LANTERN_RADIUS + 130;
 const RING_SETTLES_MS = 35;
 const GOES_OUT_MS = 400;
+const DIMS_BY = 0.4;
 const { Wrap } = PhaserMath.Angle;
 
 export function createLanternView(scene: Scene): LanternView {
@@ -70,9 +72,10 @@ export function createLanternView(scene: Scene): LanternView {
   let drawnAngles: number[] = [];
   let wingBeat = 0;
   let flickerMs = 0;
+  let wasFlying = false;
 
   const anglesOf = ({ rings }: Lantern) =>
-    rings.map(({ gapStart }, ring) => drawnAngles[ring] ?? gapStart * NOTCH_ANGLE);
+    rings.map(({ gapStart }, ring) => drawnAngles[ring] ?? restingAngle(gapStart));
 
   return {
     advance(round, held, elapsedMs) {
@@ -83,17 +86,20 @@ export function createLanternView(scene: Scene): LanternView {
         const { gapStart, partner } = lantern.rings[ring]!;
         const lean =
           held?.ring === ring ? held.restAngle : held?.ring === partner ? -held!.restAngle : 0;
-        return drawn + Wrap(gapStart * NOTCH_ANGLE + lean - drawn) * share;
+        return drawn + Wrap(restingAngle(gapStart) + lean - drawn) * share;
       });
       const beatsPerSecond = flightMs > 0 ? 9 : 8 - 6 * (candleMs / FULL_CANDLE_MS);
       wingBeat += (elapsedMs / 1000) * beatsPerSecond * 2 * Math.PI;
       flickerMs += elapsedMs;
     },
     draw(round, isHeld) {
-      const { phase, lantern, chosen, candleMs, overForMs } = round;
+      const { phase, lantern, chosen, candleMs, flightMs, overForMs } = round;
+      if (wasFlying && flightMs === 0) drawnAngles = [];
+      wasFlying = flightMs > 0;
       const isOver = phase === 'over';
       const goneOut = isOver ? Math.min(1, overForMs / GOES_OUT_MS) : 0;
-      const pulse = candleMs < LAST_SECONDS_MS ? (candleMs % 1000) / 1000 : 1;
+      const isPulsing = candleMs < LAST_SECONDS_MS && flightMs === 0;
+      const pulse = isPulsing ? (candleMs % 1000) / 1000 : 1;
       const brightness = (0.5 + 0.5 * pulse) * (1 - goneOut);
       const angles = anglesOf(lantern);
       const width = ringWidth(lantern.rings.length);
@@ -115,6 +121,7 @@ export function createLanternView(scene: Scene): LanternView {
       wheelsOf(lantern).forEach(({ below, ring }) =>
         drawWheel(lanternArt, below, (angles[ring]! * below) / WHEEL_RADIUS),
       );
+      lanternArt.fillStyle(NIGHT, DIMS_BY * (1 - pulse)).fillCircle(0, 0, LANTERN_RADIUS);
       candleArt.clear().setVisible(phase === 'playing' || phase === 'paused');
       const flicker = 5 * Math.sin(flickerMs / 130) + 2 * Math.sin(flickerMs / 47);
       drawCandle(candleArt, candleMs / FULL_CANDLE_MS, flicker, 0.7 + 0.3 * pulse);
@@ -126,6 +133,7 @@ export function createLanternView(scene: Scene): LanternView {
       const shared = {
         drawnNotches: anglesOf(lantern).map((angle) => angle / NOTCH_ANGLE),
         wingBeat,
+        litRings: beamsOf(lantern, anglesOf(lantern)).length,
       };
       if (phase === 'ready') return { ...shared, rings: [], wheels: [], candle: [] };
       const width = ringWidth(lantern.rings.length);
@@ -143,12 +151,16 @@ export function createLanternView(scene: Scene): LanternView {
   };
 }
 
-function beamsOf({ gap }: Lantern, angles: number[]): Beam[] {
+function restingAngle(gapStart: number): number {
+  return gapStart * NOTCH_ANGLE;
+}
+
+function beamsOf(lantern: Lantern, angles: number[]): Beam[] {
   const beams: Beam[] = [];
-  const wide = gap * NOTCH_ANGLE;
+  const wide = lantern.gap * NOTCH_ANGLE;
   let start = angles[0]!;
   let end = start + wide;
-  for (const angle of angles) {
+  for (const angle of angles.slice(0, Math.max(...lightReach(lantern)))) {
     const gapStart = start + Wrap(angle - start);
     start = Math.max(start, gapStart);
     end = Math.min(end, gapStart + wide);
@@ -160,7 +172,9 @@ function beamsOf({ gap }: Lantern, angles: number[]): Beam[] {
 
 function placeMoth({ body, beat }: Moth, { phase, lantern, flightMs }: Round, wingBeat: number) {
   const flown = flightMs > 0 ? 1 - flightMs / FLIGHT_MS : 0;
-  const way = flightMs > 0 ? wayOut(lantern) : TOP;
+  const own = lantern.rings.map(({ gapStart }) => restingAngle(gapStart));
+  const { start, end } = beamsOf(lantern, own).at(-1)!;
+  const way = flightMs > 0 ? (start + end) / 2 : TOP;
   const far = flown ** 1.4 * FLIGHT_LENGTH;
   const sway = Math.sin(flown * 3 * Math.PI) * 14;
   body
@@ -172,17 +186,6 @@ function placeMoth({ body, beat }: Moth, { phase, lantern, flightMs }: Round, wi
     .setScale(1 + 0.4 * flown)
     .setVisible(phase !== 'ready');
   beat(wingBeat);
-}
-
-function wayOut(lantern: Lantern): number {
-  let x = 0;
-  let y = 0;
-  lightReach(lantern).forEach((reach, notch) => {
-    if (reach < lantern.rings.length) return;
-    x += Math.cos(TOP + (notch + 0.5) * NOTCH_ANGLE);
-    y += Math.sin(TOP + (notch + 0.5) * NOTCH_ANGLE);
-  });
-  return Math.atan2(y, x);
 }
 
 function firstsOfPairs({ rings }: Lantern): number[] {

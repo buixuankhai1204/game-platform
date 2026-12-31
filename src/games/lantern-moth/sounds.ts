@@ -1,19 +1,21 @@
 import { Sound, type Scene } from 'phaser';
 
 export interface Sounds {
-  notch(): void;
+  notches(turned: number): void;
   freed(): void;
   beat(): void;
   end(): void;
 }
 
+const MOST_TICKS = 3;
+const BETWEEN_TICKS = 0.035;
 const SILENT = 0.001;
 const FLUTTER_BEATS = [0, 0.05, 0.1, 0.15, 0.2, 0.25];
 
 export function createSounds({ sound }: Scene): Sounds {
   if (!(sound instanceof Sound.WebAudioSoundManager)) {
     const nothing = () => {};
-    return { notch: nothing, freed: nothing, beat: nothing, end: nothing };
+    return { notches: nothing, freed: nothing, beat: nothing, end: nothing };
   }
   const { context, destination } = sound;
   const rustle = context.createBuffer(1, context.sampleRate / 20, context.sampleRate);
@@ -50,7 +52,10 @@ export function createSounds({ sound }: Scene): Sounds {
   };
 
   return {
-    notch: () => paper(2600, 0.5, 0.03),
+    notches(turned) {
+      for (let tick = 0; tick < Math.min(MOST_TICKS, turned); tick++)
+        paper(2600, 0.5, 0.03, tick * BETWEEN_TICKS);
+    },
     freed() {
       for (const wait of FLUTTER_BEATS) paper(900, 0.35, 0.04, wait);
       tone(587, 600, 0.15, 0.16);

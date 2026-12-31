@@ -5,6 +5,7 @@ import {
   isOpen,
   lightReach,
   NOTCHES,
+  notchesBetween,
   turn,
   type Lantern,
 } from '../../../src/logic/lantern-moth/lantern';
@@ -65,6 +66,17 @@ describe('turning', () => {
     expect(startsOf(opened)).toEqual([0, 2]);
     expect(isOpen(opened)).toBe(true);
     expect(turn(opened, 0, 5)).toEqual(opened);
+  });
+});
+
+describe('notches between two lanterns', () => {
+  it.each([
+    [5, 5, 0],
+    [5, 8, 3],
+    [23, 1, 2],
+    [1, 23, 2],
+  ])('from %i to %i are %i', (before, after, notches) => {
+    expect(notchesBetween(lanternOf(3, [0, before]), lanternOf(3, [9, after]), 1)).toBe(notches);
   });
 });
 

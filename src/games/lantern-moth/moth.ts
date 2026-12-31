@@ -1,8 +1,8 @@
 import { Curves, type GameObjects, type Scene } from 'phaser';
 import { fillShape } from './paper';
 
-const FOREWING = [5, -8, 14, -27, 33, -36, 45, -30, 38, -12, 20, 2, 5, -1];
-const HINDWING = [4, 0, 22, 1, 33, 12, 28, 27, 16, 31, 7, 18];
+const FOREWING = [4, -14, 20, -20, 36, -11, 47, 9, 42, 14, 24, 9, 5, 2];
+const HINDWING = [4, 2, 22, 6, 33, 17, 27, 29, 15, 29, 6, 17];
 const WING = 0x94806b;
 const WING_EDGE = 0x5d4d40;
 const PALE = 0xcdbb9e;
@@ -17,26 +17,18 @@ export interface Moth {
 export function createMoth(scene: Scene, x: number, y: number): Moth {
   const wings = [-1, 1].map((side) => {
     const art = scene.add.graphics().setScale(side, 1);
-    drawWing(art, HINDWING, [22, 16]);
-    drawWing(art, FOREWING, [30, -20]);
+    drawWing(art, HINDWING, [20, 20]);
+    drawWing(art, FOREWING, [27, -5]);
     return art;
   });
   const middle = scene.add.graphics();
-  for (const side of [-1, 1]) {
-    middle
-      .lineStyle(2, BODY)
-      .beginPath()
-      .moveTo(side * 2, -17);
-    middle
-      .lineTo(side * 7, -29)
-      .lineTo(side * 15, -37)
-      .strokePath();
-  }
-  middle.fillStyle(BODY).fillEllipse(0, 7, 9, 36);
-  middle.lineStyle(1.5, PALE, 0.7);
-  for (const stripe of [6, 12, 18]) middle.lineBetween(-3, stripe, 3, stripe);
-  middle.fillStyle(FUR).fillEllipse(0, -7, 15, 20);
-  middle.fillStyle(BODY).fillCircle(0, -18, 5);
+  for (const side of [-1, 1]) drawAntenna(middle, side);
+  middle.fillStyle(BODY).fillEllipse(0, 9, 15, 36);
+  middle.lineStyle(2, FUR);
+  for (const stripe of [8, 13, 18, 23]) middle.lineBetween(-5, stripe, 5, stripe);
+  middle.fillStyle(FUR).fillEllipse(0, -7, 23, 24);
+  middle.fillStyle(PALE, 0.6).fillEllipse(0, -11, 17, 8);
+  middle.fillStyle(BODY).fillCircle(0, -19, 6);
   return {
     body: scene.add.container(x, y, [...wings, middle]),
     beat(turned) {
@@ -57,4 +49,14 @@ function drawWing(art: GameObjects.Graphics, corners: number[], [x, y]: [number,
   fillShape(art.fillStyle(WING), shrunk(0.74));
   art.fillStyle(PALE).fillCircle(x, y, 5);
   art.fillStyle(BODY).fillCircle(x, y, 3);
+}
+
+function drawAntenna(art: GameObjects.Graphics, side: number) {
+  art.lineStyle(2, BODY).lineBetween(side * 3, -21, side * 17, -37);
+  for (const along of [0.25, 0.4, 0.55, 0.7, 0.85]) {
+    const [x, y] = [3 + 14 * along, -21 - 16 * along];
+    const barb = 8 * (1.1 - along);
+    art.lineBetween(side * (x - barb), y - barb / 3, side * x, y);
+    art.lineBetween(side * x, y, side * (x + barb), y + barb / 3);
+  }
 }
