@@ -31,22 +31,30 @@ export function hideMark(mark: Mark): Mark {
 export function moveMark(round: Round, mark: Mark, direction: Direction): Mark {
   if (!takesPicks(round)) return mark;
   if (!mark.shown) return showMark(round, mark);
-  const ahead = uncoveredThings(round.beach).filter((thing) =>
-    isAhead(mark.thing, thing, ARROWS[direction]),
+  const onThatSide = uncoveredThings(round.beach).filter(
+    (thing) => stepTo(thing, mark.thing, direction).along > 0,
   );
-  return ahead.length > 0 ? { ...mark, thing: nearest(ahead, mark.thing) } : mark;
+  if (onThatSide.length === 0) return mark;
+  const straightAhead = onThatSide.filter((thing) => {
+    const { along, aside } = stepTo(thing, mark.thing, direction);
+    return aside <= along;
+  });
+  const choices = straightAhead.length > 0 ? straightAhead : onThatSide;
+  return { ...mark, thing: nearest(choices, mark.thing) };
 }
 
 export function settleMark({ beach }: Round, mark: Mark): Mark {
   return { ...mark, thing: nearest(uncoveredThings(beach), mark.thing) };
 }
 
-function isAhead(from: Point, to: Point, arrow: Point): boolean {
+function stepTo(to: Point, from: Point, direction: Direction) {
+  const arrow = ARROWS[direction];
   const right = to.x - from.x;
   const down = to.y - from.y;
-  const along = right * arrow.x + down * arrow.y;
-  const aside = Math.abs(right * arrow.y - down * arrow.x);
-  return along > 0 && aside <= along;
+  return {
+    along: right * arrow.x + down * arrow.y,
+    aside: Math.abs(right * arrow.y - down * arrow.x),
+  };
 }
 
 function nearest(things: readonly Thing[], place: Point): Thing {

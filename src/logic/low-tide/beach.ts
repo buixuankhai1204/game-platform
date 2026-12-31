@@ -5,12 +5,12 @@ export const THING_WIDTH = 124;
 export const JAR_HOLDS = 3;
 export const POCKETS = 4;
 
-const JARS = 3;
-const COVERS_WITHIN = 96;
+export const JARS = 3;
+export const COVERS_WITHIN = 96;
 const FIRST_THINGS = 26;
 const THINGS_IN_A_WAVE = 7;
 const MOST_THINGS = 44;
-const ALL_KINDS = [0, 1, 2, 3, 4, 5, 6, 7] as const;
+export const ALL_KINDS = [0, 1, 2, 3, 4, 5, 6, 7] as const;
 
 export type Kind = (typeof ALL_KINDS)[number];
 

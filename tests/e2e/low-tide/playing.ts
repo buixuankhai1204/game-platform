@@ -21,16 +21,18 @@ export interface State {
   picksLeft: number;
   best: number;
   marked: ({ id: number } & Place) | null;
+  lostRing: Place | null;
+  flights: ({ kind: number } & Place)[];
   texts: ({ text: string } & Place)[];
   things: ThingOnScreen[];
   jars: ({ kind: number; held: number } & Place)[];
-  pockets: ({ kind: number | null } & Place)[];
+  pockets: ({ kind: number | null; shown: number | null } & Place)[];
 }
 
-type Choose = (now: State) => ThingOnScreen | undefined;
+export type Choose = (now: State) => ThingOnScreen | undefined;
 
 export const PHONE = { width: 375, height: 667 };
-export const FINGER_REACH = 31;
+const FINGER_REACH = 31;
 
 export const state = (page: Page): Promise<State> =>
   page.evaluate(() => JSON.parse(document.body.dataset.state ?? '{}'));
@@ -39,7 +41,15 @@ export const words = async (page: Page) =>
   (await state(page)).texts.map(({ text }) => text).join('\n');
 export const nextFrame = (page: Page) => page.clock.runFor(48);
 
+const skipDrawing = (page: Page) =>
+  page.addInitScript(() => {
+    for (const { prototype } of [WebGLRenderingContext, WebGL2RenderingContext]) {
+      prototype.drawArrays = prototype.drawElements = () => {};
+    }
+  });
+
 export async function open(page: Page, seed = 7) {
+  if (!process.env.EVIDENCE_DIR) await skipDrawing(page);
   await page.addInitScript((first) => {
     let last = first;
     Math.random = () => (last = (last * 48271) % 2147483647) / 2147483647;
@@ -99,7 +109,7 @@ export async function untilCalm(page: Page) {
   }).toPass({ timeout: 5_000, intervals: [1] });
 }
 
-export const isWanted = ({ jars }: State, { kind }: ThingOnScreen) =>
+export const isWanted = ({ jars }: State, { kind }: { kind: number }) =>
   jars.some((jar) => jar.kind === kind);
 export const uncovered = ({ things }: State) => things.filter(({ covered }) => !covered);
 
@@ -123,4 +133,14 @@ export async function loseRound(page: Page): Promise<ThingOnScreen> {
   let last = await pickFirst(page, unwanted, wanted);
   while ((await state(page)).phase === 'playing') last = await pickFirst(page, unwanted, wanted);
   return last;
+}
+
+export function heldDown({ things }: State): ThingOnScreen {
+  const isClearOf = (thing: ThingOnScreen) => (other: ThingOnScreen) => {
+    const [a, b] = [middleOf(thing), middleOf(other)];
+    return Math.hypot(a.x - b.x, a.y - b.y) > FINGER_REACH + 1;
+  };
+  return things.find(
+    (thing, index) => thing.covered && things.slice(index + 1).every(isClearOf(thing)),
+  )!;
 }

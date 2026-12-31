@@ -4,6 +4,7 @@ import {
   beachOf,
   isWanted,
   middleOf,
+  nextFrame,
   open,
   PHONE,
   pickFirst,
@@ -111,4 +112,34 @@ test('keys do nothing in a wave, and the mark is on a free thing after it', asyn
   expect(beachOf(await state(page))).toEqual(beachOf(coming));
   await untilCalm(page);
   await expectMarkOnUncoveredThing(page);
+});
+
+test('a held arrow keeps moving the mark', async ({ page }) => {
+  await open(page);
+  await press(page, 'Space');
+  await press(page, 'Space');
+  const visited = [(await state(page)).marked!.id];
+  for (let repeat = 0; repeat < 3; repeat++) {
+    await page.keyboard.down('ArrowRight');
+    await nextFrame(page);
+    visited.push((await state(page)).marked!.id);
+  }
+  await page.keyboard.up('ArrowRight');
+  expect(new Set(visited.slice(0, 3)).size).toBe(3);
+});
+
+test('an arrow that changes nothing leaves the frame to a tap or Space', async ({ page }) => {
+  await open(page);
+  await page.keyboard.press('ArrowLeft');
+  await press(page, 'Space');
+  expect((await state(page)).phase).toBe('playing');
+  await press(page, 'Space');
+  const markedNow = async () => (await state(page)).marked!.id;
+  for (let last = -1; last !== (await markedNow());) {
+    last = await markedNow();
+    await press(page, 'ArrowLeft');
+  }
+  await page.keyboard.press('ArrowLeft');
+  await press(page, 'Space');
+  expect((await state(page)).picksLeft).toBe(6);
 });

@@ -92,6 +92,24 @@ describe('the mark', () => {
     expect(moved(around, 0, 'left')).toBe(0);
   });
 
+  it('goes to the nearest thing on that side when none is within 45 degrees, or stays', () => {
+    const aside = roundWith([
+      { x: 200, y: 100 },
+      { x: 170, y: 300 },
+      { x: 240, y: 220 },
+      { x: 330, y: 330 },
+    ]);
+    expect(moved(aside, 0, 'left')).toBe(1);
+    expect(moved(aside, 0, 'right')).toBe(2);
+    expect(moved(aside, 0, 'up')).toBe(0);
+    const straightButFar = roundWith([
+      { x: 0, y: 0 },
+      { x: 60, y: 100 },
+      { x: 400, y: 0 },
+    ]);
+    expect(moved(straightButFar, 0, 'right')).toBe(2);
+  });
+
   it('goes to the lower id when two are as near, and never to a covered thing', () => {
     const pair = roundWith([
       { x: 0, y: 0 },
@@ -134,6 +152,25 @@ describe('arrow keys', () => {
     for (const id of reached) for (const next of steps.get(id) ?? []) reached.add(next);
     return reached.size;
   };
+
+  const SIGN = { left: -1, right: 1, up: -1, down: 1 };
+
+  it('move the mark whenever an uncovered thing lies on that side', () => {
+    for (let seed = 1; seed <= 50; seed++) {
+      const round = act(createRound(seeded(seed)), MIDDLE);
+      const free = uncoveredThings(round.beach);
+      for (const thing of free) {
+        for (const direction of DIRECTIONS) {
+          const axis = direction === 'left' || direction === 'right' ? 'x' : 'y';
+          const step = (other: Point) => (other[axis] - thing[axis]) * SIGN[direction];
+          const next = moveMark(round, { thing, shown: true }, direction).thing;
+          expect(step(next) > 0, `seed ${seed}, ${thing.id} ${direction}`).toBe(
+            free.some((other) => step(other) > 0),
+          );
+        }
+      }
+    }
+  });
 
   it('lead from every uncovered thing to every other along 50 rounds', () => {
     let piles = 0;
