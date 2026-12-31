@@ -31,8 +31,10 @@ function yardOf(sidings: readonly Siding[], changes: Partial<Yard> = {}): Yard {
   return { sidings, chosen: 0, next, trains: 0, ...changes };
 }
 
+const whatHappened = ({ happened }: Turn) => happened.map(({ happening }) => happening);
+
 function isOver(turn: Turn): boolean {
-  return turn.happenings.some(({ kind }) => kind === 'full');
+  return whatHappened(turn).some(({ kind }) => kind === 'full');
 }
 
 describe('the first yard', () => {
@@ -57,13 +59,13 @@ describe('choosing', () => {
   const yard = yardOf([[1], [0], [], [], []], { chosen: null });
 
   it('takes a siding with wagons and not an empty one', () => {
-    expect(choose(yard, 1, lowest)).toEqual({ yard: { ...yard, chosen: 1 }, happenings: [] });
-    expect(choose(yard, 2, lowest)).toEqual({ yard, happenings: [] });
+    expect(choose(yard, 1, lowest)).toEqual({ yard: { ...yard, chosen: 1 }, happened: [] });
+    expect(choose(yard, 2, lowest)).toEqual({ yard, happened: [] });
   });
 
   it('sets the group down when the same siding is chosen again', () => {
     const again = choose({ ...yard, chosen: 1 }, 1, lowest);
-    expect(again).toEqual({ yard, happenings: [] });
+    expect(again).toEqual({ yard, happened: [] });
   });
 });
 
@@ -76,7 +78,7 @@ describe('a move', () => {
     const turn = choose(yardOf([from, to, [], [], []]), 1, lowest);
     expect(turn.yard.sidings.slice(0, 2)).toEqual([fromAfter, toAfter]);
     expect(turn.yard).toMatchObject({ chosen: null, trains: 0, next: { movesLeft: 2 } });
-    expect(turn.happenings).toEqual([{ kind: 'moved', from: 0, to: 1, count }]);
+    expect(whatHappened(turn)).toEqual([{ kind: 'moved', from: 0, to: 1, count }]);
   });
 
   it.each<[string, Siding]>([
@@ -84,17 +86,16 @@ describe('a move', () => {
     ['is full, though it ends in the same colour', [0, 2, 0, 2, 1]],
   ])('is refused by a siding that %s, which is chosen instead', (_, target) => {
     const yard = yardOf([[0, 1], target, [], [], []]);
-    expect(choose(yard, 1, lowest)).toEqual({
-      yard: { ...yard, chosen: 1 },
-      happenings: [{ kind: 'refused', siding: 1 }],
-    });
+    const turn = choose(yard, 1, lowest);
+    expect(turn.yard).toEqual({ ...yard, chosen: 1 });
+    expect(whatHappened(turn)).toEqual([{ kind: 'refused', siding: 1 }]);
   });
 
   it('sends off the four at the open end and leaves the wagons behind them', () => {
     const turn = choose(yardOf([[1, 1], [0, 1, 1], [], [], []]), 1, lowest);
     expect(turn.yard.sidings).toEqual([[], [0], [], [], []]);
     expect(turn.yard.trains).toBe(1);
-    expect(turn.happenings).toEqual([
+    expect(whatHappened(turn)).toEqual([
       { kind: 'moved', from: 0, to: 1, count: 2 },
       { kind: 'trainLeft', siding: 1, colour: 1 },
     ]);
@@ -113,7 +114,7 @@ describe('an arrival', () => {
     const turn = choose(yardOf([[1], [], [], FULL, []], { next }), 1, highest);
     expect(turn.yard.sidings).toEqual([[], [1], [], FULL, [2]]);
     expect(turn.yard.next).toEqual({ siding: 4, colour: 2, movesLeft: 3 });
-    expect(turn.happenings).toEqual([
+    expect(whatHappened(turn)).toEqual([
       { kind: 'moved', from: 0, to: 1, count: 1 },
       { kind: 'arrived', siding: 4, colour: 2 },
       { kind: 'announced', siding: 4, colour: 2 },
@@ -122,11 +123,11 @@ describe('an arrival', () => {
 
   it('completes a train, by which the next announcement is already harder', () => {
     const next = { siding: 4, colour: 2, movesLeft: 1 } as const;
-    const yard = yardOf([[1], [], [], [], [0, 2, 2, 2]], { next, trains: 4 });
+    const yard = yardOf([[1], [], [], [], [0, 2, 2, 2]], { next, trains: 2 });
     const turn = choose(yard, 1, highest);
     expect(turn.yard.sidings[4]).toEqual([0]);
-    expect(turn.yard).toMatchObject({ trains: 5, next: { colour: 3, movesLeft: 2 } });
-    expect(turn.happenings.map(({ kind }) => kind)).toEqual([
+    expect(turn.yard).toMatchObject({ trains: 3, next: { colour: 3, movesLeft: 2 } });
+    expect(whatHappened(turn).map(({ kind }) => kind)).toEqual([
       'moved',
       'arrived',
       'trainLeft',
@@ -138,7 +139,7 @@ describe('an arrival', () => {
     const next = { siding: 3, colour: 2, movesLeft: 1 } as const;
     const turn = choose(yardOf([[1], [], [], FULL, []], { next }), 1, lowest);
     expect(turn.yard.sidings).toEqual([[], [1], [], FULL, []]);
-    expect(turn.happenings.at(-1)).toEqual({ kind: 'full', siding: 3 });
+    expect(whatHappened(turn).at(-1)).toEqual({ kind: 'full', siding: 3 });
   });
 
   it('follows at once, one after the other, until a move is possible', () => {
@@ -147,7 +148,7 @@ describe('an arrival', () => {
     expect(turn.yard.sidings).toEqual([[], [0, 1, 0, 2, 2], FULL, FULL, [1, 1]]);
     const arrived = { kind: 'arrived', siding: 0, colour: 0 };
     const announced = { kind: 'announced', siding: 0, colour: 0 };
-    expect(turn.happenings).toEqual([
+    expect(whatHappened(turn)).toEqual([
       { kind: 'moved', from: 0, to: 1, count: 1 },
       { kind: 'arrived', siding: 4, colour: 1 },
       announced,
@@ -169,7 +170,7 @@ describe('an arrival', () => {
     const yard = yardOf([FULL, [0, 1, 0, 2], FULL, [0, 1, 0, 2], FULL], { next, chosen: 3 });
     const turn = choose(yard, 1, lowest);
     expect(turn.yard.sidings.every((siding) => siding.length === PLACES)).toBe(true);
-    expect(turn.happenings.slice(1)).toEqual([
+    expect(whatHappened(turn).slice(1)).toEqual([
       { kind: 'arrived', siding: 3, colour: 1 },
       { kind: 'announced', siding: 3, colour: 0 },
       { kind: 'arrived', siding: 3, colour: 0 },
@@ -229,13 +230,13 @@ describe('whole rounds', () => {
 
   it('lose and make no wagon', () => {
     for (let seed = 0; seed < SEEDS; seed += 1) {
-      play(seed, atRandom, (before, { yard, happenings }) => {
+      play(seed, atRandom, (before, turn) => {
         const expected = wagonsByColour(before);
-        for (const happening of happenings) {
+        for (const happening of whatHappened(turn)) {
           if (happening.kind === 'arrived') expected[happening.colour]! += 1;
           if (happening.kind === 'trainLeft') expected[happening.colour]! -= 4;
         }
-        expect(wagonsByColour(yard)).toEqual(expected);
+        expect(wagonsByColour(turn.yard)).toEqual(expected);
       });
     }
   });

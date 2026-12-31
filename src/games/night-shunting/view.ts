@@ -1,5 +1,6 @@
 import { Geom, Math as PhaserMath, type GameObjects, type Scene } from 'phaser';
 import type { Round } from '../../logic/night-shunting/round';
+import { isEndShown, type Play } from '../../logic/night-shunting/play';
 import { currentStep, type Showing, type ShownYard } from '../../logic/night-shunting/showing';
 import {
   groupAtOpenEnd,
@@ -30,12 +31,14 @@ const PLACE_HEIGHT = 132;
 const NEXT_WAGON_Y = 498;
 const SIGNAL_Y = 398;
 const TOUCH_TOP = SIGNAL_Y - SIGNAL_RADIUS;
-const THROAT_Y = 540;
+const THROAT_Y = 620;
+const WAITING_BOTTOM = NEXT_WAGON_Y + WAGON.height / 2;
+const FADES_OVER = 50;
 const LIFTED_BY = 18;
 const TRAIN_RUNS = 620;
 const SHAKEN_BY = 9;
 const STOPS_SHORT_BY = 26;
-const ANNOUNCED_FROM = 70;
+const ANNOUNCED_FROM = 24;
 const SHADED = 0.72;
 const LAMPS = [
   { x: 180, y: 690 },
@@ -72,7 +75,7 @@ interface YardShown {
 type RoundShown = Pick<Round, 'phase' | 'mark'> & { readonly yard: ShownYard };
 
 export interface Board {
-  draw(round: Round, showing: Showing | null): void;
+  draw(play: Play): void;
 }
 
 export function sidingAt(x: number, y: number): number | null {
@@ -127,18 +130,19 @@ export function createBoard(scene: Scene): Board {
   );
   const yardMiddle = YARD.top + YARD.sidingHeight / 2;
   const band = scene.add.rectangle(WIDTH / 2, yardMiddle, WIDTH, 260, BAND_COLOUR, 0.9);
-  let drawn: { round: Round; showing: Showing | null } | undefined;
+  let drawn: Play | undefined;
   return {
-    draw(round, showing) {
+    draw(play) {
+      const { round, showing } = play;
       const isDrawn =
         showing === drawn?.showing &&
         round.yard === drawn.round.yard &&
         round.phase === drawn.round.phase &&
         round.mark === drawn.round.mark;
       if (isDrawn) return;
-      drawn = { round, showing };
+      drawn = play;
       const { next } = showing ? currentStep(showing).yard : round.yard;
-      const isOver = round.phase === 'over' && !showing;
+      const isOver = isEndShown(play);
       const isPaused = round.phase === 'paused';
       const shown = showing ? inMotion(round, showing) : layOut(round);
 
@@ -168,6 +172,7 @@ export function createBoard(scene: Scene): Board {
         signal.setTexture(next.movesLeft > 1 ? 'signal-go' : 'signal-last');
         for (const part of [signal, movesLeft]) {
           part.setPosition(shown.signal.centerX, shown.signal.centerY);
+          part.setAlpha(shown.next?.alpha ?? 1);
         }
       }
       shade.setVisible(isPaused);
@@ -210,7 +215,7 @@ function inMotion({ phase, mark }: Round, showing: Showing): YardShown {
     case 'trainLeft':
       for (const wagon of onSiding(happening.siding).slice(-TRAIN_LENGTH)) {
         wagon.place.y -= Cubic.In(done) * TRAIN_RUNS;
-        wagon.alpha = 1 - Cubic.In(done);
+        wagon.alpha = PhaserMath.Clamp((wagon.place.top - WAITING_BOTTOM) / FADES_OVER, 0, 1);
       }
       break;
     case 'full':

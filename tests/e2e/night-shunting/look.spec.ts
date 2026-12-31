@@ -82,13 +82,17 @@ async function refusal(page: Page) {
   return { from, to };
 }
 
-async function playUntilShown(page: Page, wanted: string) {
+async function playUntilShown(
+  page: Page,
+  wanted: string,
+  isDone: (now: State) => boolean = () => true,
+) {
   for (;;) {
     const { from, to } = careless(await state(page));
     await tapSiding(page, from);
     await tapSiding(page, to);
     for (let kind = await showing(page); kind; kind = await showing(page)) {
-      if (kind === wanted) return;
+      if (kind === wanted && isDone(await state(page))) return;
       await nextFrame(page);
     }
   }
@@ -135,20 +139,17 @@ test('a pause holds the showing, and a tap ends it, is counted and lets a train 
   expect(await state(page)).toMatchObject({ showing: null, chosen: to });
   await tapSiding(page, to);
 
-  const heardAtOnce: string[] = [];
-  await playUntil(
-    page,
-    ({ trains }) => trains > 0,
-    async (_page, siding) => {
-      const { trains } = await state(page);
-      await tapSiding(page, siding);
-      const before = (await heard(page)).length;
-      if ((await state(page)).trains === trains) return;
-      await tapAt(page, 200, 170);
-      heardAtOnce.push(...(await heard(page)).slice(before));
-    },
-  );
-  expect(heardAtOnce).toEqual(expect.arrayContaining(['tone', 'tone']));
+  await playUntilShown(page, 'moved', ({ trains }) => trains > 0);
+  const { trains, next, sidings } = await state(page);
+  expect(trains).toBe(1);
+  const before = (await heard(page)).length;
+  const waiting = sidings[next!.siding]!;
+  await tapAt(page, ((waiting.left + waiting.right) / 2) * PHONE.width, 460);
+  expect(await showing(page)).toBeNull();
+  expect((await heard(page)).slice(before)).toEqual([
+    ...SOUNDS_OF.arrived!,
+    ...SOUNDS_OF.trainLeft!,
+  ]);
 });
 
 test('the tap that ends the last showing only brings the over words', async ({ page }) => {
@@ -204,5 +205,11 @@ test('every screen is drawn without a warning', async ({ page }) => {
   await page.clock.runFor(1000);
   await playUntil(page, isOver);
   await picture(page, 'night-shunting-over');
+  await page.setViewportSize({ width: PHONE.height, height: PHONE.width });
+  await page.clock.runFor(1000);
+  await expectAllOnScreen(page);
+  const ending = (await state(page)).texts.find(({ text }) => text.startsWith('No room'))!;
+  expect(((ending.bottom - ending.top) * PHONE.width) / 5).toBeGreaterThan(16);
+  await picture(page, 'night-shunting-over-turned');
   expect(problems).toEqual([]);
 });
