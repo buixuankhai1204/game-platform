@@ -9,8 +9,9 @@ disable-model-invocation: true
 
 Epic: `$ARGUMENTS`
 
-Typing this command approves the spec as it is on `origin/epic/<id>` now; nothing else does. You
-orchestrate and write no product code. GitHub is the state: start every session, and every turn after
+Typing this command approves the spec as it is on `origin/epic/<id>` now; nothing else does.
+One exception: a pick recorded on a `/clones` batch issue also approves that epic.
+You orchestrate and write no product code. GitHub is the state: start every session, and every turn after
 a compaction, with `python3 scripts/epic-state.py <id> --root .claude/worktrees/epic-<id>`.
 Run commands from the main checkout.
 

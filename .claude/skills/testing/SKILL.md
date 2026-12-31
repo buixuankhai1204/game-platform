@@ -10,6 +10,7 @@ user-invocable: false
 |---|---|
 | a rule in `src/logic/`, or a `.mjs` in `scripts/` | unit, `tests/unit/*.test.ts` |
 | a Phaser scene, input, loading, a level | browser, `tests/e2e/*.spec.ts`, helpers in `support.ts` |
+| a small game, `src/games/<slug>/` and `src/logic/<slug>/` | the same two, in `tests/e2e/<slug>/` and `tests/unit/<slug>/` |
 | anything in `src/farm/` | browser, `tests/e2e/farm/*.spec.ts`, helpers in `farm/support.ts` |
 | a geometry or model builder in `src/farm/` | also unit, `tests/unit/farm/*.test.ts`, if it needs no renderer or browser |
 | a `.py` in `scripts/` | `tests/scripts/test_*.py` |

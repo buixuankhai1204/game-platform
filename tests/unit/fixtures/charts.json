@@ -1,0 +1,115 @@
+{
+  "charts": {
+    "us 6014": {
+      "feed": {
+        "entry": [
+          {
+            "id": { "attributes": { "im:id": "1005" } },
+            "im:releaseDate": { "label": "2026-12-20T00:00:00-07:00" }
+          },
+          { "id": { "attributes": { "im:id": "1006" } } },
+          { "id": { "attributes": { "im:id": "1002" } } },
+          { "id": { "attributes": { "im:id": "1001" } } }
+        ]
+      }
+    },
+    "us 7003": {
+      "feed": {
+        "entry": [
+          { "id": { "attributes": { "im:id": "1004" } } },
+          { "id": { "attributes": { "im:id": "1001" } } },
+          { "id": { "attributes": { "im:id": "1003" } } }
+        ]
+      }
+    },
+    "gb 6014": { "feed": { "entry": [{ "id": { "attributes": { "im:id": "1002" } } }] } },
+    "gb 7003": {
+      "feed": {
+        "entry": [
+          {
+            "id": { "attributes": { "im:id": "1005" } },
+            "im:releaseDate": { "label": "2026-12-20T00:00:00-07:00" }
+          },
+          { "id": { "attributes": { "im:id": "1002" } } },
+          { "id": { "attributes": { "im:id": "1001" } } }
+        ]
+      }
+    }
+  },
+  "lookups": {
+    "us": {
+      "results": [
+        {
+          "trackId": 1001,
+          "trackName": "Moss Parade",
+          "releaseDate": "2026-12-20T08:00:00Z",
+          "genreIds": ["6014", "7003"],
+          "userRatingCount": 300
+        },
+        {
+          "trackId": 1002,
+          "trackName": "Kettle Tower",
+          "trackViewUrl": "https://apps.apple.com/us/app/id1002",
+          "releaseDate": "2026-11-30T08:00:00Z",
+          "genreIds": ["6014", "7012"],
+          "description": "An invented game.",
+          "userRatingCount": 600
+        },
+        {
+          "trackId": 1003,
+          "trackName": "Paper Comet",
+          "releaseDate": "2026-12-20T08:00:00Z",
+          "genreIds": ["6014", "7003"],
+          "userRatingCount": 5000
+        },
+        {
+          "trackId": 1004,
+          "trackName": "Lantern Nap",
+          "releaseDate": "2026-12-25T08:00:00Z",
+          "genreIds": ["6014", "7003"]
+        },
+        {
+          "trackId": 1005,
+          "trackName": "Old Barnacle",
+          "releaseDate": "2025-11-20T08:00:00Z",
+          "genreIds": ["6014", "7003"],
+          "userRatingCount": 90000
+        },
+        {
+          "trackId": 1006,
+          "trackName": "Iron Vale",
+          "releaseDate": "2026-12-20T08:00:00Z",
+          "genreIds": ["6014", "7014"],
+          "userRatingCount": 90000
+        }
+      ]
+    },
+    "gb": {
+      "results": [
+        {
+          "trackId": 1001,
+          "trackName": "Moss Parade UK",
+          "releaseDate": "2026-12-20T08:00:00Z",
+          "genreIds": ["6014", "7003"],
+          "userRatingCount": 200
+        },
+        {
+          "trackId": 1002,
+          "trackName": "Kettle Tower UK",
+          "trackViewUrl": "https://apps.apple.com/us/app/id1002",
+          "releaseDate": "2026-12-05T08:00:00Z",
+          "genreIds": ["6014", "7012"],
+          "description": "An invented game.",
+          "userRatingCount": 600
+        },
+        {
+          "trackId": 1005,
+          "trackName": "Old Barnacle",
+          "releaseDate": "2025-11-20T08:00:00Z",
+          "genreIds": ["6014", "7003"],
+          "userRatingCount": 90000
+        }
+      ]
+    }
+  }
+}
