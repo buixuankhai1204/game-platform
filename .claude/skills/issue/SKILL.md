@@ -48,7 +48,9 @@ git worktree add --detach .claude/worktrees/review-issue-<n> origin/issue/<n>-<s
 
 In parallel, each given the worktree path, base, PR number, done-when list and
 `Report file: <scratch>/reports/<pr>/r<round>/<agent>.json`: `verifier` and `code-reviewer` always;
-`game-reviewer` when a player can notice the change; `asset-reviewer` when `public/assets/` changed.
+`game-reviewer` when a player can notice the change, in a checkout of its own that goes once its report is in,
+as Vite refuses a second build or preview of the same kind in one; `asset-reviewer` when `public/assets/`
+changed.
 Label `status: in-review`.
 
 Clean means verifier `PASS` on the current head and no open BLOCKING or MAJOR. Otherwise send the
