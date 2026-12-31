@@ -18,7 +18,7 @@ import {
   type Round,
 } from '../../../logic/lantern-moth/round';
 import { createSounds, type Sounds } from '../sounds';
-import { createLanternView, MIDDLE, type Box, type LanternView } from '../view';
+import { createLanternView, MIDDLE, PICTURE_TOP, type Box, type LanternView } from '../view';
 
 export const WIDTH = 750;
 export const HEIGHT = 1334;
@@ -27,6 +27,7 @@ const HOW_TO_PLAY =
   'Drag the rings, or turn them with the arrow keys, until their gaps line up and the moth can fly out';
 const BEST_KEY = 'lantern-moth-best';
 const MESSAGE_Y = 350;
+const WIDEST_TEXT = WIDTH - 80;
 const FONT = { fontFamily: 'system-ui, sans-serif', color: '#f4f1e8', align: 'center' };
 
 interface Drag {
@@ -64,7 +65,7 @@ export class PlayScene extends Scene {
     this.heldKeys = [];
     this.view = createLanternView(this);
     this.sounds = createSounds(this);
-    this.headline = this.addText(180, 112);
+    this.headline = this.addText(180, 112).setWordWrapWidth(null);
     this.message = this.addText(MESSAGE_Y, 44).setLineSpacing(16);
     this.hint = this.addText(1220, 44).setLineSpacing(16);
     this.pauseButton = this.add
@@ -86,7 +87,7 @@ export class PlayScene extends Scene {
     return this.add
       .text(WIDTH / 2, y, '', { ...FONT, fontSize })
       .setOrigin(0.5)
-      .setWordWrapWidth(WIDTH - 80, true);
+      .setWordWrapWidth(WIDEST_TEXT, true);
   }
 
   private listen() {
@@ -256,11 +257,20 @@ export class PlayScene extends Scene {
       ],
     }[phase];
     this.headline.setText(words[0]!);
-    this.message.setText(words[1]!).setY(phase === 'ready' ? HEIGHT / 2 : MESSAGE_Y);
+    this.headline.setScale(Math.min(1, WIDEST_TEXT / this.headline.width));
+    this.message.setText(words[1]!).setY(MESSAGE_Y).setScale(1);
+    if (phase === 'ready') this.fitMessageAbovePicture();
     this.hint.setText(words[2]!);
     this.pauseButton.setVisible(phase === 'playing');
     this.view.draw(this.round, this.drag !== null);
     if (import.meta.env.MODE !== 'production') this.publish();
+  }
+
+  private fitMessageAbovePicture() {
+    const { bottom } = this.headline.getBounds();
+    this.message
+      .setY((bottom + PICTURE_TOP) / 2)
+      .setScale(Math.min(1, (PICTURE_TOP - bottom) / this.message.height));
   }
 
   private publish() {
@@ -277,20 +287,18 @@ export class PlayScene extends Scene {
       .filter((child) => child instanceof GameObjects.Text)
       .filter((text) => text.visible && text.text !== '')
       .map((text) => ({ text: text.text, ...onScreen(text.getBounds()) }));
-    const { rings, wheels, candle, drawnNotches, wingBeat, litRings } = this.view.places(
-      this.round,
-    );
+    const { picture, moth, rings, wheels, candle, ...drawn } = this.view.places(this.round);
     document.body.dataset.state = JSON.stringify({
       ...this.round,
       best: this.best,
       held: this.drag?.ring ?? null,
       texts,
+      picture: picture.map(onScreen),
+      moth: onScreen(moth),
       rings: rings.map(onScreen),
       wheels: wheels.map(onScreen),
       candle: candle.map(onScreen),
-      drawnNotches,
-      wingBeat,
-      litRings,
+      ...drawn,
     });
   }
 }

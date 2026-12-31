@@ -8,6 +8,8 @@ export interface State extends Round {
   best: number;
   held: number | null;
   texts: (Box & { text: string })[];
+  picture: Box[];
+  moth: Box;
   rings: Box[];
   wheels: Box[];
   candle: Box[];
@@ -61,6 +63,18 @@ export async function open(page: Page) {
   await page.clock.pauseAt(Date.now() + 60_000);
 }
 
+export const widenLetters = (page: Page) =>
+  page.addInitScript(() => {
+    const { prototype } = CanvasRenderingContext2D;
+    const font = Object.getOwnPropertyDescriptor(prototype, 'font')!;
+    Object.defineProperty(prototype, 'font', {
+      ...font,
+      set(value: string) {
+        font.set!.call(this, value.replace('system-ui', "Verdana, 'DejaVu Sans'"));
+      },
+    });
+  });
+
 export const frame = (page: Page) => page.clock.runFor(LONG_FRAME_MS);
 
 export async function start(page: Page) {
@@ -71,9 +85,10 @@ export async function start(page: Page) {
 export const pauseByMark = (page: Page) => page.touchscreen.tap(PAUSE_BUTTON.x, PAUSE_BUTTON.y);
 
 export async function expectAllOnScreen(page: Page) {
-  const { texts, rings, wheels, candle } = await state(page);
+  const { texts, picture, rings, wheels, candle } = await state(page);
   expect(texts.length).toBeGreaterThan(0);
-  for (const { left, right, top, bottom } of [...texts, ...rings, ...wheels, ...candle]) {
+  const drawn = [...texts, ...picture, ...rings, ...wheels, ...candle];
+  for (const { left, right, top, bottom } of drawn) {
     expect(Math.min(left, top)).toBeGreaterThanOrEqual(0);
     expect(Math.max(right, bottom)).toBeLessThanOrEqual(1);
   }
