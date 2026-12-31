@@ -27,6 +27,7 @@ const WINDOWS = [
   { width: 1440, height: 900 },
   { width: 568, height: 320 },
 ];
+const MOVING_BOX_ROUNDING_PX = 0.01;
 
 test.use({ viewport: PHONE, hasTouch: true });
 test.beforeEach(({ page }) => skipDrawing(page));
@@ -274,7 +275,8 @@ test('settings are whole and large enough in every window, opened from pause', a
       if (text) expect(font, text).toBeGreaterThanOrEqual(SMALLEST_TEXT_PX);
     }
     for (const one of await panel.locator('button, label, input[type=range]').all()) {
-      expect((await one.boundingBox())!.height).toBeGreaterThanOrEqual(SMALLEST_BUTTON_PX);
+      const { height } = (await one.boundingBox())!;
+      expect(height).toBeGreaterThanOrEqual(SMALLEST_BUTTON_PX - MOVING_BOX_ROUNDING_PX);
     }
   }
   expect(problems).toEqual([]);
