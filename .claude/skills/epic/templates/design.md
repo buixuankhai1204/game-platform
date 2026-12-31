@@ -2,11 +2,13 @@
 
 ## Core loop
 
-<What the player does every few seconds, what makes it harder, how it ends.>
+<What the player does every few seconds, what makes it harder, how it ends. If the mechanic comes from another
+game: its name and store page, what is taken (the mechanic only), what is ours (at least one rule).>
 
 ## Scene flow
 
-The new `docs/scenes.md` diagram, with arrows this epic adds marked `(new)`.
+The new `docs/scenes.md` diagram, or for a small game `src/games/<slug>/scenes.md`, with arrows this
+epic adds marked `(new)`.
 
 ```mermaid
 stateDiagram-v2
