@@ -190,6 +190,11 @@ export class PlayScene extends Scene {
       .filter((child) => child instanceof GameObjects.Text)
       .filter((text) => text.visible && text.text !== '')
       .map((text) => ({ text: text.text, ...onScreen(text.getBounds()) }));
+    const drawnWagons = this.children
+      .getAll()
+      .filter((child) => child instanceof GameObjects.Image)
+      .filter(({ visible, texture }) => visible && texture.key.startsWith('wagon-'))
+      .map((wagon) => ({ alpha: wagon.alpha, ...onScreen(wagon.getBounds()) }));
     document.body.dataset.state = JSON.stringify({
       phase,
       showing: showing && currentStep(showing).happening.kind,
@@ -204,6 +209,7 @@ export class PlayScene extends Scene {
       signal: signal && onScreen(signal),
       mark: mark && { siding: marked.siding, ...onScreen(mark) },
       texts,
+      drawnWagons,
     });
   }
 }

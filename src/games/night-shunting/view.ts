@@ -33,6 +33,7 @@ const SIGNAL_Y = 398;
 const TOUCH_TOP = SIGNAL_Y - SIGNAL_RADIUS;
 const THROAT_Y = 620;
 const WAITING_BOTTOM = NEXT_WAGON_Y + WAGON.height / 2;
+const BELOW_THE_SCORE = 260;
 const FADES_OVER = 50;
 const LIFTED_BY = 18;
 const TRAIN_RUNS = 620;
@@ -212,12 +213,15 @@ function inMotion({ phase, mark }: Round, showing: Showing): YardShown {
       shown.next!.place.y -= (1 - done) * ANNOUNCED_FROM;
       shown.next!.alpha = done;
       break;
-    case 'trainLeft':
-      for (const wagon of onSiding(happening.siding).slice(-TRAIN_LENGTH)) {
+    case 'trainLeft': {
+      const wagons = onSiding(happening.siding);
+      const goneAt = wagons.length > PLACES ? BELOW_THE_SCORE : WAITING_BOTTOM;
+      for (const wagon of wagons.slice(-TRAIN_LENGTH)) {
         wagon.place.y -= Cubic.In(done) * TRAIN_RUNS;
-        wagon.alpha = PhaserMath.Clamp((wagon.place.top - WAITING_BOTTOM) / FADES_OVER, 0, 1);
+        wagon.alpha = PhaserMath.Clamp((wagon.place.top - goneAt) / FADES_OVER, 0, 1);
       }
       break;
+    }
     case 'full':
       shown.next!.place.y += Math.sin(done * Math.PI) * STOPS_SHORT_BY;
   }
@@ -247,7 +251,7 @@ function sidingPlaces(): Geom.Rectangle[] {
 }
 
 function wagonsOn(place: Geom.Rectangle, wagons: Siding, isChosen: boolean): WagonShown[] {
-  const firstLifted = isChosen ? wagons.length - groupAtOpenEnd(wagons) : PLACES;
+  const firstLifted = wagons.length - (isChosen ? groupAtOpenEnd(wagons) : 0);
   return wagons.map((colour, index) => {
     const isLifted = index >= firstLifted;
     const y = placeY(place, index) - (isLifted ? LIFTED_BY : 0);

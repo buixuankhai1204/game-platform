@@ -25,6 +25,7 @@ export interface State {
   signal: Place | null;
   mark: (Place & { siding: number }) | null;
   texts: ({ text: string } & Place)[];
+  drawnWagons: ({ alpha: number } & Place)[];
 }
 
 interface Move {
