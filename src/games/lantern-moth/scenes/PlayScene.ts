@@ -76,6 +76,7 @@ export class PlayScene extends Scene {
 
   update(_time: number, elapsedMs: number) {
     this.actedThisFrame = false;
+    this.view.advance(this.round, this.drag, elapsedMs);
     this.become(step(this.round, elapsedMs, Math.random));
     this.turnOn(elapsedMs);
   }
@@ -275,7 +276,7 @@ export class PlayScene extends Scene {
       .filter((child) => child instanceof GameObjects.Text)
       .filter((text) => text.visible && text.text !== '')
       .map((text) => ({ text: text.text, ...onScreen(text.getBounds()) }));
-    const { rings, wheels, candle } = this.view.places(this.round);
+    const { rings, wheels, candle, drawnNotches, wingBeat } = this.view.places(this.round);
     document.body.dataset.state = JSON.stringify({
       ...this.round,
       best: this.best,
@@ -284,6 +285,8 @@ export class PlayScene extends Scene {
       rings: rings.map(onScreen),
       wheels: wheels.map(onScreen),
       candle: candle.map(onScreen),
+      drawnNotches,
+      wingBeat,
     });
   }
 }
