@@ -1,29 +1,43 @@
 import { Core, GameObjects, Input, Scale, Scene, Scenes, Sound, type Types } from 'phaser';
+import { dragged, MOTH_RADIUS, ringAt } from '../../../logic/lantern-moth/dragging';
 import {
   act,
   createRound,
   pause,
   resume,
   step,
+  turnRing,
   type Round,
 } from '../../../logic/lantern-moth/round';
+import { createLanternView, MIDDLE, type Box, type LanternView } from '../view';
 
 export const WIDTH = 750;
 export const HEIGHT = 1334;
 
-const HOW_TO_PLAY = 'Tap while the marker is in the light';
+const HOW_TO_PLAY =
+  'Drag the rings, or turn them with the arrow keys, until their gaps line up and the moth can fly out';
 const BEST_KEY = 'lantern-moth-best';
+const MESSAGE_Y = 350;
 const FONT = { fontFamily: 'system-ui, sans-serif', color: '#f4f1e8', align: 'center' };
 const POINT_SOUND = { from: 660, to: 990, seconds: 0.12 };
 const END_SOUND = { from: 220, to: 90, seconds: 0.4 };
+
+interface Drag {
+  readonly pointer: Input.Pointer;
+  readonly ring: number;
+  readonly angle: number | null;
+  readonly restAngle: number;
+}
 
 export class PlayScene extends Scene {
   private best = 0;
   private actedThisFrame = false;
   private round!: Round;
-  private board!: Board;
+  private drag: Drag | null = null;
+  private view!: LanternView;
   private headline!: GameObjects.Text;
   private message!: GameObjects.Text;
+  private hint!: GameObjects.Text;
   private pauseButton!: GameObjects.Text;
 
   constructor() {
@@ -34,9 +48,11 @@ export class PlayScene extends Scene {
     this.best = Math.max(this.best, readBest());
     this.actedThisFrame = false;
     this.round = createRound(Math.random);
-    this.board = createBoard(this);
-    this.headline = this.addText(280, 112);
-    this.message = this.addText(1040, 44).setLineSpacing(16);
+    this.drag = null;
+    this.view = createLanternView(this);
+    this.headline = this.addText(180, 112);
+    this.message = this.addText(MESSAGE_Y, 44).setLineSpacing(16);
+    this.hint = this.addText(1220, 44).setLineSpacing(16);
     this.pauseButton = this.add
       .text(WIDTH, 0, 'II', { ...FONT, fontSize: 60, fontStyle: 'bold', padding: { x: 60, y: 45 } })
       .setOrigin(1, 0)
@@ -47,7 +63,7 @@ export class PlayScene extends Scene {
 
   update(_time: number, elapsedMs: number) {
     this.actedThisFrame = false;
-    this.become(step(this.round, elapsedMs));
+    this.become(step(this.round, elapsedMs, Math.random));
   }
 
   private addText(y: number, fontSize: number) {
@@ -60,8 +76,9 @@ export class PlayScene extends Scene {
   private listen() {
     const oncePerFrame = (then: () => void) => () => {
       if (this.actedThisFrame) return;
-      this.actedThisFrame = true;
+      const before = this.round;
       then();
+      this.actedThisFrame = this.round !== before;
     };
     const actNow = oncePerFrame(() => this.become(act(this.round, Math.random)));
     const pauseNow = () => this.become(pause(this.round));
@@ -76,7 +93,18 @@ export class PlayScene extends Scene {
     this.input.keyboard?.addCapture('SPACE');
     this.input.keyboard?.on(`${KEY_DOWN}SPACE`, oncePerPress(actNow));
     this.input.keyboard?.on(`${KEY_DOWN}P`, oncePerPress(togglePause));
-    this.input.on(Input.Events.POINTER_DOWN, actNow);
+    this.input.on(Input.Events.POINTER_DOWN, (pointer: Input.Pointer) => {
+      if (this.round.phase === 'playing') this.grab(pointer);
+      else actNow();
+    });
+    this.input.on(Input.Events.POINTER_MOVE, (pointer: Input.Pointer) => this.pull(pointer));
+    const letGo = (pointer: Input.Pointer) => {
+      if (this.drag?.pointer !== pointer) return;
+      this.drag = null;
+      this.show();
+    };
+    this.input.on(Input.Events.POINTER_UP, letGo);
+    this.input.on(Input.Events.POINTER_UP_OUTSIDE, letGo);
 
     this.pauseButton.on(
       Input.Events.GAMEOBJECT_POINTER_DOWN,
@@ -86,7 +114,10 @@ export class PlayScene extends Scene {
       },
     );
 
-    const centre = () => this.cameras.main.centerOn(WIDTH / 2, HEIGHT / 2);
+    const centre = () => {
+      this.cameras.main.centerOn(WIDTH / 2, HEIGHT / 2);
+      if (this.drag) this.drag = { ...this.drag, angle: null };
+    };
     centre();
     this.scale.on(Scale.Events.RESIZE, centre);
     this.game.events.on(Core.Events.HIDDEN, pauseNow);
@@ -96,9 +127,37 @@ export class PlayScene extends Scene {
     });
   }
 
+  private grab(pointer: Input.Pointer) {
+    if (this.drag || this.actedThisFrame || this.round.flightMs > 0) return;
+    const { angle, distance } = this.fromMiddle(pointer);
+    const ring = ringAt(distance, this.round.lantern.rings.length);
+    if (ring === null) return;
+    this.drag = { pointer, ring, angle, restAngle: 0 };
+    this.become(turnRing(this.round, ring, 0));
+  }
+
+  private pull(pointer: Input.Pointer) {
+    if (this.drag?.pointer !== pointer) return;
+    const { angle, distance } = this.fromMiddle(pointer);
+    if (distance < MOTH_RADIUS) return;
+    const { ring, angle: angleBefore, restAngle } = this.drag;
+    const turned = dragged(angleBefore ?? angle, angle, restAngle);
+    this.drag = { pointer, ring, angle, restAngle: turned.restAngle };
+    if (turned.notches !== 0) this.become(turnRing(this.round, ring, turned.notches));
+  }
+
+  private fromMiddle(pointer: Input.Pointer) {
+    const { x, y } = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
+    return {
+      angle: Math.atan2(y - MIDDLE.y, x - MIDDLE.x),
+      distance: Math.hypot(x - MIDDLE.x, y - MIDDLE.y),
+    };
+  }
+
   private become(next: Round) {
     const before = this.round;
     this.round = next;
+    if (next.phase !== 'playing' || next.flightMs > 0) this.drag = null;
     if (next.score > before.score) this.playSound(POINT_SOUND);
     if (next.phase === 'over' && before.phase !== 'over') {
       this.playSound(END_SOUND);
@@ -115,37 +174,49 @@ export class PlayScene extends Scene {
     const words = {
       ready: [
         document.title,
-        `${HOW_TO_PLAY}\n\nTap or press Space to start\nPress P to pause\n${best}`,
+        `${HOW_TO_PLAY}\n\nTap or press Space to start\nPress P or tap II to pause\n${best}`,
+        '',
       ],
-      playing: [`${score}`, ''],
-      paused: ['Paused', 'Tap or press Space to go on'],
-      over: [`${score}`, `Round over\n${best}\n\nTap or press Space\nfor the start screen`],
+      playing: [`${score}`, '', ''],
+      paused: ['Paused', '', 'Tap or press Space to go on'],
+      over: [
+        `${score}`,
+        `${score === 1 ? 'moth' : 'moths'} freed\nThe candle is burnt down\n${best}`,
+        'Tap or press Space\nfor the start screen',
+      ],
     }[phase];
     this.headline.setText(words[0]!);
-    this.message.setText(words[1]!);
+    this.message.setText(words[1]!).setY(phase === 'ready' ? HEIGHT / 2 : MESSAGE_Y);
+    this.hint.setText(words[2]!);
     this.pauseButton.setVisible(phase === 'playing');
-    this.board.draw(this.round);
+    this.view.draw(this.round, this.drag !== null);
     if (import.meta.env.MODE !== 'production') this.publish();
   }
 
   private publish() {
     const { scrollX: x, scrollY: y } = this.cameras.main;
     const { width, height } = this.scale;
+    const onScreen = ({ left, right, top, bottom }: Box) => ({
+      left: (left - x) / width,
+      right: (right - x) / width,
+      top: (top - y) / height,
+      bottom: (bottom - y) / height,
+    });
     const texts = this.children
       .getAll()
       .filter((child) => child instanceof GameObjects.Text)
       .filter((text) => text.visible && text.text !== '')
-      .map((text) => {
-        const bounds = text.getBounds();
-        return {
-          text: text.text,
-          left: (bounds.left - x) / width,
-          right: (bounds.right - x) / width,
-          top: (bounds.top - y) / height,
-          bottom: (bounds.bottom - y) / height,
-        };
-      });
-    document.body.dataset.state = JSON.stringify({ ...this.round, best: this.best, texts });
+      .map((text) => ({ text: text.text, ...onScreen(text.getBounds()) }));
+    const { rings, wheels, candle } = this.view.places(this.round);
+    document.body.dataset.state = JSON.stringify({
+      ...this.round,
+      best: this.best,
+      held: this.drag?.ring ?? null,
+      texts,
+      rings: rings.map(onScreen),
+      wheels: wheels.map(onScreen),
+      candle: candle.map(onScreen),
+    });
   }
 
   private playSound({ from, to, seconds }: typeof POINT_SOUND) {
@@ -178,31 +249,4 @@ function writeBest(best: number) {
   } catch {
     return;
   }
-}
-
-interface Board {
-  draw(round: Round): void;
-}
-
-const BAR = { x: 55, y: HEIGHT / 2, width: WIDTH - 110, height: 90 };
-const BAR_COLOUR = 0x33425a;
-const ZONE_COLOUR = 0xffc857;
-const MARKER_COLOUR = 0xf4f1e8;
-const MISSED_COLOUR = 0xff5d5d;
-
-function createBoard(scene: Scene): Board {
-  const bar = scene.add.rectangle(BAR.x, BAR.y, BAR.width, BAR.height, BAR_COLOUR);
-  const zone = scene.add.rectangle(BAR.x, BAR.y, BAR.width, BAR.height, ZONE_COLOUR);
-  const marker = scene.add.rectangle(BAR.x, BAR.y, 12, BAR.height + 60, MARKER_COLOUR);
-  bar.setOrigin(0, 0.5);
-  zone.setOrigin(0, 0.5);
-  return {
-    draw(round) {
-      zone.setX(BAR.x + round.zone.start * BAR.width);
-      zone.setSize(round.zone.width * BAR.width, BAR.height);
-      marker.setX(BAR.x + round.marker * BAR.width);
-      marker.setFillStyle(round.phase === 'over' ? MISSED_COLOUR : MARKER_COLOUR);
-      for (const shape of [bar, zone, marker]) shape.setAlpha(round.phase === 'paused' ? 0.35 : 1);
-    },
-  };
 }

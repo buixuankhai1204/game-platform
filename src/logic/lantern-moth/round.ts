@@ -1,25 +1,18 @@
-export const RESTART_AFTER_MS = 500;
+import { candleBackMs, craftAfter } from './craft';
+import { createLantern, isOpen, turn, type Lantern } from './lantern';
 
-const FIRST_WIDTH = 0.3;
-const NARROWEST = 0.12;
-const NARROWED_BY = 0.92;
-const FIRST_BARS_PER_SECOND = 0.6;
-const FASTER_EACH_HIT = 0.02;
-const FASTEST_BARS_PER_SECOND = 1;
-const CLEAR_OF_MARKER = 0.05;
+export const RESTART_AFTER_MS = 500;
+export const FULL_CANDLE_MS = 60_000;
+export const FLIGHT_MS = 700;
 
 export type Phase = 'ready' | 'playing' | 'paused' | 'over';
 
-export interface Zone {
-  readonly start: number;
-  readonly width: number;
-}
-
 export interface Round {
   readonly phase: Phase;
-  readonly marker: number;
-  readonly heading: 1 | -1;
-  readonly zone: Zone;
+  readonly lantern: Lantern;
+  readonly chosen: number;
+  readonly candleMs: number;
+  readonly flightMs: number;
   readonly score: number;
   readonly overForMs: number;
 }
@@ -27,9 +20,9 @@ export interface Round {
 export function createRound(random: () => number): Round {
   return {
     phase: 'ready',
-    marker: 0,
-    heading: 1,
-    zone: zoneClearOf(0, FIRST_WIDTH, random),
+    ...lanternAfter(0, random),
+    candleMs: FULL_CANDLE_MS,
+    flightMs: 0,
     score: 0,
     overForMs: 0,
   };
@@ -40,7 +33,7 @@ export function act(round: Round, random: () => number): Round {
     case 'ready':
       return { ...round, phase: 'playing' };
     case 'playing':
-      return isInZone(round) ? hit(round, random) : { ...round, phase: 'over' };
+      return round;
     case 'paused':
       return resume(round);
     case 'over':
@@ -48,14 +41,19 @@ export function act(round: Round, random: () => number): Round {
   }
 }
 
-export function step(round: Round, elapsedMs: number): Round {
+export function turnRing(round: Round, ring: number, notches: number): Round {
+  if (round.phase !== 'playing' || round.flightMs > 0) return round;
+  const turned = { ...round, chosen: ring, lantern: turn(round.lantern, ring, notches) };
+  return isOpen(turned.lantern) ? free(turned) : turned;
+}
+
+export function step(round: Round, elapsedMs: number, random: () => number): Round {
   if (round.phase === 'over') return { ...round, overForMs: round.overForMs + elapsedMs };
   if (round.phase !== 'playing') return round;
-  const alongLoop = round.heading === 1 ? round.marker : 2 - round.marker;
-  const moved = (alongLoop + (elapsedMs / 1000) * barsPerSecond(round.score)) % 2;
-  return moved < 1
-    ? { ...round, marker: moved, heading: 1 }
-    : { ...round, marker: 2 - moved, heading: -1 };
+  if (round.flightMs > elapsedMs) return { ...round, flightMs: round.flightMs - elapsedMs };
+  const landed =
+    round.flightMs > 0 ? { ...round, ...lanternAfter(round.score, random), flightMs: 0 } : round;
+  return burn(landed, elapsedMs - round.flightMs);
 }
 
 export function pause(round: Round): Round {
@@ -66,24 +64,18 @@ export function resume(round: Round): Round {
   return round.phase === 'paused' ? { ...round, phase: 'playing' } : round;
 }
 
-function hit(round: Round, random: () => number): Round {
-  const width = Math.max(NARROWEST, round.zone.width * NARROWED_BY);
-  return { ...round, score: round.score + 1, zone: zoneClearOf(round.marker, width, random) };
+function lanternAfter(freed: number, random: () => number) {
+  const lantern = createLantern(craftAfter(freed), random);
+  return { lantern, chosen: lantern.rings.length - 1 };
 }
 
-function isInZone({ marker, zone }: Round): boolean {
-  return marker >= zone.start && marker <= zone.start + zone.width;
+function free(round: Round): Round {
+  const score = round.score + 1;
+  const candleMs = Math.min(FULL_CANDLE_MS, round.candleMs + candleBackMs(score));
+  return { ...round, score, candleMs, flightMs: FLIGHT_MS };
 }
 
-function barsPerSecond(score: number): number {
-  return Math.min(FASTEST_BARS_PER_SECOND, FIRST_BARS_PER_SECOND + score * FASTER_EACH_HIT);
-}
-
-function zoneClearOf(marker: number, width: number, random: () => number): Zone {
-  const roomBefore = Math.max(0, marker - CLEAR_OF_MARKER - width);
-  const firstAfter = marker + CLEAR_OF_MARKER;
-  const roomAfter = Math.max(0, 1 - width - firstAfter);
-  const place = random() * (roomBefore + roomAfter);
-  const start = place < roomBefore ? place : firstAfter + place - roomBefore;
-  return { start, width };
+function burn(round: Round, elapsedMs: number): Round {
+  const candleMs = Math.max(0, round.candleMs - elapsedMs);
+  return { ...round, candleMs, phase: candleMs > 0 ? 'playing' : 'over' };
 }

@@ -1,248 +1,191 @@
 import { expect, test, type Page } from '@playwright/test';
-import { evidence, watchForProblems } from '../support';
-
-interface State {
-  phase: 'ready' | 'playing' | 'paused' | 'over';
-  score: number;
-  best: number;
-  marker: number;
-  zone: { start: number; width: number };
-  texts: { text: string; left: number; right: number; top: number; bottom: number }[];
-}
-
-const PHONE = { width: 375, height: 667 };
-const PAUSE_BUTTON = { x: 340, y: 35 };
+import { NOTCHES, turn } from '../../../src/logic/lantern-moth/lantern';
+import { watchForProblems } from '../support';
+import {
+  awaitLantern,
+  burnDown,
+  dragRing,
+  fingers,
+  frame,
+  freeMoth,
+  open,
+  PAUSE_BUTTON,
+  phase,
+  PHONE,
+  pointOn,
+  press,
+  setHidden,
+  start,
+  state,
+  tap,
+  touchRing,
+  words,
+  type Box,
+} from './support';
 
 test.use({ viewport: PHONE, hasTouch: true });
 
-const state = (page: Page): Promise<State> =>
-  page.evaluate(() => JSON.parse(document.body.dataset.state ?? '{}'));
-const phase = async (page: Page) => (await state(page)).phase;
-const words = async (page: Page) => (await state(page)).texts.map(({ text }) => text).join('\n');
-
-const press = (page: Page) => page.keyboard.press('Space');
-const tap = (page: Page) => page.touchscreen.tap(PHONE.width / 2, 600);
-
-async function start(page: Page) {
-  await page.clock.install();
-  await page.goto('/lantern-moth.html');
-  await expect.poll(() => phase(page)).toBe('ready');
-  await page.clock.pauseAt(Date.now() + 60_000);
-}
-
-async function runUntil(page: Page, wanted: (state: State) => boolean) {
-  await expect(async () => {
-    await page.clock.runFor(48);
-    expect(wanted(await state(page))).toBe(true);
-  }).toPass({ timeout: 10_000, intervals: [1] });
-}
-
-const inLight = ({ marker, zone }: State) =>
-  marker > zone.start && marker < zone.start + zone.width;
-
-async function hit(page: Page, act: typeof tap) {
-  await runUntil(page, inLight);
-  await act(page);
-}
-
-async function miss(page: Page, act: typeof tap) {
-  await runUntil(page, (now) => !inLight(now));
-  await act(page);
-}
-
-async function fingers(page: Page) {
-  const touch = await page.context().newCDPSession(page);
-  type Finger = { x: number; y: number; id: number };
-  return (type: 'touchStart' | 'touchEnd', touchPoints: Finger[]) =>
-    touch.send('Input.dispatchTouchEvent', { type, touchPoints });
-}
-
-async function setHidden(page: Page, hidden: boolean) {
-  await page.evaluate((next) => {
-    Object.defineProperty(document, 'hidden', { configurable: true, get: () => next });
-    document.dispatchEvent(new Event('visibilitychange'));
-  }, hidden);
-}
+const pauseByMark = (page: Page) => page.touchscreen.tap(PAUSE_BUTTON.x, PAUSE_BUTTON.y);
+const middleOf = ({ left, right }: Box) => (left + right) / 2;
 
 async function expectAllOnScreen(page: Page) {
-  const canvas = (await page.locator('canvas').boundingBox())!;
-  const screen = page.viewportSize()!;
-  expect(Math.min(canvas.x, canvas.y)).toBeGreaterThanOrEqual(0);
-  expect(canvas.x + canvas.width).toBeLessThanOrEqual(screen.width);
-  expect(canvas.y + canvas.height).toBeLessThanOrEqual(screen.height);
-  const { texts } = await state(page);
+  const { texts, rings, wheels, candle } = await state(page);
   expect(texts.length).toBeGreaterThan(0);
-  for (const { left, right, top, bottom } of texts) {
+  for (const { left, right, top, bottom } of [...texts, ...rings, ...wheels, ...candle]) {
     expect(Math.min(left, top)).toBeGreaterThanOrEqual(0);
     expect(Math.max(right, bottom)).toBeLessThanOrEqual(1);
   }
 }
 
-const WAYS = [
-  {
-    name: 'touch',
-    act: tap,
-    pause: (page: Page) => page.touchscreen.tap(PAUSE_BUTTON.x, PAUSE_BUTTON.y),
-  },
-  { name: 'keyboard', act: press, pause: (page: Page) => page.keyboard.press('p') },
-];
+test('a round is played, paused, ended and started again by touch', async ({ page }) => {
+  const problems = watchForProblems(page);
+  await open(page);
+  const setFingers = await fingers(page);
+  await expectAllOnScreen(page);
+  const ready = await words(page);
+  for (const part of ['Lantern Moth', 'Drag', 'arrow keys', 'Space to start', 'P', 'Best 0'])
+    expect(ready).toContain(part);
 
-for (const { name, act, pause } of WAYS) {
-  test(`a round is played, paused, ended and started again by ${name}`, async ({ page }) => {
-    const problems = watchForProblems(page);
-    const look = async (picture: string) => {
-      await page.clock.runFor(48);
-      await expectAllOnScreen(page);
-      if (name === 'touch') await evidence(page, picture);
-    };
+  for (const best of [1, 2, 2]) {
     await start(page);
-    await look('lantern-moth-ready');
-    expect(await words(page)).toContain('Press P to pause');
-    await act(page);
-    await hit(page, act);
-    await look('lantern-moth-playing');
-    expect(await state(page)).toMatchObject({ phase: 'playing', score: 1 });
+    await expectAllOnScreen(page);
+    expect(await state(page)).toMatchObject({ phase: 'playing', score: 0 });
+    for (let moth = 1; moth <= best; moth++) {
+      await freeMoth(page, setFingers);
+      await awaitLantern(page);
+    }
 
-    await pause(page);
-    const { marker } = await state(page);
-    await look('lantern-moth-paused');
+    await pauseByMark(page);
+    const paused = await state(page);
+    await expectAllOnScreen(page);
     await page.clock.runFor(1000);
-    expect(await state(page)).toMatchObject({ phase: 'paused', marker, score: 1 });
-    await act(page);
+    expect(await state(page)).toEqual({ ...paused, phase: 'paused' });
+    await start(page);
     expect(await phase(page)).toBe('playing');
 
-    await miss(page, act);
-    expect(await state(page)).toMatchObject({ phase: 'over', score: 1, best: 1 });
-    await page.clock.runFor(200);
-    await act(page);
-    await look('lantern-moth-over');
-    expect(await words(page)).toContain('for the start screen');
-    expect(await phase(page)).toBe('over');
+    await burnDown(page);
+    await expectAllOnScreen(page);
+    expect(await state(page)).toMatchObject({ score: best, best, candle: [] });
+    expect(await words(page)).toContain('The candle is burnt down');
     await page.clock.runFor(600);
-    await act(page);
-    await page.clock.runFor(48);
-    expect(await state(page)).toMatchObject({ phase: 'ready', score: 0, best: 1 });
-    await act(page);
-    await page.clock.runFor(48);
-    expect(await state(page)).toMatchObject({ phase: 'playing', score: 0, best: 1 });
-    expect(problems).toEqual([]);
-  });
-}
+    await tap(page);
+    await frame(page);
+    expect(await state(page)).toMatchObject({ phase: 'ready', score: 0, best, rings: [] });
+  }
+  expect(problems).toEqual([]);
+});
+
+test('a tap right after the end does not leave it', async ({ page }) => {
+  await open(page);
+  await press(page);
+  const { candleMs } = await state(page);
+  await page.clock.runFor(candleMs + 100);
+  expect(await phase(page)).toBe('over');
+  await tap(page);
+  await frame(page);
+  expect(await phase(page)).toBe('over');
+});
+
+test('a drag keeps its ring when the finger leaves it', async ({ page }) => {
+  await open(page);
+  const setFingers = await fingers(page);
+  await start(page);
+  const { lantern } = await state(page);
+  await touchRing(page, setFingers, 0);
+  expect(await state(page)).toMatchObject({ held: 0, chosen: 0, lantern });
+  await setFingers('touchEnd', []);
+  await dragRing(page, setFingers, 0, -1);
+  expect(await state(page)).toMatchObject({ held: null, lantern: turn(lantern, 0, -1) });
+});
+
+test('a finger that starts, goes on, or touches the moth turns nothing', async ({ page }) => {
+  await open(page);
+  const setFingers = await fingers(page);
+  await start(page);
+  const { lantern } = await state(page);
+  const beside = [await pointOn(page, 300, 6), await pointOn(page, 300, 9)] as const;
+  await pauseByMark(page);
+  await frame(page);
+  for (const from of [beside[0], await pointOn(page, 20, 0), await pointOn(page, 420, 0)]) {
+    await setFingers('touchStart', [from]);
+    await setFingers('touchMove', [beside[0]]);
+    await setFingers('touchMove', [beside[1]]);
+    expect(await state(page)).toMatchObject({ phase: 'playing', held: null, lantern });
+    await setFingers('touchEnd', []);
+  }
+});
+
+test('a drag across the moth turns only once the finger is past it', async ({ page }) => {
+  await open(page);
+  const setFingers = await fingers(page);
+  await start(page);
+  const { lantern } = await state(page);
+  await touchRing(page, setFingers, 0);
+  await setFingers('touchMove', [await pointOn(page, 40, 6)]);
+  await setFingers('touchMove', [await pointOn(page, 40, 4)]);
+  expect(await state(page)).toMatchObject({ held: 0, lantern });
+  await setFingers('touchMove', [await pointOn(page, 300, 1.1)]);
+  expect((await state(page)).lantern).toEqual(turn(lantern, 0, 1));
+});
+
+test('while a moth flies no ring turns and no candle burns', async ({ page }) => {
+  await open(page);
+  const setFingers = await fingers(page);
+  await start(page);
+  await freeMoth(page, setFingers);
+  const { lantern, candleMs } = await state(page);
+  await page.clock.runFor(300);
+  await touchRing(page, setFingers, 0);
+  await setFingers('touchMove', [await pointOn(page, 300, 3)]);
+  expect(await state(page)).toMatchObject({ lantern, candleMs, held: null });
+  await awaitLantern(page);
+  const next = (await state(page)).lantern;
+  await setFingers('touchMove', [await pointOn(page, 300, 9)]);
+  expect((await state(page)).lantern).toEqual(next);
+});
+
+test('linked rings are shown and turn against each other', async ({ page }) => {
+  const problems = watchForProblems(page);
+  await open(page);
+  const setFingers = await fingers(page);
+  await start(page);
+  for (let moth = 0; moth < 3; moth++) {
+    expect((await state(page)).wheels).toEqual([]);
+    await freeMoth(page, setFingers);
+    await awaitLantern(page);
+  }
+  const { lantern, wheels } = await state(page);
+  expect(wheels).toHaveLength(1);
+  const ring = lantern.rings.findIndex(({ partner }) => partner !== null);
+  const partner = lantern.rings[ring]!.partner!;
+  await dragRing(page, setFingers, ring, 1);
+  const turned = (await state(page)).lantern;
+  const moved = (of: number, by: number) => (lantern.rings[of]!.gapStart + by + NOTCHES) % NOTCHES;
+  expect(turned.rings[ring]!.gapStart).toBe(moved(ring, 1));
+  expect(turned.rings[partner]!.gapStart).toBe(moved(partner, -1));
+  await freeMoth(page, setFingers);
+  expect(problems).toEqual([]);
+});
 
 test('hiding the tab pauses, and coming back does not resume', async ({ page }) => {
-  const problems = watchForProblems(page);
-  await start(page);
-  await tap(page);
-  await page.clock.runFor(100);
+  await open(page);
+  await press(page);
   await setHidden(page, true);
-  const { marker } = await state(page);
-  await page.clock.runFor(1000);
+  const { candleMs } = await state(page);
   await setHidden(page, false);
   await page.clock.runFor(1000);
-  expect(await state(page)).toMatchObject({ phase: 'paused', marker });
+  expect(await state(page)).toMatchObject({ phase: 'paused', candleMs });
   await page.keyboard.press('p');
   expect(await phase(page)).toBe('playing');
-  expect(problems).toEqual([]);
-});
-
-test('after three restarts one tap scores once and a held key starts nothing', async ({ page }) => {
-  const problems = watchForProblems(page);
-  await start(page);
-  for (let round = 0; round < 3; round++) {
-    await tap(page);
-    await miss(page, tap);
-    await page.clock.runFor(600);
-    await page.keyboard.down('Space');
-    await page.clock.runFor(48);
-    await page.keyboard.down('Space');
-    expect(await phase(page)).toBe('ready');
-    await page.keyboard.up('Space');
-  }
-  await tap(page);
-  await hit(page, tap);
-  expect(await state(page)).toMatchObject({ phase: 'playing', score: 1 });
-  expect(problems).toEqual([]);
-});
-
-test('a tap and Space in one frame act once', async ({ page }) => {
-  await start(page);
-  await tap(page);
-  await press(page);
-  expect(await phase(page)).toBe('playing');
-  await hit(page, tap);
-  await press(page);
-  expect(await state(page)).toMatchObject({ phase: 'playing', score: 1 });
-});
-
-test('a second finger plays and pauses while the first one rests', async ({ page }) => {
-  const problems = watchForProblems(page);
-  await start(page);
-  const setFingers = await fingers(page);
-  const resting = { x: 80, y: 500, id: 0 };
-  const second = { x: 200, y: 600, id: 1 };
-  await setFingers('touchStart', [resting]);
-  expect(await phase(page)).toBe('playing');
-  await runUntil(page, inLight);
-  await setFingers('touchStart', [resting, second]);
-  expect(await state(page)).toMatchObject({ phase: 'playing', score: 1 });
-  await setFingers('touchEnd', [second]);
-  await page.clock.runFor(48);
-  await setFingers('touchStart', [resting, { ...PAUSE_BUTTON, id: 1 }]);
-  expect(await state(page)).toMatchObject({ phase: 'paused', score: 1 });
-  expect(problems).toEqual([]);
-});
-
-test('two fingers in one frame act once', async ({ page }) => {
-  await start(page);
-  const setFingers = await fingers(page);
-  const left = { x: 80, y: 600, id: 0 };
-  const right = { x: 300, y: 600, id: 1 };
-  await setFingers('touchStart', [left, right]);
-  expect(await phase(page)).toBe('playing');
-  await setFingers('touchEnd', []);
-  await runUntil(page, inLight);
-  await setFingers('touchStart', [left, right]);
-  expect(await state(page)).toMatchObject({ phase: 'playing', score: 1 });
-  await setFingers('touchEnd', []);
-  await page.clock.runFor(48);
-  await setFingers('touchStart', [{ ...PAUSE_BUTTON, id: 0 }, right]);
-  expect(await state(page)).toMatchObject({ phase: 'paused', score: 1 });
-});
-
-test('the tones pass the node that mutes the game', async ({ page }) => {
-  await page.addInitScript(() => {
-    const next = new Map<AudioNode, AudioNode>();
-    const tones: boolean[] = [];
-    let muteNode: AudioNode | undefined;
-    const reachesMute = (node?: AudioNode): boolean =>
-      node !== undefined && (node === muteNode || reachesMute(next.get(node)));
-    AudioNode.prototype.connect = new Proxy(AudioNode.prototype.connect, {
-      apply(connect, from: AudioNode, to: [AudioNode]) {
-        muteNode ??= from;
-        next.set(from, to[0]);
-        return Reflect.apply(connect, from, to);
-      },
-    });
-    OscillatorNode.prototype.start = new Proxy(OscillatorNode.prototype.start, {
-      apply(begin, tone: OscillatorNode, when: [number?]) {
-        tones.push(reachesMute(tone));
-        document.body.dataset.tones = JSON.stringify(tones);
-        return Reflect.apply(begin, tone, when);
-      },
-    });
-  });
-  await start(page);
-  await tap(page);
-  await hit(page, tap);
-  await miss(page, tap);
-  expect(await page.evaluate(() => document.body.dataset.tones)).toBe('[true,true]');
 });
 
 test('the best score survives a reload', async ({ page }) => {
+  await open(page);
+  const setFingers = await fingers(page);
   await start(page);
-  await tap(page);
-  await hit(page, tap);
-  await miss(page, tap);
+  await freeMoth(page, setFingers);
+  await awaitLantern(page);
+  await burnDown(page);
   await page.clock.resume();
   await page.reload();
   await expect.poll(() => phase(page)).toBe('ready');
@@ -258,24 +201,32 @@ test('the game plays on when storage refuses', async ({ page }) => {
       },
     }),
   );
+  await open(page);
+  const setFingers = await fingers(page);
   await start(page);
-  await tap(page);
-  await hit(page, tap);
-  await miss(page, tap);
+  await freeMoth(page, setFingers);
+  await awaitLantern(page);
+  await burnDown(page);
   await page.clock.runFor(600);
   await tap(page);
-  await page.clock.runFor(48);
+  await frame(page);
   expect(await state(page)).toMatchObject({ phase: 'ready', best: 1 });
   expect(problems).toEqual([]);
 });
 
-test('turning the phone in a round keeps the game in the middle', async ({ page }) => {
+test('turning the phone in a drag keeps the lantern whole, centred and still', async ({ page }) => {
+  await open(page);
+  const setFingers = await fingers(page);
   await start(page);
-  await tap(page);
+  const { lantern } = await state(page);
+  await touchRing(page, setFingers, 1);
   await page.setViewportSize({ width: PHONE.height, height: PHONE.width });
-  await page.clock.runFor(1000);
+  await frame(page);
+  await frame(page);
   await expectAllOnScreen(page);
-  const [score] = (await state(page)).texts;
-  expect((score!.left + score!.right) / 2).toBeCloseTo(0.5);
-  expect(await phase(page)).toBe('playing');
+  const turned = await state(page);
+  for (const box of [turned.texts[0]!, turned.rings[1]!, turned.candle[0]!])
+    expect(middleOf(box)).toBeCloseTo(0.5);
+  await setFingers('touchMove', [await pointOn(page, 300, 9)]);
+  expect(await state(page)).toMatchObject({ phase: 'playing', held: 1, lantern });
 });
