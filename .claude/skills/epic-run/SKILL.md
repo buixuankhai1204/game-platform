@@ -19,8 +19,7 @@ Run commands from the main checkout.
 - Never push to `main`, force-push, use `--admin`, or merge red or unverified work.
 - Run as much side by side as is safe: at most four implementers at once, never two editing the same file
   at the same time. Dependencies decide when a task merges, not when it starts (step 3).
-- Keep your context small: prompts carry ids and paths; agents write reports to files; answer a
-  report in one line until the last one for that PR is in.
+- Keep your context small: prompts carry ids and paths; agents write reports to files.
 
 ## 1. Approve
 
