@@ -1,14 +1,8 @@
 import { expect, type Page } from '@playwright/test';
-import { ringWidth } from '../../../src/logic/lantern-moth/dragging';
+import type { Box } from '../../../src/games/lantern-moth/view';
+import { LANTERN_RADIUS, MOTH_RADIUS, ringWidth } from '../../../src/logic/lantern-moth/dragging';
 import { NOTCHES, type Lantern } from '../../../src/logic/lantern-moth/lantern';
 import { FLIGHT_MS, type Round } from '../../../src/logic/lantern-moth/round';
-
-export interface Box {
-  left: number;
-  right: number;
-  top: number;
-  bottom: number;
-}
 
 export interface State extends Round {
   best: number;
@@ -66,6 +60,17 @@ export async function start(page: Page) {
   await frame(page);
 }
 
+export const pauseByMark = (page: Page) => page.touchscreen.tap(PAUSE_BUTTON.x, PAUSE_BUTTON.y);
+
+export async function expectAllOnScreen(page: Page) {
+  const { texts, rings, wheels, candle } = await state(page);
+  expect(texts.length).toBeGreaterThan(0);
+  for (const { left, right, top, bottom } of [...texts, ...rings, ...wheels, ...candle]) {
+    expect(Math.min(left, top)).toBeGreaterThanOrEqual(0);
+    expect(Math.max(right, bottom)).toBeLessThanOrEqual(1);
+  }
+}
+
 export async function burnDown(page: Page) {
   const { candleMs } = await state(page);
   await page.clock.runFor(candleMs + 5 * LONG_FRAME_MS);
@@ -91,7 +96,7 @@ export async function pointOn(page: Page, unitsFromMiddle: number, notch: number
   const { rings } = await state(page);
   const { width, height } = page.viewportSize()!;
   const lantern = rings.at(-1)!;
-  const unit = ((lantern.right - lantern.left) * width) / 660;
+  const unit = ((lantern.right - lantern.left) * width) / (2 * LANTERN_RADIUS);
   const angle = (notch / NOTCHES) * 2 * Math.PI - Math.PI / 2;
   return {
     x: ((lantern.left + lantern.right) / 2) * width + unitsFromMiddle * unit * Math.cos(angle),
@@ -102,7 +107,7 @@ export async function pointOn(page: Page, unitsFromMiddle: number, notch: number
 
 export async function touchRing(page: Page, setFingers: SetFingers, ring: number) {
   const { lantern } = await state(page);
-  const radius = 50 + (ring + 0.5) * ringWidth(lantern.rings.length);
+  const radius = MOTH_RADIUS + (ring + 0.5) * ringWidth(lantern.rings.length);
   await setFingers('touchStart', [await pointOn(page, radius, 0)]);
 }
 
@@ -146,6 +151,20 @@ export async function freeMoth(page: Page, setFingers: SetFingers, letGo = true)
   for (const { ring, notches } of turnsToOpen(lantern)) {
     if ((await state(page)).score > score) break;
     if (notches !== 0) await dragRing(page, setFingers, ring, notches, letGo);
+  }
+  expect(await state(page)).toMatchObject({ score: score + 1, flightMs: FLIGHT_MS });
+}
+
+export async function freeMothByKeys(page: Page) {
+  const { lantern, score } = await state(page);
+  for (const { ring, notches } of turnsToOpen(lantern)) {
+    const { chosen } = await state(page);
+    const choose = ring > chosen ? 'ArrowUp' : 'ArrowDown';
+    for (let away = Math.abs(ring - chosen); away > 0; away--) await page.keyboard.press(choose);
+    const turn = notches > 0 ? 'ArrowRight' : 'ArrowLeft';
+    for (let left = Math.abs(notches); left > 0; left--) {
+      if ((await state(page)).score === score) await page.keyboard.press(turn);
+    }
   }
   expect(await state(page)).toMatchObject({ score: score + 1, flightMs: FLIGHT_MS });
 }

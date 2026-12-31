@@ -1,15 +1,17 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import type { Box } from '../../../src/games/lantern-moth/view';
 import { NOTCHES, turn } from '../../../src/logic/lantern-moth/lantern';
 import { watchForProblems } from '../support';
 import {
   awaitLantern,
   burnDown,
   dragRing,
+  expectAllOnScreen,
   fingers,
   frame,
   freeMoth,
   open,
-  PAUSE_BUTTON,
+  pauseByMark,
   phase,
   PHONE,
   pointOn,
@@ -20,22 +22,11 @@ import {
   tap,
   touchRing,
   words,
-  type Box,
 } from './support';
 
 test.use({ viewport: PHONE, hasTouch: true });
 
-const pauseByMark = (page: Page) => page.touchscreen.tap(PAUSE_BUTTON.x, PAUSE_BUTTON.y);
 const middleOf = ({ left, right }: Box) => (left + right) / 2;
-
-async function expectAllOnScreen(page: Page) {
-  const { texts, rings, wheels, candle } = await state(page);
-  expect(texts.length).toBeGreaterThan(0);
-  for (const { left, right, top, bottom } of [...texts, ...rings, ...wheels, ...candle]) {
-    expect(Math.min(left, top)).toBeGreaterThanOrEqual(0);
-    expect(Math.max(right, bottom)).toBeLessThanOrEqual(1);
-  }
-}
 
 test('a round is played, paused, ended and started again by touch', async ({ page }) => {
   const problems = watchForProblems(page);
