@@ -37,7 +37,8 @@ HTML games in TypeScript 6 and Vite. Each game has one engine:
 
 ## Workflow
 
-- Bigger than one PR: `/epic`, the user's review of the draft PR, then `/epic-run`, the only approval.
+- Bigger than one PR: `/epic`, the user's review of the draft PR, then `/epic-run`, the only approval except a
+  `/clones` pick.
 - Small games from the charts: `/clones`. The user's pick from its shortlist approves that batch, nothing else.
 - One PR: `/issue <n>`; the backlog: `/issues`. Branches are `issue/`, `task/` and `epic/`.
 - After every merge: `/retro` runs without asking and opens a PR when the workflow should change; only the
