@@ -113,7 +113,7 @@ test('things slide in with the wave, and a red ring closes on the lost thing', a
   const wide = widthOf((await state(page)).lostRing!);
   await page.clock.runFor(600);
   const { lostRing, things } = await state(page);
-  expect(widthOf(lostRing!)).toBeLessThan(wide);
+  expect(widthOf(lostRing!)).toBeLessThan(wide / 1.5);
   const lost = things.find((thing) => thing.id === id)!;
   expect(middleOf(lostRing!).x).toBeCloseTo(middleOf(lost).x, 3);
 });

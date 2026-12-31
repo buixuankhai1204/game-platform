@@ -89,7 +89,12 @@ test('a covered thing shakes and stays, and a tap beside the pile does nothing',
   const shaken = await state(page);
   expect(beachOf(shaken)).toEqual(beachOf(before));
   const leftOf = (now: State) => now.things.find(({ id }) => id === thing.id)!.left;
-  expect(leftOf(shaken)).not.toBeCloseTo(thing.left, 3);
+  let furthest = 0;
+  for (let frame = 0; frame < 5; frame++) {
+    furthest = Math.max(furthest, Math.abs(leftOf(await state(page)) - thing.left));
+    await page.clock.runFor(16);
+  }
+  expect(furthest).toBeGreaterThan(0.004);
   await page.clock.runFor(400);
   expect(leftOf(await state(page))).toBeCloseTo(thing.left, 5);
 
