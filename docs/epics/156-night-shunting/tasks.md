@@ -4,10 +4,10 @@
 
 | ID | Title | Area | Kind | Depends on | Wave | Size | Reviewers | Issue |
 |---|---|---|---|---|---|---|---|---|
-| T1 | Decide moves, trains and arrivals | gameplay | logic | — | 1 | M | — | |
-| T2 | Play a night in the yard by touch | gameplay | scene | T1 | 2 | M | game-reviewer | |
-| T3 | Play it by keyboard and through every interruption | gameplay | scene | T2 | 3 | M | game-reviewer | |
-| T4 | Draw the yard and let it sound | gameplay | scene | T3 | 4 | M | game-reviewer | |
+| T1 | Decide moves, trains and arrivals | gameplay | logic | — | 1 | M | — | #158 |
+| T2 | Play a night in the yard by touch | gameplay | scene | T1 | 2 | M | game-reviewer | #159 |
+| T3 | Play it by keyboard and through every interruption | gameplay | scene | T2 | 3 | M | game-reviewer | #160 |
+| T4 | Draw the yard and let it sound | gameplay | scene | T3 | 4 | M | game-reviewer | #161 |
 
 Kinds: `logic`, `scene`, `level`, `asset`, `tooling`, `docs`. `verifier` and `code-reviewer` always run.
 
