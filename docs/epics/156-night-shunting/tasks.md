@@ -95,7 +95,7 @@ All tasks add files only, all under `night-shunting.html`, `src/games/night-shun
   - [ ] the numbers of the table have been judged in play; a change is named in the pull request
 - **Verify:** `npm run check`; `npm run test:e2e -- tests/e2e/night-shunting`
 - **Evidence:** `night-shunting-ready`, `night-shunting-playing`, `night-shunting-chosen`, `night-shunting-train`,
-  `night-shunting-paused`, `night-shunting-over`, `night-shunting-turned`; drawn once, before the epic is handed over
+  `night-shunting-paused`, `night-shunting-over`, `night-shunting-over-turned`, `night-shunting-turned`; drawn once, before the epic is handed over
 - **Out of scope:** new rules, music
 
 ## Change log

@@ -2,7 +2,7 @@
 id: 156-night-shunting
 title: Night Shunting
 issue: 156
-status: running
+status: integrating
 merge_policy: human
 approved_by: buixuankhai1204
 approved_at: 2026-12-31T05:35:57Z
