@@ -49,7 +49,8 @@ every pick has ended, close the batch issue and go on as if none were open.
    and a mechanic that is already in this repo or on the list. Count what you drop, by reason.
 5. **Brief** at most six games with `${CLAUDE_SKILL_DIR}/templates/brief.md`, and recommend up to three. No two
    share a mechanic. A slug is lower-case words joined by hyphens, starting with a letter, and new: no path
-   under "Files of a game" exists for it, and no `epic/` branch or other brief has it.
+   under "Files of a game" exists for it, and no `epic/` branch or other brief has it. Our title has at most 40
+   letters, spaces included: a longer one can run off the start screen at 375 px.
 6. `scripts/setup-labels.sh` if the label is missing, then `gh issue create --label clones --title "Clones:
    <date>"` with `${CLAUDE_SKILL_DIR}/templates/shortlist.md`. **Nothing fits**: say so, with the counts, and
    open no issue.
@@ -75,7 +76,7 @@ game, side by side, the first of these that is not done yet, so that a stopped s
      word for word; `merge_policy: human`;
    - at most four tasks, and only new files, all under "Files of a game" below;
    - T1 says: "Start with `node scripts/new-game.mjs <slug> "<title>"` and commit the untouched copy on its own.
-     The copy, about 680 lines, does not count toward the 400; what changes after that commit does.";
+     The copy, about 770 lines, does not count toward the 400; what changes after that commit does.";
    - every task that changes what a player sees has `game-reviewer` under Reviewers.
 4. **The brief no longer holds**, or a finding is open after three rounds: ask the user about this game only,
    with what would change, and go on with the others. Record the question and the answer on the batch issue.
@@ -102,6 +103,8 @@ is handed over or blocked. What differs:
 has not happened. Open the page yourself and compare it with the game's screenshots; what is shared goes to the
 implementer as BLOCKING. If you cannot open it either, the hand-over says plainly that the game was not compared
 with its source.
+
+**Browser suite**: at most two full runs on this machine at once, and one in a checkout; other lanes wait.
 
 **Blocked**: step 6 of `/epic-run` for that game; the others go on.
 

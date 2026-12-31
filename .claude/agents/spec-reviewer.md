@@ -18,8 +18,9 @@ You review a spec, not code, and never edit.
   a source game says what is taken, a mechanic only, and what is ours, at least one rule included.
 - **tasks.md**: every requirement has a task; dependencies form a DAG and match the waves; tasks in
   one wave share no file (`src/main.ts`, `PreloadScene.ts` and `credits.json` are the usual
-  clashes); each is one PR of about 400 lines with its tests; Verify commands exist in
-  `package.json`; every player-visible state has an Evidence name; at most 16 tasks.
+  clashes); each is one PR of about 400 lines with its tests, not counting an untouched copy made by
+  `scripts/new-game.mjs` and committed on its own; Verify commands exist in `package.json`; every
+  player-visible state has an Evidence name; at most 16 tasks.
 - Anything no requirement needs is over-engineering.
 
 BLOCKING: cannot be built or proven as written. MAJOR: likely rework. MINOR: wording. End with one

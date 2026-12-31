@@ -1,4 +1,4 @@
-### <k>. <our title> (`<slug>`)
+### <k>. <our title, at most 40 letters> (`<slug>`)
 
 - **Source:** [<name of the source game>](<its page>), released <date>, <age> days old
 - **Numbers:** in <n> of 5 countries (<list>), best rank <n>, <n> ratings a day <or: found by web search, no numbers>
