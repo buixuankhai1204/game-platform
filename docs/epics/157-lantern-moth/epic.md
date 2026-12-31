@@ -2,11 +2,11 @@
 id: 157-lantern-moth
 title: Lantern Moth
 issue: 157
-status: in-review
+status: running
 merge_policy: human
-approved_by:
-approved_at:
-approved_spec_sha:
+approved_by: buixuankhai1204
+approved_at: 2026-12-31T05:35:57Z
+approved_spec_sha: 2baf9786a90ef309d6004cd2b8fb0106c7d06959
 ---
 
 # Lantern Moth
