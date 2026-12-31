@@ -1,5 +1,5 @@
 import type { GameObjects, Scene } from 'phaser';
-import type { Kind, Point } from '../../logic/low-tide/beach';
+import { ALL_KINDS, type Kind, type Point } from '../../logic/low-tide/beach';
 
 export type Brush = GameObjects.Graphics;
 export type Lying = 'free' | 'covered' | 'wished';
@@ -11,6 +11,7 @@ interface Shades {
 
 interface Look {
   colour: number;
+  ink?: number;
   outline: Point[];
   decorate(brush: Brush, shades: Shades): void;
 }
@@ -67,7 +68,35 @@ const FAN_HINGE = [
   { x: -25, y: 56 },
   { x: -24, y: 45 },
 ];
-const CONE_TURN = 0.09;
+
+const SPIRE_TIP = -60;
+const SPIRE_END = 53.5;
+const SEAMS = [SPIRE_TIP, -46, -29, -8, 16];
+const LEAN = 0.11;
+const spireHalf = (y: number) => 3 + (y - SPIRE_TIP) * 0.42;
+const leaning = ({ x, y }: Point): Point => turned([{ x, y: y + x * 0.22 }], LEAN)[0]!;
+const acrossSpire = (y: number) =>
+  along(12, (part) =>
+    leaning({
+      x: spireHalf(y) * (2 * part - 1) * 0.94,
+      y: y + spireHalf(y) * 0.2 * Math.sin(part * Math.PI),
+    }),
+  );
+const bodyHalf = (part: number) =>
+  (spireHalf(SEAMS.at(-1)!) * 0.92 + 9 * Math.sin(Math.min(1, part * 2.5) * (Math.PI / 2))) *
+  Math.sqrt(1 - part ** 4);
+const spireSide = (side: 1 | -1): Point[] => [
+  ...SEAMS.slice(1).flatMap((seam, whorl) =>
+    along(8, (part) => {
+      const y = SEAMS[whorl]! + (seam - SEAMS[whorl]!) * part;
+      return { x: side * spireHalf(y) * (0.92 + 0.16 * Math.sin(part * Math.PI)), y };
+    }),
+  ),
+  ...along(16, (part) => {
+    const y = SEAMS.at(-1)! + (SPIRE_END - SEAMS.at(-1)!) * part;
+    return { x: side * bodyHalf(part), y };
+  }),
+];
 const whorl = (part: number) => at(0.08 - part * 2.4, 46 * Math.exp(-part * 2));
 
 const LOOKS: Record<Kind, Look> = {
@@ -170,38 +199,29 @@ const LOOKS: Record<Kind, Look> = {
     },
   },
   7: {
-    colour: 0xa33d47,
-    outline: turned(
-      rounded(
-        [
-          { x: -20, y: -25 },
-          { x: 20, y: -25 },
-          { x: 0, y: 49, radius: 12.5 },
-        ],
-        29,
-      ),
-      CONE_TURN,
-    ),
+    colour: 0xecc384,
+    ink: 0x7a4322,
+    outline: [...spireSide(1), ...spireSide(-1).reverse()].map(leaning),
     decorate(brush, { dark, light }) {
-      const bands = [
-        { y: -34, half: 36, bend: 6 },
-        { y: -12, half: 34, bend: 8 },
-        { y: 10, half: 24, bend: 8 },
-        { y: 31, half: 14, bend: 6 },
-      ];
-      bands.forEach(({ y, half, bend }, band) => {
-        const curve = along(12, (part) => ({
-          x: half * (2 * part - 1),
-          y: y + bend * Math.sin(part * Math.PI),
-        }));
-        brush.lineStyle(band === 0 ? 5 : 9, band === 0 ? dark : light);
-        drawLine(brush, turned(curve, CONE_TURN));
+      SEAMS.slice(1).forEach((seam, whorl) => {
+        const middle = (SEAMS[whorl]! + seam) / 2;
+        brush.lineStyle(3 + whorl * 1.5, mix(dark, light, 0.5));
+        drawLine(brush, acrossSpire(middle));
+        brush.lineStyle(4, dark);
+        drawLine(brush, acrossSpire(seam));
       });
+      brush.lineStyle(9, mix(dark, light, 0.5));
+      drawLine(brush, acrossSpire(27));
+      const opening = turned(oval(12, 18), 0.06).map(({ x, y }) =>
+        leaning({ x: x + 13, y: y + 39 }),
+      );
+      brush.fillStyle(dark);
+      drawShape(brush, opening, 'fill');
+      brush.lineStyle(5, light);
+      drawShape(brush, opening, 'line');
     },
   },
 };
-
-export const KINDS = [0, 1, 2, 3, 4, 5, 6, 7] as const;
 
 export const outlineOf = (kind: Kind): readonly Point[] => LOOKS[kind].outline;
 export const textureOf = (kind: Kind, lying: Lying) => `low-tide-${kind}-${lying}`;
@@ -232,7 +252,7 @@ export function mix(colour: number, other: number, share: number): number {
 }
 
 export function drawThings(scene: Scene) {
-  for (const kind of KINDS) {
+  for (const kind of ALL_KINDS) {
     for (const lying of ['free', 'covered', 'wished'] as const) {
       const brush = scene.make.graphics({}, false);
       brush.translateCanvas(TEXTURE_WIDTH / 2, TEXTURE_WIDTH / 2);
@@ -243,7 +263,9 @@ export function drawThings(scene: Scene) {
   }
 }
 
-function drawThing(brush: Brush, { colour, outline, decorate }: Look, lying: Lying) {
+function drawThing(brush: Brush, { colour, ink, outline, decorate }: Look, lying: Lying) {
+  const shade = (from: number, share: number) =>
+    ink === undefined ? mix(from, BLACK, share) : mix(from, ink, Math.min(1, share * 2.5));
   if (lying === 'free') {
     const shadow = outline.map(({ x, y }) => ({ x: x * 1.08 + SHADOW.x, y: y * 1.08 + SHADOW.y }));
     brush.fillStyle(SHADOW.colour, SHADOW.alpha);
@@ -255,14 +277,14 @@ function drawThing(brush: Brush, { colour, outline, decorate }: Look, lying: Lyi
   brush.fillStyle(base, lying === 'wished' ? 0.25 : 1);
   drawShape(brush, outline, 'fill');
   if (lying === 'wished') {
-    brush.lineStyle(6, mix(colour, BLACK, 0.25));
+    brush.lineStyle(6, shade(colour, 0.25));
     drawShape(brush, outline, 'line');
-    decorate(brush, { dark: mix(colour, GLOOM, 0.35), light: mix(colour, WHITE, 0.7) });
+    decorate(brush, { dark: shade(colour, 0.35), light: mix(colour, WHITE, 0.7) });
     return;
   }
   const flatness = lying === 'covered' ? 0.4 : 1;
   decorate(brush, {
-    dark: mix(base, BLACK, 0.45 * flatness),
+    dark: shade(base, 0.45 * flatness),
     light: mix(base, WHITE, 0.5 * flatness),
   });
   if (lying === 'free') return;

@@ -26,10 +26,10 @@ export interface State {
   texts: ({ text: string } & Place)[];
   things: ThingOnScreen[];
   jars: ({ kind: number; held: number } & Place)[];
-  pockets: ({ kind: number | null } & Place)[];
+  pockets: ({ kind: number | null; shown: number | null } & Place)[];
 }
 
-type Choose = (now: State) => ThingOnScreen | undefined;
+export type Choose = (now: State) => ThingOnScreen | undefined;
 
 export const PHONE = { width: 375, height: 667 };
 const FINGER_REACH = 31;
@@ -109,7 +109,7 @@ export async function untilCalm(page: Page) {
   }).toPass({ timeout: 5_000, intervals: [1] });
 }
 
-export const isWanted = ({ jars }: State, { kind }: ThingOnScreen) =>
+export const isWanted = ({ jars }: State, { kind }: { kind: number }) =>
   jars.some((jar) => jar.kind === kind);
 export const uncovered = ({ things }: State) => things.filter(({ covered }) => !covered);
 

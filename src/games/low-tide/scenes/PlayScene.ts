@@ -79,9 +79,11 @@ export class PlayScene extends Scene {
     const plate = this.add
       .rectangle(text.x, text.y, 1, 1, PAPER, 0.94)
       .setStrokeStyle(4, INK, 0.25)
-      .setRounded(PLATE.corner);
+      .setRounded(PLATE.corner)
+      .setVisible(false);
     this.children.moveBelow(plate, text);
     return (words: string) => {
+      if (words === text.text) return;
       text.setText(words);
       plate.setSize(text.width + PLATE.besides, text.height + PLATE.above);
       plate.setPosition(text.x, text.y).setVisible(words !== '');

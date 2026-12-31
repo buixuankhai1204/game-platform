@@ -1,7 +1,9 @@
 import { Math as PhaserMath, type GameObjects, type Scene } from 'phaser';
 import {
+  ALL_KINDS,
   FIELD,
   JAR_HOLDS,
+  JARS,
   POCKETS,
   uncoveredThings,
   type Happening,
@@ -13,21 +15,21 @@ import {
 import type { Mark } from '../../logic/low-tide/marking';
 import { WAVE_MS, type Round } from '../../logic/low-tide/round';
 import { drawScenery, EDGE_HEIGHT, edgeTexture, INK, WATERS } from './scenery';
-import { drawThings, KINDS, textureOf } from './things';
+import { drawThings, textureOf } from './things';
 
 export const WIDTH = 750;
 export const HEIGHT = 1334;
 
 const FIELD_LEFT = (WIDTH - FIELD.width) / 2;
 const FIELD_TOP = 440;
-const JAR = { y: 250, apart: 225 };
+const JAR_ROW = { y: 250, apart: 225 };
 const JAR_SCALE = 0.68;
 const JAR_PLACES: Point[] = [
   { x: -45, y: 43 },
   { x: 45, y: 43 },
   { x: 0, y: -31 },
 ];
-const POCKET = { y: 1235, apart: 170 };
+const POCKET_ROW = { y: 1235, apart: 170 };
 const WATER_TOP = 890;
 const WAVE_RISES = 480;
 const WASHED_FROM = 400;
@@ -53,7 +55,7 @@ interface Parts {
   flights: { kind: Kind; shape: GameObjects.Image }[];
   things: { id: number; kind: Kind; covered: boolean; shape: GameObjects.Image }[];
   jars: { kind: Kind; held: number; shape: GameObjects.Image }[];
-  pockets: { kind: Kind | null; shape: GameObjects.Image }[];
+  pockets: { kind: Kind | null; shown: Kind | null; shape: GameObjects.Image }[];
 }
 
 interface Flight {
@@ -61,10 +63,16 @@ interface Flight {
   kind: Kind;
   into: 'jar' | 'pocket';
   place: number;
+  leaves: number | null;
   from: Point;
   to: Point;
   waitMs: number;
   msLeft: number;
+}
+
+interface OldRow {
+  shown: (Kind | null)[];
+  slots: number[];
 }
 
 interface Farewell {
@@ -77,14 +85,17 @@ export function pointInField({ x, y }: Point): Point {
 }
 
 const onScreen = ({ x, y }: Point): Point => ({ x: x + FIELD_LEFT, y: y + FIELD_TOP });
-const jarAt = (place: number): Point => ({ x: WIDTH / 2 + (place - 1) * JAR.apart, y: JAR.y });
+const jarAt = (place: number): Point => ({
+  x: WIDTH / 2 + (place - (JARS - 1) / 2) * JAR_ROW.apart,
+  y: JAR_ROW.y,
+});
 const pocketAt = (place: number): Point => ({
-  x: WIDTH / 2 + (place - (POCKETS - 1) / 2) * POCKET.apart,
-  y: POCKET.y,
+  x: WIDTH / 2 + (place - (POCKETS - 1) / 2) * POCKET_ROW.apart,
+  y: POCKET_ROW.y,
 });
 const inJar = (jar: number, slot: number): Point => {
   const { x, y } = jarAt(jar);
-  const place = JAR_PLACES[slot % JAR_HOLDS]!;
+  const place = JAR_PLACES[slot]!;
   return { x: x + place.x, y: y + place.y };
 };
 const waveOf = (part: number) => Math.sin(part * 2 * Math.PI);
@@ -96,7 +107,7 @@ export function createBoard(scene: Scene): Board {
   }
   const drawTide = createBeach(scene);
   const samples = createSamples(scene);
-  const jars = [0, 1, 2].map((place) => createJar(scene, jarAt(place)));
+  const jars = Array.from({ length: JARS }, (_, place) => createJar(scene, jarAt(place)));
   const pockets = Array.from({ length: POCKETS }, (_, place) =>
     createPocket(scene, pocketAt(place)),
   );
@@ -111,19 +122,55 @@ export function createBoard(scene: Scene): Board {
     ...[pile, flying, markRing, lostRing, dimmer],
   ]);
   const images = new Map<number, GameObjects.Image>();
-  const farewells: Farewell[][] = [[], [], []];
+  const farewells = Array.from({ length: JARS }, (): Farewell[] => []);
+  let oldRow: OldRow | null = null;
   let flights: Flight[] = [];
   let washedUp = new Set<number>();
   let shake = { id: -1, msLeft: 0 };
   let clockMs = 0;
   let parts: Parts = { mark: null, lostRing: null, flights: [], things: [], jars: [], pockets: [] };
 
-  const send = (kind: Kind, from: Point, into: 'jar' | 'pocket', place: number, slot = 0) => {
-    const waitMs = farewells[place]?.reduce((sum, { msLeft }) => sum + msLeft, 0) ?? 0;
-    const to = into === 'jar' ? inJar(place, slot) : pocketAt(place);
+  const send = (flight: Pick<Flight, 'kind' | 'into' | 'place' | 'from' | 'to' | 'leaves'>) => {
+    const { kind, into, place, from } = flight;
+    const queue = into === 'jar' ? farewells[place]! : [];
+    const waitMs = queue.reduce((sum, { msLeft }) => sum + msLeft, 0);
     const image = scene.add.image(from.x, from.y, textureOf(kind, 'free'));
     flying.add(image);
-    flights.push({ image, kind, into, place, from, to, waitMs, msLeft: FLIGHT.ms });
+    flights.push({ ...flight, image, waitMs, msLeft: FLIGHT.ms });
+  };
+
+  const isLeaving = (slot: number) =>
+    flights.some(({ leaves, waitMs }) => leaves === slot && waitMs > 0);
+
+  const takeFromPocket = (pocket: number): number => {
+    const kinds = parts.pockets.map(({ kind }) => kind);
+    oldRow ??= { shown: kinds, slots: [...kinds.keys()].filter((slot) => kinds[slot] !== null) };
+    const slot = oldRow.slots.splice(pocket, 1)[0]!;
+    oldRow.shown[slot] = null;
+    return slot;
+  };
+
+  const putInPocket = (kind: Kind, place: number): number => {
+    if (!oldRow) return place;
+    const slot = oldRow.shown.findIndex((shown, at) => shown === null && !isLeaving(at));
+    if (slot === -1) {
+      oldRow = null;
+      return place;
+    }
+    oldRow.shown[slot] = kind;
+    oldRow.slots.push(slot);
+    return slot;
+  };
+
+  const drawPockets = (row: readonly Kind[]): Parts['pockets'] => {
+    if (!flights.some(({ leaves, waitMs }) => leaves !== null && waitMs > 0)) oldRow = null;
+    return pockets.map(({ fill }, slot) => {
+      const kind = row[slot] ?? null;
+      const lying = oldRow ? oldRow.shown[slot]! : kind;
+      const place = oldRow ? oldRow.slots.indexOf(slot) : slot;
+      const shown = lying !== null && flyingTo('pocket', place, lying) === 0 ? lying : null;
+      return { kind, shown, shape: fill(shown) };
+    });
   };
 
   const moveFlights = (elapsedMs: number) => {
@@ -199,12 +246,20 @@ export function createBoard(scene: Scene): Board {
             break;
           case 'picked': {
             const { thing, into, place } = event;
-            send(thing.kind, onScreen(thing), into, place, into === 'jar' ? held[place]!++ : 0);
+            const to =
+              into === 'jar'
+                ? inJar(place, held[place]!++)
+                : pocketAt(putInPocket(thing.kind, place));
+            send({ kind: thing.kind, into, place, from: onScreen(thing), to, leaves: null });
             break;
           }
-          case 'fromPocket':
-            send(event.kind, pocketAt(event.pocket), 'jar', event.jar, held[event.jar]!++);
+          case 'fromPocket': {
+            const { kind, jar } = event;
+            const leaves = takeFromPocket(event.pocket);
+            const to = inJar(jar, held[jar]!++);
+            send({ kind, into: 'jar', place: jar, from: pocketAt(leaves), to, leaves });
             break;
+          }
           case 'jarFull':
             held[event.jar] = 0;
             farewells[event.jar]!.push({ kind: event.kind, msLeft: FLIGHT.ms + FAREWELL_MS });
@@ -244,11 +299,7 @@ export function createBoard(scene: Scene): Board {
         flights: flights.map(({ kind, image }) => ({ kind, shape: image })),
         things,
         jars: beach.jars.map((jar, place) => ({ ...jar, shape: drawJar(jar, place, passedMs) })),
-        pockets: pockets.map(({ fill }, place) => {
-          const kind = beach.pockets[place] ?? null;
-          const landed = kind !== null && flyingTo('pocket', place, kind) === 0;
-          return { kind, shape: fill(landed ? kind : null) };
-        }),
+        pockets: drawPockets(beach.pockets),
       };
     },
     parts: () => parts,
@@ -274,11 +325,11 @@ function createBeach(scene: Scene) {
 }
 
 function createSamples(scene: Scene) {
-  const across = (WIDTH - 130) / (KINDS.length - 1);
+  const across = (WIDTH - 130) / (ALL_KINDS.length - 1);
   return scene.add.container(
     0,
     0,
-    KINDS.map((kind, place) =>
+    ALL_KINDS.map((kind, place) =>
       scene.add
         .image(65 + place * across, 470 + (place % 2) * 34, textureOf(kind, 'free'))
         .setScale(0.6),

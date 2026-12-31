@@ -4,8 +4,8 @@ import { drawLine, drawShape, mix, rounded, type Brush } from './things';
 
 export const INK = 0x1d3144;
 export const PAPER = 0xfffaec;
-export const JAR = { width: 204, height: 200 };
-export const POCKET = { width: 148, height: 148 };
+const JAR_SIZE = { width: 204, height: 200 };
+const POCKET_SIZE = { width: 148, height: 148 };
 export const EDGE_HEIGHT = 48;
 export const WATERS = {
   wet: { colour: 0xb99763, rim: 0xb99763, above: 44 },
@@ -35,8 +35,8 @@ export function drawScenery(scene: Scene) {
   for (const water of ['wet', 'shallow', 'deep'] as const) {
     draw(edgeTexture(water), TILE, EDGE_HEIGHT, (brush) => drawEdge(brush, water));
   }
-  draw('low-tide-jar', JAR.width, JAR.height, drawJar);
-  draw('low-tide-pocket', POCKET.width, POCKET.height, drawPocket);
+  draw('low-tide-jar', JAR_SIZE.width, JAR_SIZE.height, drawJar);
+  draw('low-tide-pocket', POCKET_SIZE.width, POCKET_SIZE.height, drawPocket);
   const ringWidth = THING_WIDTH + 40;
   draw('low-tide-mark', ringWidth, ringWidth, (brush) => drawRing(brush, ringWidth / 2, INK));
   draw('low-tide-lost', ringWidth, ringWidth, (brush) => drawRing(brush, ringWidth / 2, RED));
@@ -65,14 +65,14 @@ function drawEdge(brush: Brush, water: Water) {
 }
 
 function drawJar(brush: Brush) {
-  const { width, height } = JAR;
+  const { width, height } = JAR_SIZE;
   brush.fillStyle(PAPER, 0.7).fillRoundedRect(4, 14, width - 8, height - 18, 34);
   brush.lineStyle(6, GLASS).strokeRoundedRect(4, 14, width - 8, height - 18, 34);
   brush.fillStyle(GLASS).fillRoundedRect(28, 2, width - 56, 20, 8);
 }
 
 function drawPocket(brush: Brush) {
-  const { width, height } = POCKET;
+  const { width, height } = POCKET_SIZE;
   brush.translateCanvas(width / 2, height / 2);
   const corners = [
     { x: -60, y: -60 },
