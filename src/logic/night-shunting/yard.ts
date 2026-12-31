@@ -101,8 +101,8 @@ function keepTimetable(moved: Turn, random: Random): Turn {
   let { yard } = moved;
   const happened = [...moved.happened];
   for (let arrivals = 1; yard.next.movesLeft === 0 || !isAnyMovePossible(yard); arrivals += 1) {
-    const { siding } = yard.next;
-    if (wagonsIn(yard, siding) >= PLACES) {
+    const { siding, colour } = yard.next;
+    if (wagonsIn(yard, siding) >= PLACES && !completesTrain(yard, siding, colour)) {
       return { yard, happened: [...happened, { happening: { kind: 'full', siding }, yard }] };
     }
     const arrival = arrive(yard, random, arrivals < LONGEST_EVEN_CHAIN);
@@ -110,6 +110,10 @@ function keepTimetable(moved: Turn, random: Random): Turn {
     happened.push(...arrival.happened);
   }
   return { yard, happened };
+}
+
+function completesTrain(yard: Yard, siding: number, colour: Colour): boolean {
+  return groupAtOpenEnd([...(yard.sidings[siding] ?? []), colour]) >= TRAIN_LENGTH;
 }
 
 function arrive(yard: Yard, random: Random, mayRepeatColour: boolean): Turn {

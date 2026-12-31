@@ -52,7 +52,7 @@ export class PlayScene extends Scene {
     this.sounds = createSounds(this);
     this.board = createBoard(this);
     this.title = this.addText(280, 112);
-    this.intro = this.addText(820, 44).setLineSpacing(16);
+    this.intro = this.addText(870, 44).setLineSpacing(16);
     this.score = this.addText(110, 72);
     this.ending = this.addText(ENDING.y, ENDING.fontSize).setLineSpacing(6);
     this.pausedWords = this.addText(920, 48).setLineSpacing(16);

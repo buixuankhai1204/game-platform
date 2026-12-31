@@ -142,6 +142,31 @@ describe('an arrival', () => {
     expect(whatHappened(turn).at(-1)).toEqual({ kind: 'full', siding: 3 });
   });
 
+  it.each<[string, Siding]>([
+    ['of another colour', [0, 1, 0, 0, 0]],
+    ['with only two of its colour at the end', [2, 2, 1, 2, 2]],
+  ])('ends the round at a full siding %s', (_, full) => {
+    const next = { siding: 3, colour: 2, movesLeft: 1 } as const;
+    const turn = choose(yardOf([[1], [], [], full, []], { next }), 1, lowest);
+    expect(turn.yard).toMatchObject({ trains: 0, next: { siding: 3, colour: 2 } });
+    expect(turn.yard.sidings[3]).toEqual(full);
+    expect(whatHappened(turn).slice(1)).toEqual([{ kind: 'full', siding: 3 }]);
+  });
+
+  it('completes a train at a full siding too, and the round goes on', () => {
+    const next = { siding: 3, colour: 2, movesLeft: 1 } as const;
+    const yard = yardOf([[1], [], [], [0, 1, 2, 2, 2], []], { next, trains: 2 });
+    const turn = choose(yard, 1, highest);
+    expect(turn.yard.sidings).toEqual([[], [1], [], [0, 1], []]);
+    expect(turn.yard).toMatchObject({ trains: 3, next: { siding: 4, colour: 3, movesLeft: 2 } });
+    expect(whatHappened(turn)).toEqual([
+      { kind: 'moved', from: 0, to: 1, count: 1 },
+      { kind: 'arrived', siding: 3, colour: 2 },
+      { kind: 'trainLeft', siding: 3, colour: 2 },
+      { kind: 'announced', siding: 4, colour: 3 },
+    ]);
+  });
+
   it('follows at once, one after the other, until a move is possible', () => {
     const next = { siding: 4, colour: 1, movesLeft: 3 } as const;
     const turn = choose(yardOf([[0, 2], [0, 1, 0, 2], FULL, FULL, [1]], { next }), 1, lowest);
@@ -177,6 +202,36 @@ describe('an arrival', () => {
       { kind: 'announced', siding: 0, colour: 0 },
       { kind: 'full', siding: 0 },
     ]);
+  });
+
+  it('goes on when all sidings are full and it completes a train in the first', () => {
+    const next = { siding: 3, colour: 1, movesLeft: 3 } as const;
+    const sidings: Siding[] = [[0, 1, 0, 0, 0], [0, 1, 0, 2], FULL, [1, 2, 1, 2], FULL];
+    const turn = choose(yardOf(sidings, { next, chosen: 3 }), 1, lowest);
+    expect(turn.yard.sidings).toEqual([[0, 1, 0], [0, 1, 0, 2, 2], FULL, [1, 2, 1, 1, 0], FULL]);
+    expect(turn.yard.trains).toBe(1);
+    const arrived = { kind: 'arrived', siding: 0, colour: 0 };
+    const announced = { kind: 'announced', siding: 0, colour: 0 };
+    expect(whatHappened(turn).slice(1)).toEqual([
+      { kind: 'arrived', siding: 3, colour: 1 },
+      { kind: 'announced', siding: 3, colour: 0 },
+      { kind: 'arrived', siding: 3, colour: 0 },
+      announced,
+      ...[arrived, { kind: 'trainLeft', siding: 0, colour: 0 }, announced],
+      ...[arrived, announced],
+    ]);
+  });
+
+  it('ends the round even when every fifth wagon is saved by a train from a full siding', () => {
+    const next = { siding: 0, colour: 0, movesLeft: 3 } as const;
+    const yard = yardOf([[2, 1, 2], [0, 1, 0, 2], FULL, FULL, FULL], { next });
+    const turn = choose(yard, 1, lowest);
+    const kinds = whatHappened(turn).map(({ kind }) => kind);
+    const arrivals = kinds.filter((kind) => kind === 'arrived').length;
+    expect(turn.yard.trains).toBeGreaterThan(1);
+    expect(kinds.at(-1)).toBe('full');
+    expect(arrivals).toBeGreaterThanOrEqual(100);
+    expect(arrivals).toBeLessThanOrEqual(100 + SIDINGS * PLACES);
   });
 });
 
