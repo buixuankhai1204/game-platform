@@ -131,7 +131,8 @@ sequenceDiagram
 A white frame, the **mark**, stands round one siding, the middle one at first. Left and right move it by one and stop at
 the ends; a held arrow moves it once. Space does what a tap on the marked siding does. The mark is seen from the first key
 on, also the Space that starts the round, and hidden at the next touch, which moves it along. Outside a round being played
-arrows do nothing.
+arrows do nothing. The mark is drawn only while playing or paused:
+on the over screen no key acts on a siding, and the frame of the full one says why the night ended.
 
 ## Logic and state
 
