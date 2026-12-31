@@ -103,3 +103,5 @@ All tasks add files only, all under `night-shunting.html`, `src/games/night-shun
   that three pull requests would each be well over 400 lines.
 - 2026-12-31: `design.md` names the limit for a chain of arrivals that T1 added. No requirement changes.
 - 2026-12-31: D4 in `design.md` says that the mark is not drawn on the over screen, as T3 built it. No requirement changes.
+- 2026-12-31: T4 stays one pull request of about 1,080 changed lines in two commits, the look and then movement and sound, so
+  that the finished game is checked once. No requirement changes.
