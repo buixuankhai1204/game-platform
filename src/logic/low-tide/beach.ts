@@ -6,7 +6,7 @@ export const JAR_HOLDS = 3;
 export const POCKETS = 4;
 
 const JARS = 3;
-const COVERS_WITHIN = 96;
+export const COVERS_WITHIN = 96;
 const FIRST_THINGS = 26;
 const THINGS_IN_A_WAVE = 7;
 const MOST_THINGS = 44;

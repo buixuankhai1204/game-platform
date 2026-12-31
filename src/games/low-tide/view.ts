@@ -3,59 +3,43 @@ import {
   FIELD,
   JAR_HOLDS,
   POCKETS,
-  THING_WIDTH,
   uncoveredThings,
   type Happening,
+  type Jar,
   type Kind,
   type Point,
+  type Thing,
 } from '../../logic/low-tide/beach';
 import type { Mark } from '../../logic/low-tide/marking';
 import { WAVE_MS, type Round } from '../../logic/low-tide/round';
+import { drawScenery, EDGE_HEIGHT, edgeTexture, INK, WATERS } from './scenery';
+import { drawThings, KINDS, textureOf } from './things';
 
 export const WIDTH = 750;
 export const HEIGHT = 1334;
 
 const FIELD_LEFT = (WIDTH - FIELD.width) / 2;
 const FIELD_TOP = 440;
-const JAR = { y: 255, apart: 225, width: 200, height: 190 };
-const POCKET = { y: 1220, apart: 165, width: 145, height: 145 };
-const WATER_TOP = 880;
+const JAR = { y: 250, apart: 225 };
+const JAR_SCALE = 0.68;
+const JAR_PLACES: Point[] = [
+  { x: -45, y: 43 },
+  { x: 45, y: 43 },
+  { x: 0, y: -31 },
+];
+const POCKET = { y: 1235, apart: 170 };
+const WATER_TOP = 890;
 const WAVE_RISES = 480;
 const WASHED_FROM = 400;
-const SHAKE_MS = 240;
-const SHAKE_WIDTH = 9;
-const SHAKES = 3;
+const BOB = { height: 5, everyMs: 5000, drift: 0.008 };
+const FLIGHT = { ms: 220, lift: 50 };
+const FAREWELL_MS = 260;
+const JAR_SWELLS = 0.12;
+const SHAKE = { ms: 240, width: 9, times: 3 };
+const PULSE = { size: 0.05, everyMs: 900 };
+const LOST_CLOSES = { from: 2.5, ms: 350 };
 const FAR = 4000;
-
-const WATER_COLOUR = 0x24506b;
-const HOLDER_COLOUR = 0x33425a;
-const RIM_COLOUR = 0xffffff;
-const HOLE_COLOUR = 0x18212f;
-const COVERED_TINT = 0x6c7482;
-const LOST_COLOUR = 0xff5d5d;
-const MARK_COLOUR = 0xffc857;
-const EMPTY_PIP = 0x18212f;
-
-const ring = (corners: number, width: number, height: number, turn = 0): Point[] =>
-  Array.from({ length: corners }, (_, corner) => {
-    const angle = (turn + corner / corners) * 2 * Math.PI;
-    return { x: width * Math.cos(angle), y: height * Math.sin(angle) };
-  });
-
-const halfDisc = ring(40, 56, 72, 0.5)
-  .slice(0, 21)
-  .map(({ x, y }) => ({ x, y: y + 36 }));
-
-const SHAPES: Record<Kind, { colour: number; outline: Point[]; holes: Point[] }> = {
-  0: { colour: 0xff9f7a, outline: halfDisc, holes: [] },
-  1: { colour: 0x4fc27a, outline: ring(3, 58, 58, -0.25), holes: [] },
-  2: { colour: 0xb07a44, outline: ring(4, 76, 42, 0.125), holes: [] },
-  3: { colour: 0xf2d15c, outline: ring(40, 52, 52), holes: ring(2, 17, 17) },
-  4: { colour: 0xe58fd0, outline: ring(6, 56, 56), holes: ring(1, 0, 0) },
-  5: { colour: 0x4d9be6, outline: ring(40, 56, 36), holes: [] },
-  6: { colour: 0xb9a7f0, outline: ring(4, 70, 70, 0.125), holes: ring(4, 24, 24, 0.125) },
-  7: { colour: 0xf4f1e8, outline: ring(4, 56, 24), holes: [] },
-};
+const SHALLOW = 240;
 
 export interface Board {
   react(happened: readonly Happening[]): void;
@@ -64,37 +48,127 @@ export interface Board {
 }
 
 interface Parts {
-  mark: GameObjects.Arc | null;
+  mark: GameObjects.Image | null;
   things: { id: number; kind: Kind; covered: boolean; shape: GameObjects.Image }[];
-  jars: { kind: Kind; held: number; shape: GameObjects.Rectangle }[];
-  pockets: { kind: Kind | null; shape: GameObjects.Rectangle }[];
+  jars: { kind: Kind; held: number; shape: GameObjects.Image }[];
+  pockets: { kind: Kind | null; shape: GameObjects.Image }[];
+}
+
+interface Flight {
+  image: GameObjects.Image;
+  kind: Kind;
+  into: 'jar' | 'pocket';
+  place: number;
+  from: Point;
+  to: Point;
+  waitMs: number;
+  msLeft: number;
+}
+
+interface Farewell {
+  kind: Kind;
+  msLeft: number;
 }
 
 export function pointInField({ x, y }: Point): Point {
   return { x: x - FIELD_LEFT, y: y - FIELD_TOP };
 }
 
+const onScreen = ({ x, y }: Point): Point => ({ x: x + FIELD_LEFT, y: y + FIELD_TOP });
+const jarAt = (place: number): Point => ({ x: WIDTH / 2 + (place - 1) * JAR.apart, y: JAR.y });
+const pocketAt = (place: number): Point => ({
+  x: WIDTH / 2 + (place - (POCKETS - 1) / 2) * POCKET.apart,
+  y: POCKET.y,
+});
+const inJar = (jar: number, slot: number): Point => {
+  const { x, y } = jarAt(jar);
+  const place = JAR_PLACES[slot % JAR_HOLDS]!;
+  return { x: x + place.x, y: y + place.y };
+};
+const waveOf = (part: number) => Math.sin(part * 2 * Math.PI);
+
 export function createBoard(scene: Scene): Board {
-  drawTextures(scene);
-  const water = scene.add.rectangle(WIDTH / 2, WATER_TOP, FAR, FAR, WATER_COLOUR).setOrigin(0.5, 0);
-  const jars = createJars(scene);
-  const pockets = createPockets(scene);
+  if (!scene.textures.exists(textureOf(0, 'free'))) {
+    drawThings(scene);
+    drawScenery(scene);
+  }
+  const drawTide = createBeach(scene);
+  const samples = createSamples(scene);
+  const jars = [0, 1, 2].map((place) => createJar(scene, jarAt(place)));
+  const pockets = Array.from({ length: POCKETS }, (_, place) =>
+    createPocket(scene, pocketAt(place)),
+  );
   const pile = scene.add.container(FIELD_LEFT, FIELD_TOP);
-  const lostMark = scene.add.circle(0, 0, THING_WIDTH / 2).setStrokeStyle(10, LOST_COLOUR);
-  const markRing = scene.add.circle(0, 0, THING_WIDTH / 2).setStrokeStyle(10, MARK_COLOUR);
-  const dimmer = scene.add.rectangle(WIDTH / 2, HEIGHT / 2, FAR, FAR, HOLE_COLOUR, 0.7);
-  const holders = [...jars, ...pockets].flatMap(({ shapes }) => shapes);
-  const board = scene.add.container(0, 0, [water, ...holders, pile, markRing, lostMark, dimmer]);
+  const flying = scene.add.container(0, 0);
+  const lostRing = scene.add.image(0, 0, 'low-tide-lost');
+  const markRing = scene.add.image(0, 0, 'low-tide-mark');
+  const dimmer = scene.add.rectangle(WIDTH / 2, HEIGHT / 2, FAR, FAR, INK, 0.6);
+  const holders = [...jars, ...pockets].map(({ whole }) => whole);
+  const board = scene.add.container(0, 0, [
+    ...holders,
+    ...[pile, flying, markRing, lostRing, dimmer],
+  ]);
   const images = new Map<number, GameObjects.Image>();
+  const farewells: Farewell[][] = [[], [], []];
+  let flights: Flight[] = [];
   let washedUp = new Set<number>();
   let shake = { id: -1, msLeft: 0 };
+  let clockMs = 0;
   let parts: Parts = { mark: null, things: [], jars: [], pockets: [] };
 
-  const imageOf = (id: number, kind: Kind) => {
-    const image = images.get(id) ?? scene.add.image(0, 0, textureOf(kind));
+  const send = (kind: Kind, from: Point, into: 'jar' | 'pocket', place: number, slot = 0) => {
+    const waitMs = farewells[place]?.reduce((sum, { msLeft }) => sum + msLeft, 0) ?? 0;
+    const to = into === 'jar' ? inJar(place, slot) : pocketAt(place);
+    const image = scene.add.image(from.x, from.y, textureOf(kind, 'free'));
+    flying.add(image);
+    flights.push({ image, kind, into, place, from, to, waitMs, msLeft: FLIGHT.ms });
+  };
+
+  const moveFlights = (elapsedMs: number) => {
+    flights = flights.filter((flight) => {
+      const waited = Math.min(flight.waitMs, elapsedMs);
+      flight.waitMs -= waited;
+      flight.msLeft -= elapsedMs - waited;
+      if (flight.msLeft <= 0) flight.image.destroy();
+      return flight.msLeft > 0;
+    });
+    for (const { image, from, to, into, msLeft } of flights) {
+      const part = 1 - msLeft / FLIGHT.ms;
+      image.setPosition(
+        PhaserMath.Linear(from.x, to.x, part),
+        PhaserMath.Linear(from.y, to.y, part) - FLIGHT.lift * Math.sin(part * Math.PI),
+      );
+      image.setScale(into === 'jar' ? PhaserMath.Linear(1, JAR_SCALE, part) : 1);
+    }
+  };
+
+  const flyingTo = (into: 'jar' | 'pocket', place: number, kind: Kind) =>
+    flights.filter((one) => one.into === into && one.place === place && one.kind === kind).length;
+
+  const drawJar = (jar: Jar, place: number, elapsedMs: number) => {
+    const queue = farewells[place]!;
+    if (queue[0]) queue[0].msLeft -= elapsedMs;
+    if (queue[0] && queue[0].msLeft <= 0) queue.shift();
+    const { kind, held, msLeft } = queue[0]
+      ? { ...queue[0], held: JAR_HOLDS }
+      : { ...jar, msLeft: 0 };
+    const swelling = Math.sin(Math.min(1, msLeft / FAREWELL_MS) * Math.PI);
+    return jars[place]!.fill(kind, held - flyingTo('jar', place, kind), 1 + JAR_SWELLS * swelling);
+  };
+
+  const drawThing = (thing: Thing, covered: boolean, waveMs: number) => {
+    const { id, kind } = thing;
+    const image = images.get(id) ?? scene.add.image(0, 0, textureOf(kind, 'free'));
     if (!images.has(id)) pile.add(image);
     images.set(id, image);
-    return image;
+    const shaken = SHAKE.width * waveOf((shake.msLeft / SHAKE.ms) * SHAKE.times);
+    const stillToGo = (WASHED_FROM * waveMs) / WAVE_MS;
+    return image
+      .setTexture(textureOf(kind, covered ? 'covered' : 'free'))
+      .setPosition(
+        thing.x + (id === shake.id ? shaken : 0),
+        thing.y + (washedUp.has(id) ? stillToGo : 0),
+      );
   };
 
   const drawPile = ({ beach, waveMs }: Round): Parts['things'] => {
@@ -105,50 +179,71 @@ export function createBoard(scene: Scene): Board {
       images.delete(id);
     }
     const uncovered = new Set(uncoveredThings(beach));
-    const stillToGo = (WASHED_FROM * waveMs) / WAVE_MS;
-    const shaken = SHAKE_WIDTH * Math.sin((shake.msLeft / SHAKE_MS) * SHAKES * 2 * Math.PI);
     return beach.pile.map((thing) => {
-      const { id, kind } = thing;
       const covered = !uncovered.has(thing);
-      const shape = imageOf(id, kind)
-        .setTexture(textureOf(kind, !covered))
-        .setTint(covered ? COVERED_TINT : 0xffffff)
-        .setPosition(
-          thing.x + (id === shake.id ? shaken : 0),
-          thing.y + (washedUp.has(id) ? stillToGo : 0),
-        );
-      return { id, kind, covered, shape };
+      const shape = drawThing(thing, covered, waveMs);
+      return { id: thing.id, kind: thing.kind, covered, shape };
     });
   };
 
   return {
     react(happened) {
+      const held = parts.jars.map((jar) => jar.held);
       for (const event of happened) {
-        if (event.type === 'refused') shake = { id: event.thing.id, msLeft: SHAKE_MS };
-        if (event.type === 'wave') washedUp = new Set(event.things.map(({ id }) => id));
+        switch (event.type) {
+          case 'refused':
+          case 'lost':
+            shake = { id: event.thing.id, msLeft: SHAKE.ms };
+            break;
+          case 'picked': {
+            const { thing, into, place } = event;
+            send(thing.kind, onScreen(thing), into, place, into === 'jar' ? held[place]!++ : 0);
+            break;
+          }
+          case 'fromPocket':
+            send(event.kind, pocketAt(event.pocket), 'jar', event.jar, held[event.jar]!++);
+            break;
+          case 'jarFull':
+            held[event.jar] = 0;
+            farewells[event.jar]!.push({ kind: event.kind, msLeft: FLIGHT.ms + FAREWELL_MS });
+            break;
+          case 'wave':
+            washedUp = new Set(event.things.map(({ id }) => id));
+        }
       }
     },
     draw(round, mark, elapsedMs) {
-      const { phase, beach, waveMs, lost } = round;
+      const { phase, beach, waveMs, lost, overForMs } = round;
+      const passedMs = phase === 'paused' ? 0 : elapsedMs;
+      clockMs += passedMs;
+      drawTide(clockMs, WAVE_RISES * Math.sin((waveMs / WAVE_MS) * Math.PI));
+      samples.setVisible(phase === 'ready');
       board.setVisible(phase !== 'ready');
       if (phase === 'ready') return;
-      if (phase === 'playing') shake.msLeft = Math.max(0, shake.msLeft - elapsedMs);
-      water.setY(WATER_TOP - WAVE_RISES * Math.sin((waveMs / WAVE_MS) * Math.PI));
+      shake.msLeft = Math.max(0, shake.msLeft - passedMs);
+      moveFlights(passedMs);
       dimmer.setVisible(phase === 'paused');
-      const lostThing = beach.pile.find(({ id }) => id === lost);
-      lostMark.setVisible(lostThing !== undefined);
-      if (lostThing) lostMark.setPosition(FIELD_LEFT + lostThing.x, FIELD_TOP + lostThing.y);
       const things = drawPile(round);
-      const marked = things.find(({ id }) => id === mark.thing.id)?.shape;
-      markRing.setVisible(mark.shown && phase !== 'over');
-      if (marked) markRing.setPosition(FIELD_LEFT + marked.x, FIELD_TOP + marked.y);
+      const ring = (image: GameObjects.Image, id: number | null, scale: number) => {
+        const shape = things.find((thing) => thing.id === id)?.shape;
+        image.setVisible(shape !== undefined).setScale(scale);
+        if (shape) image.setPosition(FIELD_LEFT + shape.x, FIELD_TOP + shape.y);
+      };
+      const closing = Math.max(0, 1 - overForMs / LOST_CLOSES.ms);
+      ring(lostRing, lost, 1 + (LOST_CLOSES.from - 1) * closing);
+      ring(
+        markRing,
+        mark.shown && phase !== 'over' ? mark.thing.id : null,
+        1 + PULSE.size * waveOf(clockMs / PULSE.everyMs),
+      );
       parts = {
         mark: markRing.visible ? markRing : null,
         things,
-        jars: beach.jars.map((jar, place) => ({ ...jar, shape: jars[place]!.fill(jar) })),
+        jars: beach.jars.map((jar, place) => ({ ...jar, shape: drawJar(jar, place, passedMs) })),
         pockets: pockets.map(({ fill }, place) => {
           const kind = beach.pockets[place] ?? null;
-          return { kind, shape: fill(kind) };
+          const landed = kind !== null && flyingTo('pocket', place, kind) === 0;
+          return { kind, shape: fill(landed ? kind : null) };
         }),
       };
     },
@@ -156,56 +251,61 @@ export function createBoard(scene: Scene): Board {
   };
 }
 
-function createJars(scene: Scene) {
-  return [-1, 0, 1].map((place) => {
-    const x = WIDTH / 2 + place * JAR.apart;
-    const jar = scene.add.rectangle(x, JAR.y, JAR.width, JAR.height, HOLDER_COLOUR);
-    const wanted = scene.add.image(x, JAR.y - 25, textureOf(0, true));
-    const pips = Array.from({ length: JAR_HOLDS }, (_, pip) =>
-      scene.add.circle(x + (pip - 1) * 48, JAR.y + 65, 16, EMPTY_PIP),
-    );
-    const fill = ({ kind, held }: { kind: Kind; held: number }) => {
-      wanted.setTexture(textureOf(kind, true));
-      pips.forEach((pip, at) => pip.setFillStyle(at < held ? RIM_COLOUR : EMPTY_PIP));
-      return jar;
-    };
-    return { shapes: [jar, wanted, ...pips], fill };
+function createBeach(scene: Scene) {
+  scene.add.tileSprite(WIDTH / 2, HEIGHT / 2, FAR, FAR, 'low-tide-sand');
+  const waters = (['wet', 'shallow', 'deep'] as const).map((water, depth) => {
+    const { colour, above } = WATERS[water];
+    const edge = scene.add.tileSprite(WIDTH / 2, 0, FAR, EDGE_HEIGHT, edgeTexture(water));
+    const body = scene.add.rectangle(WIDTH / 2, 0, FAR, water === 'deep' ? FAR : SHALLOW, colour);
+    return { above, depth, edge: edge.setOrigin(0.5, 0), body: body.setOrigin(0.5, 0) };
   });
-}
-
-function createPockets(scene: Scene) {
-  return Array.from({ length: POCKETS }, (_, place) => {
-    const x = WIDTH / 2 + (place - (POCKETS - 1) / 2) * POCKET.apart;
-    const pocket = scene.add.rectangle(x, POCKET.y, POCKET.width, POCKET.height, HOLDER_COLOUR);
-    const kept = scene.add.image(x, POCKET.y, textureOf(0, true));
-    const fill = (kind: Kind | null) => {
-      kept.setVisible(kind !== null);
-      if (kind !== null) kept.setTexture(textureOf(kind, true));
-      return pocket;
-    };
-    return { shapes: [pocket, kept], fill };
-  });
-}
-
-function textureOf(kind: Kind, rimmed = false): string {
-  return `low-tide-${kind}${rimmed ? '-rimmed' : ''}`;
-}
-
-function drawTextures(scene: Scene) {
-  if (scene.textures.exists(textureOf(0))) return;
-  const middle = THING_WIDTH / 2;
-  const brush = scene.make.graphics({}, false);
-  for (const kind of [0, 1, 2, 3, 4, 5, 6, 7] as const) {
-    const { colour, outline, holes } = SHAPES[kind];
-    for (const rimmed of [false, true]) {
-      brush.clear().fillStyle(colour).lineStyle(8, RIM_COLOUR);
-      const edge = outline.map(({ x, y }) => new PhaserMath.Vector2(middle + x, middle + y));
-      brush.fillPoints(edge, true);
-      if (rimmed) brush.strokePoints(edge, true, true);
-      brush.fillStyle(HOLE_COLOUR);
-      for (const { x, y } of holes) brush.fillCircle(middle + x, middle + y, 8);
-      brush.generateTexture(textureOf(kind, rimmed), THING_WIDTH, THING_WIDTH);
+  return (clockMs: number, risen: number) => {
+    for (const { above, depth, edge, body } of waters) {
+      const bob = BOB.height * waveOf(clockMs / BOB.everyMs + depth / 4);
+      const y = Math.round(WATER_TOP - above - risen + bob);
+      edge.setY(y).setTilePosition((depth - 1) * clockMs * BOB.drift + depth * 70, 0);
+      body.setY(y + EDGE_HEIGHT - 1);
     }
-  }
-  brush.destroy();
+  };
+}
+
+function createSamples(scene: Scene) {
+  const across = (WIDTH - 130) / (KINDS.length - 1);
+  return scene.add.container(
+    0,
+    0,
+    KINDS.map((kind, place) =>
+      scene.add
+        .image(65 + place * across, 470 + (place % 2) * 34, textureOf(kind, 'free'))
+        .setScale(0.6),
+    ),
+  );
+}
+
+function createJar(scene: Scene, { x, y }: Point) {
+  const glass = scene.add.image(0, 0, 'low-tide-jar');
+  const places = JAR_PLACES.map((place) =>
+    scene.add.image(place.x, place.y, textureOf(0, 'wished')).setScale(JAR_SCALE),
+  );
+  const whole = scene.add.container(x, y, [glass, ...places]);
+  const fill = (kind: Kind, held: number, scale: number) => {
+    places.forEach((place, slot) =>
+      place.setTexture(textureOf(kind, slot < held ? 'free' : 'wished')),
+    );
+    whole.setScale(scale);
+    return glass;
+  };
+  return { whole, fill };
+}
+
+function createPocket(scene: Scene, { x, y }: Point) {
+  const cloth = scene.add.image(0, 0, 'low-tide-pocket');
+  const kept = scene.add.image(0, 0, textureOf(0, 'free'));
+  const whole = scene.add.container(x, y, [cloth, kept]);
+  const fill = (kind: Kind | null) => {
+    kept.setVisible(kind !== null);
+    if (kind !== null) kept.setTexture(textureOf(kind, 'free'));
+    return cloth;
+  };
+  return { whole, fill };
 }

@@ -17,13 +17,15 @@ import {
   step,
   type Round,
 } from '../../../logic/low-tide/round';
+import { INK, PAPER } from '../scenery';
 import { playSounds } from '../sounds';
 import { createBoard, HEIGHT, pointInField, WIDTH, type Board } from '../view';
 
 const HOW_TO_PLAY = 'Give each jar three of what it asks for; anything else fills a pocket';
 const KEYS = 'Arrow keys move, Space picks\nPress P to pause';
+const PLATE = { besides: 56, above: 36, corner: 32 };
 const BEST_KEY = 'low-tide-best';
-const FONT = { fontFamily: 'system-ui, sans-serif', color: '#f4f1e8', align: 'center' };
+const FONT = { fontFamily: 'system-ui, sans-serif', color: '#1d3144', align: 'center' };
 
 export class PlayScene extends Scene {
   private best = 0;
@@ -31,10 +33,10 @@ export class PlayScene extends Scene {
   private round!: Round;
   private mark!: Mark;
   private board!: Board;
-  private title!: GameObjects.Text;
-  private intro!: GameObjects.Text;
-  private score!: GameObjects.Text;
-  private note!: GameObjects.Text;
+  private title!: (words: string) => void;
+  private intro!: (words: string) => void;
+  private score!: (words: string) => void;
+  private note!: (words: string) => void;
   private pauseButton!: GameObjects.Text;
 
   constructor() {
@@ -47,10 +49,11 @@ export class PlayScene extends Scene {
     this.round = createRound(Math.random);
     this.mark = createMark(this.round);
     this.board = createBoard(this);
-    this.title = this.addText(280, 112);
-    this.intro = this.addText(820, 44).setLineSpacing(16);
-    this.score = this.addText(76, 64);
-    this.note = this.addText(1005, 38).setLineSpacing(4);
+    const title = this.addText(270, 112).setFontStyle('bold');
+    this.title = (words) => title.setText(words);
+    this.intro = this.addPlate(this.addText(820, 44).setLineSpacing(16));
+    this.score = this.addPlate(this.addText(76, 64));
+    this.note = this.addPlate(this.addText(1008, 38).setLineSpacing(4));
     this.pauseButton = this.add
       .text(WIDTH, 0, 'II', { ...FONT, fontSize: 60, fontStyle: 'bold', padding: { x: 60, y: 45 } })
       .setOrigin(1, 0)
@@ -70,6 +73,19 @@ export class PlayScene extends Scene {
       .text(WIDTH / 2, y, '', { ...FONT, fontSize })
       .setOrigin(0.5)
       .setWordWrapWidth(WIDTH - 80, true);
+  }
+
+  private addPlate(text: GameObjects.Text) {
+    const plate = this.add
+      .rectangle(text.x, text.y, 1, 1, PAPER, 0.94)
+      .setStrokeStyle(4, INK, 0.25)
+      .setRounded(PLATE.corner);
+    this.children.moveBelow(plate, text);
+    return (words: string) => {
+      text.setText(words);
+      plate.setSize(text.width + PLATE.besides, text.height + PLATE.above);
+      plate.setPosition(text.x, text.y).setVisible(words !== '');
+    };
   }
 
   private listen() {
@@ -170,10 +186,10 @@ export class PlayScene extends Scene {
       over: `No jar and no free pocket\n${best}\n\nTap or press Space\nfor the start screen`,
     }[phase];
     const intro = `${HOW_TO_PLAY}\n\nTap or press Space to start\n${KEYS}\n${best}`;
-    this.title.setText(phase === 'ready' ? document.title : '');
-    this.intro.setText(phase === 'ready' ? intro : '');
-    this.score.setText(phase === 'ready' ? '' : `Jars ${beach.filled}`);
-    this.note.setText(note);
+    this.title(phase === 'ready' ? document.title : '');
+    this.intro(phase === 'ready' ? intro : '');
+    this.score(phase === 'ready' ? '' : `Jars ${beach.filled}`);
+    this.note(note);
     this.pauseButton.setVisible(phase === 'playing');
     this.board.draw(this.round, this.mark, elapsedMs);
     if (import.meta.env.MODE !== 'production') this.publish();

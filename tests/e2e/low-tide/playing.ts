@@ -39,7 +39,15 @@ export const words = async (page: Page) =>
   (await state(page)).texts.map(({ text }) => text).join('\n');
 export const nextFrame = (page: Page) => page.clock.runFor(48);
 
+const skipDrawing = (page: Page) =>
+  page.addInitScript(() => {
+    for (const { prototype } of [WebGLRenderingContext, WebGL2RenderingContext]) {
+      prototype.drawArrays = prototype.drawElements = () => {};
+    }
+  });
+
 export async function open(page: Page, seed = 7) {
+  if (!process.env.EVIDENCE_DIR) await skipDrawing(page);
   await page.addInitScript((first) => {
     let last = first;
     Math.random = () => (last = (last * 48271) % 2147483647) / 2147483647;
