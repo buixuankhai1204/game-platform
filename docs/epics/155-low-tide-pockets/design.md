@@ -125,7 +125,8 @@ sequenceDiagram
 ### D4 - Moving the mark by keyboard (R15)
 
 The mark sits on one uncovered thing, at first the one nearest to the middle of the field. An arrow key moves it to the
-nearest uncovered thing within 45 degrees of the arrow, ties to the lower id; when there is none, the mark stays. After
+nearest uncovered thing within 45 degrees of the arrow, ties to the lower id; when there is none, to the nearest uncovered
+thing on that side at all, and when there is none either, the mark stays. After
 a pick or a wave it goes to the uncovered thing nearest to where it was. The mark is hidden when a round starts and after
 each touch: the first arrow or Space then only shows it, and picks and moves nothing. Arrows and Space do nothing during
 a wave, and arrows do nothing on the ready, paused and over screens.

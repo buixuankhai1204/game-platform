@@ -94,6 +94,7 @@ All tasks add files only, all under `low-tide.html`, `src/games/low-tide/`, `src
         the node that mutes the game
   - [ ] a round without `AudioContext` plays on without an error
   - [ ] the numbers of the tables have been judged in play; a change is named in the pull request
+  - [ ] an arrow moves the mark whenever an uncovered thing lies on that side (D4), in `src/logic/low-tide/marking.ts`
 - **Verify:** `npm run check`; `npm run test:e2e -- tests/e2e/low-tide`
 - **Evidence:** `low-tide-ready`, `low-tide-playing`, `low-tide-wave`, `low-tide-paused`, `low-tide-over`,
   `low-tide-turned`; drawn once,
@@ -107,3 +108,5 @@ All tasks add files only, all under `low-tide.html`, `src/games/low-tide/`, `src
 - 2026-12-31: the sketch of `Beach` in `design.md` has `nextId`, which T1 needs so that no id is used twice.
 - 2026-12-31: T3 stays one pull request of about 740 changed lines, about 560 of them tests. It was finished and checked when
   its size was measured; no requirement changed.
+- 2026-12-31: D4 changes with the user's yes in chat: an arrow with nothing within 45 degrees goes to the nearest thing on
+  that side. About one press in six did nothing before. T4 builds it.
