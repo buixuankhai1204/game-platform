@@ -12,6 +12,7 @@
 | T6 | Teach the agents about small games and originality | tooling | docs | T1 | 2 | S | — | #139 |
 | T7 | Write the clones command | tooling | docs | T4, T5, T6 | 4 | M | — | #140 |
 | T8 | Fix what the starter would pass on | gameplay | scene | T3 | 3 | S | game-reviewer | #146 |
+| T9 | Refuse a name git would ignore, and test the starter's words | tooling | tooling | T4, T8 | 4 | S | — | #152 |
 
 Kinds: `logic`, `scene`, `level`, `asset`, `tooling`, `docs`. `verifier` and `code-reviewer` always run.
 
@@ -194,7 +195,24 @@ Kinds: `logic`, `scene`, `level`, `asset`, `tooling`, `docs`. `verifier` and `co
 - **Evidence:** `none` (T3 names the pictures of these screens)
 - **Out of scope:** a mute button, new phases, any change to `src/logic/starter/`
 
+## T9 - Refuse a name git would ignore, and test the starter's words
+
+- **Goal:** A new game is never left out of a commit without a word, and the starter's two instructions are tested.
+- **Requirements:** R12, R15
+- **Flows:** D4, D5
+- **Skill:** testing
+- **Files:** `scripts/new-game.mjs`, `tests/unit/new-game.test.ts`, `tests/e2e/starter/play.spec.ts`
+- **Done when:**
+  - [ ] a slug whose folders git ignores, such as `dist`, `dist-e2e`, `test-results` or `playwright-report`, is
+        refused with the reason, and nothing is written
+  - [ ] the browser test fails when the start screen no longer names P, or when the text after a round no longer
+        says that it leads to the start screen
+- **Verify:** `npm run check`, `npm run test:e2e`
+- **Evidence:** `none` (nothing a player sees changes)
+- **Out of scope:** any change to `src/`
+
 ## Change log
 
 - 2026-12-31: T8 was added from the minor findings of T3's review, since every new game copies the starter. No
   requirement changed.
+- 2026-12-31: T9 was added from the minor findings of T4's and T8's reviews. No requirement changed.
