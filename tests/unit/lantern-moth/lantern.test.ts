@@ -124,7 +124,9 @@ describe('a new lantern', () => {
 
   it.each([0, 0.5, 1 - Number.EPSILON, 1])('is made when every random number is %d', (number) => {
     for (const freed of FIRST_OF_EACH_CRAFT) {
-      const lantern = createLantern(craftAfter(freed), () => number);
+      const craft = craftAfter(freed);
+      const lantern = createLantern(craft, () => number);
+      expect(lantern.rings).toHaveLength(craft.rings);
       expect(isOpen(lantern)).toBe(false);
       expect(canBeOpened(lantern)).toBe(true);
       expect(startsOf(lantern).every((start) => EVERY_NOTCH.includes(start))).toBe(true);
