@@ -2,7 +2,7 @@
 id: 155-low-tide-pockets
 title: Low Tide Pockets
 issue: 155
-status: integrating
+status: done
 merge_policy: human
 approved_by: buixuankhai1204
 approved_at: 2026-12-31T05:35:57Z
