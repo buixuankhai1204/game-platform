@@ -99,7 +99,7 @@ All tasks add files only, all under `low-tide.html`, `src/games/low-tide/`, `src
 - **Verify:** `npm run check`; `npm run test:e2e -- tests/e2e/low-tide`
 - **Evidence:** `low-tide-ready`, `low-tide-playing`, `low-tide-wave`, `low-tide-paused`, `low-tide-over`,
   `low-tide-turned`; drawn once,
-  before the epic goes into `main`
+  before the epic is handed over
 - **Out of scope:** new rules, music
 
 ## Change log
