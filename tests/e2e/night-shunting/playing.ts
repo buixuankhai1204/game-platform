@@ -16,6 +16,7 @@ export interface WagonOnScreen extends Place {
 
 export interface State {
   phase: 'ready' | 'playing' | 'paused' | 'over';
+  showing: string | null;
   best: number;
   trains: number;
   chosen: number | null;
@@ -108,9 +109,13 @@ export function movesIn(now: State): Move[] {
   );
 }
 
-function careless(now: State): Move {
+export function careless(now: State): Move {
   const moves = movesIn(now);
   return moves.find(({ to }) => to === now.next!.siding) ?? moves[0]!;
+}
+
+export async function showToTheEnd(page: Page) {
+  while ((await state(page)).showing) await nextFrame(page);
 }
 
 export async function playUntil(
@@ -124,6 +129,7 @@ export async function playUntil(
     await act(page, from);
     await act(page, to);
   }
+  await showToTheEnd(page);
 }
 
 export async function expectAllOnScreen(page: Page) {

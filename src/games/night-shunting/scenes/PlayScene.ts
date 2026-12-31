@@ -1,14 +1,4 @@
-import {
-  Core,
-  GameObjects,
-  Input,
-  Scale,
-  Scene,
-  Scenes,
-  Sound,
-  type Geom,
-  type Types,
-} from 'phaser';
+import { Core, GameObjects, Input, Scale, Scene, Scenes, type Geom, type Types } from 'phaser';
 import {
   createRound,
   pause,
@@ -20,19 +10,27 @@ import {
   tapPauseMark,
   type Round,
 } from '../../../logic/night-shunting/round';
+import {
+  advance,
+  begunBetween,
+  currentStep,
+  show,
+  type Showing,
+} from '../../../logic/night-shunting/showing';
+import { createSounds, type Sounds } from '../sounds';
 import { createBoard, FONT, HEIGHT, layOut, sidingAt, WIDTH, type Board } from '../view';
 
 const HOW_TO_PLAY =
   'Send off trains of four in one colour, before a wagon arrives at a full siding and ends the night';
 const CONTROLS = 'Tap a siding, then where its wagons go, or use the arrow keys and Space';
 const BEST_KEY = 'night-shunting-best';
-const POINT_SOUND = { from: 660, to: 990, seconds: 0.12 };
-const END_SOUND = { from: 220, to: 90, seconds: 0.4 };
 
 export class PlayScene extends Scene {
   private best = 0;
   private actedThisFrame = false;
   private round!: Round;
+  private showing: Showing | null = null;
+  private sounds!: Sounds;
   private board!: Board;
   private title!: GameObjects.Text;
   private intro!: GameObjects.Text;
@@ -49,6 +47,8 @@ export class PlayScene extends Scene {
     this.best = Math.max(this.best, readBest());
     this.actedThisFrame = false;
     this.round = createRound(Math.random);
+    this.showing = null;
+    this.sounds = createSounds(this);
     this.board = createBoard(this);
     this.title = this.addText(280, 112);
     this.intro = this.addText(820, 44).setLineSpacing(16);
@@ -65,7 +65,9 @@ export class PlayScene extends Scene {
 
   update(_time: number, elapsedMs: number) {
     this.actedThisFrame = false;
-    this.become(step(this.round, elapsedMs));
+    if (this.showing) this.showOn(this.showing, elapsedMs);
+    else this.round = step(this.round, elapsedMs);
+    this.show();
   }
 
   private addText(y: number, fontSize: number) {
@@ -78,20 +80,20 @@ export class PlayScene extends Scene {
   private listen() {
     const tapNow = (pointer: Input.Pointer) => {
       const { x, y } = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
-      this.act((round) => tap(round, sidingAt(x, y), Math.random));
+      this.choose((round) => tap(round, sidingAt(x, y), Math.random));
     };
     const pauseNow = () => this.become(pause(this.round));
     const { KEY_DOWN } = Input.Keyboard.Events;
-    const onPress = (key: string, press: (round: Round) => Round) => {
+    const onPress = (key: string, press: () => void) => {
       this.input.keyboard?.on(`${KEY_DOWN}${key}`, (event: KeyboardEvent) => {
-        if (!event.repeat) this.act(press);
+        if (!event.repeat) press();
       });
     };
     this.input.keyboard?.addCapture('SPACE,LEFT,RIGHT');
-    onPress('SPACE', (round) => pressSpace(round, Math.random));
-    onPress('P', pressP);
-    onPress('LEFT', (round) => pressArrow(round, -1));
-    onPress('RIGHT', (round) => pressArrow(round, 1));
+    onPress('SPACE', () => this.choose((round) => pressSpace(round, Math.random)));
+    onPress('P', () => this.act(pressP));
+    onPress('LEFT', () => this.act((round) => pressArrow(round, -1)));
+    onPress('RIGHT', () => this.act((round) => pressArrow(round, 1)));
     this.input.on(Input.Events.POINTER_DOWN, tapNow);
 
     this.pauseButton.on(
@@ -112,6 +114,17 @@ export class PlayScene extends Scene {
     });
   }
 
+  private choose(press: (round: Round) => Round) {
+    if (this.actedThisFrame) return;
+    const { showing, round } = this;
+    if (!showing || round.phase === 'paused') return this.act(press);
+    this.showing = null;
+    this.playBegun(showing);
+    if (round.phase === 'playing') this.act(press);
+    this.actedThisFrame = true;
+    this.show();
+  }
+
   private act(press: (round: Round) => Round) {
     if (this.actedThisFrame) return;
     const next = press(this.round);
@@ -123,9 +136,8 @@ export class PlayScene extends Scene {
   private become(next: Round) {
     const before = this.round;
     this.round = next;
-    if (next.yard.trains > before.yard.trains) this.playSound(POINT_SOUND);
+    if (next.yard !== before.yard) this.startShowing(show(before.yard, next.happenings));
     if (next.phase === 'over' && before.phase !== 'over') {
-      this.playSound(END_SOUND);
       this.best = Math.max(this.best, next.yard.trains);
       writeBest(this.best);
     }
@@ -133,8 +145,26 @@ export class PlayScene extends Scene {
     this.show();
   }
 
+  private startShowing(showing: Showing | null) {
+    this.showing = showing;
+    if (showing) this.sounds[currentStep(showing).happening.kind]();
+  }
+
+  private showOn(showing: Showing, elapsedMs: number) {
+    if (this.round.phase === 'paused') return;
+    this.showing = advance(showing, elapsedMs);
+    this.playBegun(showing);
+  }
+
+  private playBegun(before: Showing) {
+    const begun = begunBetween(before, this.showing).map(({ kind }) => kind);
+    for (const kind of new Set(begun)) this.sounds[kind]();
+  }
+
   private show() {
     const { phase, yard } = this.round;
+    const isOver = phase === 'over' && !this.showing;
+    const { trains } = this.showing ? currentStep(this.showing).yard : yard;
     const best = `Best ${this.best}`;
     const isReady = phase === 'ready';
     this.title.setText(isReady ? document.title : '');
@@ -143,15 +173,15 @@ export class PlayScene extends Scene {
         ? `${HOW_TO_PLAY}\n\n${CONTROLS}\n\nTap or press Space to start\nPress P or tap II to pause\n${best}`
         : '',
     );
-    this.score.setText(isReady ? '' : `Trains ${yard.trains}`);
+    this.score.setText(isReady ? '' : `Trains ${trains}`);
     this.ending.setText(
-      phase === 'over'
+      isOver
         ? `No room for the next wagon\nin siding ${yard.next.siding + 1}\n${best}\nTap or press Space\nfor the start screen`
         : '',
     );
     this.pausedWords.setText(phase === 'paused' ? 'Paused\nTap or press Space to go on' : '');
     this.pauseButton.setVisible(phase === 'playing');
-    this.board.draw(this.round);
+    this.board.draw(this.round, this.showing);
     if (import.meta.env.MODE !== 'production') this.publish();
   }
 
@@ -177,6 +207,7 @@ export class PlayScene extends Scene {
       .map((text) => ({ text: text.text, ...onScreen(text.getBounds()) }));
     document.body.dataset.state = JSON.stringify({
       phase,
+      showing: this.showing && currentStep(this.showing).happening.kind,
       best: this.best,
       trains: yard.trains,
       chosen: yard.chosen,
@@ -189,21 +220,6 @@ export class PlayScene extends Scene {
       mark: mark && { siding: marked.siding, ...onScreen(mark) },
       texts,
     });
-  }
-
-  private playSound({ from, to, seconds }: typeof POINT_SOUND) {
-    if (!(this.sound instanceof Sound.WebAudioSoundManager)) return;
-    const { context, destination } = this.sound;
-    const tone = context.createOscillator();
-    const volume = context.createGain();
-    const end = context.currentTime + seconds;
-    tone.frequency.setValueAtTime(from, context.currentTime);
-    tone.frequency.exponentialRampToValueAtTime(to, end);
-    volume.gain.setValueAtTime(0.2, context.currentTime);
-    volume.gain.exponentialRampToValueAtTime(0.001, end);
-    tone.connect(volume).connect(destination);
-    tone.start();
-    tone.stop(end);
   }
 }
 

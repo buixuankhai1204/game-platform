@@ -1,9 +1,11 @@
-import { Geom, type GameObjects, type Scene } from 'phaser';
+import { Geom, Math as PhaserMath, type GameObjects, type Scene } from 'phaser';
 import type { Round } from '../../logic/night-shunting/round';
+import { currentStep, type Showing, type ShownYard } from '../../logic/night-shunting/showing';
 import {
   groupAtOpenEnd,
   PLACES,
   SIDINGS,
+  TRAIN_LENGTH,
   type Colour,
   type Siding,
 } from '../../logic/night-shunting/yard';
@@ -28,7 +30,12 @@ const PLACE_HEIGHT = 132;
 const NEXT_WAGON_Y = 498;
 const SIGNAL_Y = 398;
 const TOUCH_TOP = SIGNAL_Y - SIGNAL_RADIUS;
+const THROAT_Y = 540;
 const LIFTED_BY = 18;
+const TRAIN_RUNS = 620;
+const SHAKEN_BY = 9;
+const STOPS_SHORT_BY = 26;
+const ANNOUNCED_FROM = 70;
 const SHADED = 0.72;
 const LAMPS = [
   { x: 180, y: 690 },
@@ -47,6 +54,7 @@ interface WagonShown {
   readonly sign: Sign;
   readonly isLifted: boolean;
   readonly place: Geom.Rectangle;
+  alpha: number;
 }
 
 interface SidingShown {
@@ -61,8 +69,10 @@ interface YardShown {
   readonly mark: Geom.Rectangle | null;
 }
 
+type RoundShown = Pick<Round, 'phase' | 'mark'> & { readonly yard: ShownYard };
+
 export interface Board {
-  draw(round: Round): void;
+  draw(round: Round, showing: Showing | null): void;
 }
 
 export function sidingAt(x: number, y: number): number | null {
@@ -72,18 +82,20 @@ export function sidingAt(x: number, y: number): number | null {
   return siding < 0 ? null : siding;
 }
 
-export function layOut({ phase, yard, mark }: Round): YardShown {
+export function layOut({ phase, yard, mark }: RoundShown): YardShown {
   if (phase === 'ready') return { sidings: [], next: null, signal: null, mark: null };
   const places = sidingPlaces();
-  const nextX = places[yard.next.siding]!.centerX;
+  const nextX = yard.next && places[yard.next.siding]!.centerX;
   return {
     sidings: places.map((place, index) => ({
       place,
       wagons: wagonsOn(place, yard.sidings[index] ?? [], yard.chosen === index),
     })),
-    next: wagonAt(nextX, NEXT_WAGON_Y, yard.next.colour),
+    next: yard.next && wagonAt(nextX!, NEXT_WAGON_Y, yard.next.colour),
     signal:
-      phase === 'over' ? null : centred(nextX, SIGNAL_Y, SIGNAL_RADIUS * 2, SIGNAL_RADIUS * 2),
+      nextX === null || phase === 'over'
+        ? null
+        : centred(nextX, SIGNAL_Y, SIGNAL_RADIUS * 2, SIGNAL_RADIUS * 2),
     mark: mark.isShown && phase !== 'over' ? frameAround(places[mark.siding]!) : null,
   };
 }
@@ -115,17 +127,20 @@ export function createBoard(scene: Scene): Board {
   );
   const yardMiddle = YARD.top + YARD.sidingHeight / 2;
   const band = scene.add.rectangle(WIDTH / 2, yardMiddle, WIDTH, 260, BAND_COLOUR, 0.9);
-  let drawn: Round | undefined;
+  let drawn: { round: Round; showing: Showing | null } | undefined;
   return {
-    draw(round) {
+    draw(round, showing) {
       const isDrawn =
-        round.yard === drawn?.yard && round.phase === drawn.phase && round.mark === drawn.mark;
+        showing === drawn?.showing &&
+        round.yard === drawn.round.yard &&
+        round.phase === drawn.round.phase &&
+        round.mark === drawn.round.mark;
       if (isDrawn) return;
-      drawn = round;
-      const { next } = round.yard;
-      const isOver = round.phase === 'over';
+      drawn = { round, showing };
+      const { next } = showing ? currentStep(showing).yard : round.yard;
+      const isOver = round.phase === 'over' && !showing;
       const isPaused = round.phase === 'paused';
-      const shown = layOut(round);
+      const shown = showing ? inMotion(round, showing) : layOut(round);
 
       for (const part of scenery) part.setVisible(round.phase !== 'ready');
       const inYard = shown.sidings.flatMap((siding) => siding.wagons);
@@ -134,7 +149,7 @@ export function createBoard(scene: Scene): Board {
         const wagon = all[index];
         image.setVisible(wagon !== undefined);
         if (!wagon) return;
-        image.setTexture(wagonTexture(wagon.colour));
+        image.setTexture(wagonTexture(wagon.colour)).setAlpha(wagon.alpha);
         image.setPosition(wagon.place.centerX, wagon.place.centerY);
       });
 
@@ -142,14 +157,14 @@ export function createBoard(scene: Scene): Board {
       if (shown.mark) drawMark(pen, shown.mark);
       const chosen = inYard.filter(({ isLifted }) => isLifted).map(({ place }) => place);
       if (chosen.length > 0) outline(pen, frameOf(chosen), CHOSEN_COLOUR);
-      if (isOver && shown.next) {
+      if (isOver && shown.next && next) {
         outline(pen, trackIn(shown.sidings[next.siding]!.place), FULL_COLOUR);
         outline(pen, frameOf([shown.next.place]), FULL_COLOUR);
       }
 
       signal.setVisible(shown.signal !== null);
-      movesLeft.setText(shown.signal ? `${next.movesLeft}` : '');
-      if (shown.signal) {
+      movesLeft.setText(shown.signal && next ? `${next.movesLeft}` : '');
+      if (shown.signal && next) {
         signal.setTexture(next.movesLeft > 1 ? 'signal-go' : 'signal-last');
         for (const part of [signal, movesLeft]) {
           part.setPosition(shown.signal.centerX, shown.signal.centerY);
@@ -159,6 +174,63 @@ export function createBoard(scene: Scene): Board {
       band.setVisible(isPaused);
     },
   };
+}
+
+function inMotion({ phase, mark }: Round, showing: Showing): YardShown {
+  const { happening, yard, done } = currentStep(showing);
+  const shown = layOut({ phase: phase === 'over' ? 'playing' : phase, mark, yard });
+  const onSiding = (siding: number) => shown.sidings[siding]!.wagons;
+  const { Cubic, Sine } = PhaserMath.Easing;
+  switch (happening.kind) {
+    case 'moved': {
+      const { from, to, count } = happening;
+      const start = shown.sidings[from]!;
+      onSiding(to)
+        .slice(-count)
+        .forEach(({ place }, nth) => {
+          const y = placeY(start.place, start.wagons.length + nth) - LIFTED_BY;
+          roll(place, start.place.centerX, y, Sine.InOut(done));
+        });
+      break;
+    }
+    case 'refused':
+      for (const { place, isLifted } of onSiding(yard.chosen!)) {
+        if (isLifted) place.x += Math.sin(done * PhaserMath.TAU * 2) * SHAKEN_BY * (1 - done);
+      }
+      break;
+    case 'arrived': {
+      const { place } = onSiding(happening.siding).at(-1)!;
+      roll(place, place.centerX, NEXT_WAGON_Y, Cubic.Out(done));
+      break;
+    }
+    case 'announced':
+      shown.next!.place.y -= (1 - done) * ANNOUNCED_FROM;
+      shown.next!.alpha = done;
+      break;
+    case 'trainLeft':
+      for (const wagon of onSiding(happening.siding).slice(-TRAIN_LENGTH)) {
+        wagon.place.y -= Cubic.In(done) * TRAIN_RUNS;
+        wagon.alpha = 1 - Cubic.In(done);
+      }
+      break;
+    case 'full':
+      shown.next!.place.y += Math.sin(done * Math.PI) * STOPS_SHORT_BY;
+  }
+  return shown;
+}
+
+function roll(place: Geom.Rectangle, fromX: number, fromY: number, done: number) {
+  const { centerX, centerY } = place;
+  const across = Math.abs(centerX - fromX);
+  const up = across > 0 ? Math.abs(fromY - THROAT_Y) : 0;
+  const downFrom = across > 0 ? THROAT_Y : fromY;
+  const gone = done * (up + across + Math.abs(centerY - downFrom));
+  const x = fromX + Math.sign(centerX - fromX) * Math.min(Math.max(gone - up, 0), across);
+  const y =
+    gone < up + across
+      ? fromY + Math.sign(THROAT_Y - fromY) * Math.min(gone, up)
+      : downFrom + Math.sign(centerY - downFrom) * (gone - up - across);
+  Geom.Rectangle.CenterOn(place, x, y);
 }
 
 function sidingPlaces(): Geom.Rectangle[] {
@@ -184,7 +256,7 @@ function placeY(siding: Geom.Rectangle, index: number): number {
 
 function wagonAt(x: number, y: number, colour: Colour, isLifted = false): WagonShown {
   const place = centred(x, y, WAGON.width, WAGON.height);
-  return { colour, sign: LIVERIES[colour].sign, isLifted, place };
+  return { colour, sign: LIVERIES[colour].sign, isLifted, place, alpha: 1 };
 }
 
 function centred(x: number, y: number, width: number, height: number): Geom.Rectangle {
