@@ -1,38 +1,25 @@
-export const RESTART_AFTER_MS = 500;
+import { createBeach, pick, type Beach, type Happening } from './beach';
 
-const FIRST_WIDTH = 0.3;
-const NARROWEST = 0.12;
-const NARROWED_BY = 0.92;
-const FIRST_BARS_PER_SECOND = 0.6;
-const FASTER_EACH_HIT = 0.02;
-const FASTEST_BARS_PER_SECOND = 1;
-const CLEAR_OF_MARKER = 0.05;
+export const RESTART_AFTER_MS = 500;
+export const WAVE_MS = 600;
 
 export type Phase = 'ready' | 'playing' | 'paused' | 'over';
 
-export interface Zone {
-  readonly start: number;
-  readonly width: number;
-}
-
 export interface Round {
   readonly phase: Phase;
-  readonly marker: number;
-  readonly heading: 1 | -1;
-  readonly zone: Zone;
-  readonly score: number;
+  readonly beach: Beach;
+  readonly waveMs: number;
+  readonly lost: number | null;
   readonly overForMs: number;
 }
 
+export interface Turn {
+  readonly round: Round;
+  readonly happened: readonly Happening[];
+}
+
 export function createRound(random: () => number): Round {
-  return {
-    phase: 'ready',
-    marker: 0,
-    heading: 1,
-    zone: zoneClearOf(0, FIRST_WIDTH, random),
-    score: 0,
-    overForMs: 0,
-  };
+  return { phase: 'ready', beach: createBeach(random), waveMs: 0, lost: null, overForMs: 0 };
 }
 
 export function act(round: Round, random: () => number): Round {
@@ -40,7 +27,7 @@ export function act(round: Round, random: () => number): Round {
     case 'ready':
       return { ...round, phase: 'playing' };
     case 'playing':
-      return isInZone(round) ? hit(round, random) : { ...round, phase: 'over' };
+      return round;
     case 'paused':
       return resume(round);
     case 'over':
@@ -48,14 +35,19 @@ export function act(round: Round, random: () => number): Round {
   }
 }
 
+export function pickThing(round: Round, id: number, random: () => number): Turn {
+  if (round.phase !== 'playing' || round.waveMs > 0) return { round, happened: [] };
+  const { beach, happened } = pick(round.beach, id, random);
+  const lost = happened.find(({ type }) => type === 'lost');
+  if (lost) return { round: { ...round, phase: 'over', lost: id }, happened };
+  const waveMs = happened.some(({ type }) => type === 'wave') ? WAVE_MS : 0;
+  return { round: { ...round, beach, waveMs }, happened };
+}
+
 export function step(round: Round, elapsedMs: number): Round {
   if (round.phase === 'over') return { ...round, overForMs: round.overForMs + elapsedMs };
-  if (round.phase !== 'playing') return round;
-  const alongLoop = round.heading === 1 ? round.marker : 2 - round.marker;
-  const moved = (alongLoop + (elapsedMs / 1000) * barsPerSecond(round.score)) % 2;
-  return moved < 1
-    ? { ...round, marker: moved, heading: 1 }
-    : { ...round, marker: 2 - moved, heading: -1 };
+  if (round.phase !== 'playing' || round.waveMs === 0) return round;
+  return { ...round, waveMs: Math.max(0, round.waveMs - elapsedMs) };
 }
 
 export function pause(round: Round): Round {
@@ -64,26 +56,4 @@ export function pause(round: Round): Round {
 
 export function resume(round: Round): Round {
   return round.phase === 'paused' ? { ...round, phase: 'playing' } : round;
-}
-
-function hit(round: Round, random: () => number): Round {
-  const width = Math.max(NARROWEST, round.zone.width * NARROWED_BY);
-  return { ...round, score: round.score + 1, zone: zoneClearOf(round.marker, width, random) };
-}
-
-function isInZone({ marker, zone }: Round): boolean {
-  return marker >= zone.start && marker <= zone.start + zone.width;
-}
-
-function barsPerSecond(score: number): number {
-  return Math.min(FASTEST_BARS_PER_SECOND, FIRST_BARS_PER_SECOND + score * FASTER_EACH_HIT);
-}
-
-function zoneClearOf(marker: number, width: number, random: () => number): Zone {
-  const roomBefore = Math.max(0, marker - CLEAR_OF_MARKER - width);
-  const firstAfter = marker + CLEAR_OF_MARKER;
-  const roomAfter = Math.max(0, 1 - width - firstAfter);
-  const place = random() * (roomBefore + roomAfter);
-  const start = place < roomBefore ? place : firstAfter + place - roomBefore;
-  return { start, width };
 }
