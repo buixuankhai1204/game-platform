@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { evidence } from '../support';
 
 export interface Place {
   left: number;
@@ -45,8 +46,28 @@ export function seedRandom(first: number) {
   Math.random = () => (last = (last * 48271) % 2147483647) / 2147483647;
 }
 
+function drawOnlyForPictures() {
+  for (const { prototype } of [WebGLRenderingContext, WebGL2RenderingContext]) {
+    const whenAsked = <Draw extends (...how: never[]) => void>(draw: Draw) =>
+      new Proxy(draw, {
+        apply: (drawNow, gl, how) =>
+          document.body.dataset.draws ? Reflect.apply(drawNow, gl, how) : undefined,
+      });
+    prototype.drawArrays = whenAsked(prototype.drawArrays);
+    prototype.drawElements = whenAsked(prototype.drawElements);
+  }
+}
+
+export async function picture(page: Page, name: string) {
+  await page.evaluate(() => (document.body.dataset.draws = 'yes'));
+  await nextFrame(page);
+  await evidence(page, name);
+  await page.evaluate(() => delete document.body.dataset.draws);
+}
+
 export async function open(page: Page) {
   await page.addInitScript(seedRandom, 10);
+  await page.addInitScript(drawOnlyForPictures);
   await page.clock.install();
   await page.goto('/night-shunting.html');
   await expect.poll(async () => (await state(page)).phase).toBe('ready');

@@ -128,6 +128,13 @@ describe('the mark', () => {
     expect(pressSpace(round, MIDDLE)).toMatchObject({ yard, happenings, ...marked(1, true) });
   });
 
+  it('leaves the round as it is when a press changes nothing', () => {
+    const atTheEnd = pressArrow(pressArrow(playing(), 1), 1);
+    expect(pressArrow(atTheEnd, 1)).toBe(atTheEnd);
+    expect(pressSpace(atTheEnd, MIDDLE)).toBe(atTheEnd);
+    for (const round of [createRound(MIDDLE), over()]) expect(pressP(round)).toBe(round);
+  });
+
   it('hides at a touch and goes along to the siding touched', () => {
     const shown = pressArrow(playing(), 1);
     expect(tap(shown, 0, MIDDLE)).toMatchObject(marked(0, false));

@@ -37,6 +37,7 @@ export function pressSpace(round: Round, random: () => number): Round {
 }
 
 export function pressP(round: Round): Round {
+  if (round.phase === 'ready' || round.phase === 'over') return round;
   const marked = markAt(round, round.mark.siding, true);
   return round.phase === 'paused' ? resume(marked) : pause(marked);
 }
@@ -73,11 +74,14 @@ export function resume(round: Round): Round {
 }
 
 function markAt(round: Round, siding: number, isShown: boolean): Round {
-  return { ...round, mark: { siding, isShown } };
+  const isThere = round.mark.siding === siding && round.mark.isShown === isShown;
+  return isThere ? round : { ...round, mark: { siding, isShown } };
 }
 
 function shunt(round: Round, siding: number, random: () => number): Round {
   const { yard, happenings } = choose(round.yard, siding, random);
+  const isUnchanged = happenings.length === 0 && yard.chosen === round.yard.chosen;
+  if (isUnchanged) return round;
   const isFull = happenings.some(({ kind }) => kind === 'full');
   return { ...round, phase: isFull ? 'over' : 'playing', yard, happenings };
 }

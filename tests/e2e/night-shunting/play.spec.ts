@@ -111,10 +111,24 @@ test('a refused siding is chosen instead, and the same one twice is set down', a
   await tapSiding(page, from);
   await tapSiding(page, refusing);
   expect(yardOf(await state(page))).toEqual({ ...yardOf(before), chosen: refusing });
-  await tapAt(page, 200, 210);
+  await tapAt(page, 200, 170);
   expect((await state(page)).chosen).toBe(refusing);
-  await tapSiding(page, refusing, 230);
+  await tapSiding(page, refusing, 190);
   expect(yardOf(await state(page))).toEqual(yardOf(before));
+});
+
+test('a tap on the signal counts for the announced siding', async ({ page }) => {
+  await open(page);
+  await tapSiding(page, 0);
+  await playUntil(page, ({ next, sidings }) => sidings[next!.siding]!.wagons.length > 0);
+  const { next, signal } = await state(page);
+  const at = (from: number, to: number) => (from + to) / 2;
+  await tapAt(
+    page,
+    at(signal!.left, signal!.right) * PHONE.width,
+    at(signal!.top, signal!.bottom) * PHONE.height,
+  );
+  expect((await state(page)).chosen).toBe(next!.siding);
 });
 
 test('the pause mark stops the round, and the tap that goes on chooses nothing', async ({

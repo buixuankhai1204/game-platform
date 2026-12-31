@@ -61,7 +61,9 @@ test('a round is played to its end and started again by keyboard', async ({ page
   expect(problems).toEqual([]);
 });
 
-test('the mark stops at the ends, and a held arrow moves it once', async ({ page }) => {
+test('a held arrow moves the mark once, and its frame stands round the siding', async ({
+  page,
+}) => {
   await open(page);
   await press(page);
   await page.keyboard.down('ArrowRight');
@@ -70,17 +72,18 @@ test('the mark stops at the ends, and a held arrow moves it once', async ({ page
   await nextFrame(page);
   expect(await marked(page)).toBe(3);
   await page.keyboard.up('ArrowRight');
-  for (const siding of [4, 4]) {
-    await press(page, 'ArrowRight');
-    expect(await marked(page)).toBe(siding);
-  }
   const { mark, sidings } = await state(page);
-  expect((mark!.left + mark!.right) / 2).toBeCloseTo((sidings[4]!.left + sidings[4]!.right) / 2);
-  for (const siding of [3, 2, 1, 0, 0]) {
-    await press(page, 'ArrowLeft');
-    expect(await marked(page)).toBe(siding);
-  }
-  await expectAllOnScreen(page);
+  expect((mark!.left + mark!.right) / 2).toBeCloseTo((sidings[3]!.left + sidings[3]!.right) / 2);
+  await press(page, 'ArrowLeft');
+  expect(await marked(page)).toBe(2);
+});
+
+test('a key that changes nothing leaves the frame to the next one', async ({ page }) => {
+  await open(page);
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('p');
+  await page.keyboard.press('Space');
+  expect((await state(page)).phase).toBe('playing');
 });
 
 test('a touch hides the mark and takes it along for the next key', async ({ page }) => {

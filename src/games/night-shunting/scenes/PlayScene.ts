@@ -23,7 +23,7 @@ import {
 import { createBoard, FONT, HEIGHT, layOut, sidingAt, WIDTH, type Board } from '../view';
 
 const HOW_TO_PLAY =
-  'Send trains of four in one colour, and keep room: wagons keep coming, and a full siding ends the night';
+  'Send off trains of four in one colour, before a wagon arrives at a full siding and ends the night';
 const CONTROLS = 'Tap a siding, then where its wagons go, or use the arrow keys and Space';
 const BEST_KEY = 'night-shunting-best';
 const POINT_SOUND = { from: 660, to: 990, seconds: 0.12 };
@@ -76,22 +76,15 @@ export class PlayScene extends Scene {
   }
 
   private listen() {
-    const oncePerFrame = (then: () => void) => () => {
-      if (this.actedThisFrame) return;
-      this.actedThisFrame = true;
-      then();
-    };
     const tapNow = (pointer: Input.Pointer) => {
       const { x, y } = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
-      oncePerFrame(() => this.become(tap(this.round, sidingAt(x, y), Math.random)))();
+      this.act((round) => tap(round, sidingAt(x, y), Math.random));
     };
     const pauseNow = () => this.become(pause(this.round));
-    const pauseByMark = oncePerFrame(() => this.become(tapPauseMark(this.round)));
     const { KEY_DOWN } = Input.Keyboard.Events;
     const onPress = (key: string, press: (round: Round) => Round) => {
-      const pressNow = oncePerFrame(() => this.become(press(this.round)));
       this.input.keyboard?.on(`${KEY_DOWN}${key}`, (event: KeyboardEvent) => {
-        if (!event.repeat) pressNow();
+        if (!event.repeat) this.act(press);
       });
     };
     this.input.keyboard?.addCapture('SPACE,LEFT,RIGHT');
@@ -105,7 +98,7 @@ export class PlayScene extends Scene {
       Input.Events.GAMEOBJECT_POINTER_DOWN,
       (_pointer: Input.Pointer, _x: number, _y: number, event: Types.Input.EventData) => {
         event.stopPropagation();
-        pauseByMark();
+        this.act(tapPauseMark);
       },
     );
 
@@ -117,6 +110,14 @@ export class PlayScene extends Scene {
       this.scale.off(Scale.Events.RESIZE, centre);
       this.game.events.off(Core.Events.HIDDEN, pauseNow);
     });
+  }
+
+  private act(press: (round: Round) => Round) {
+    if (this.actedThisFrame) return;
+    const next = press(this.round);
+    if (next === this.round) return;
+    this.actedThisFrame = true;
+    this.become(next);
   }
 
   private become(next: Round) {
