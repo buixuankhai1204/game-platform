@@ -9,7 +9,16 @@ import {
 import { SAVE_KEY } from '../../../src/logic/hens/save';
 import { contrast, type Rgb } from '../../contrast';
 import { watchForProblems } from '../support';
-import { atHome, open, pickByKeys, playButton, skipDrawing, state, walkUpAndTap } from './support';
+import {
+  atHome,
+  open,
+  pickByKeys,
+  playButton,
+  skipDrawing,
+  state,
+  walkUpAndTap,
+  writeWide,
+} from './support';
 
 const PHONE = { width: 375, height: 667 };
 const SIDEWAYS = { width: 667, height: 375 };
@@ -491,27 +500,33 @@ test('every button of the bar and the cards takes a held press on its edges', as
   expect(problems).toEqual([]);
 });
 
-test('the first hint wears the look, beside the bar and never over the yard', async ({ page }) => {
-  const problems = watchForProblems(page);
-  await open(page);
-  const hint = page.locator('#hint');
-  await expect(hint).toHaveText(/Pick every hen once\s+WASD or arrows \+ space,\s+or hold \+ tap/);
-  for (const size of WINDOWS) {
-    await resize(page, size);
-    await expectWholeAndReadable(page, '#hint');
-    const paper = (await hint.boundingBox())!;
-    const { corners } = await state(page);
-    expect(paper.y).toBeLessThanOrEqual(HUD_BAR_PX + HINT_BELOW_BAR_PX);
-    expect(paper.y + paper.height).toBeLessThan(Math.min(...corners.map(({ y }) => y)));
-    const onBar = await page.locator('#bar span:visible, #buttons button').all();
-    for (const one of onBar) {
-      const box = (await one.boundingBox())!;
-      const beside = box.x + box.width <= paper.x || paper.x + paper.width <= box.x;
-      expect(beside || box.y + box.height <= paper.y, `hint at ${size.width}`).toBe(true);
+for (const letters of ['its own', 'wide'])
+  test(`the first hint in ${letters} letters wears the look, beside the bar and never over the yard`, async ({
+    page,
+  }) => {
+    const problems = watchForProblems(page);
+    await open(page);
+    if (letters === 'wide') await writeWide(page);
+    const hint = page.locator('#hint');
+    await expect(hint).toHaveText(
+      /Pick every hen once\s+WASD or arrows \+ space,\s+or hold \+ tap/,
+    );
+    for (const size of WINDOWS) {
+      await resize(page, size);
+      await expectWholeAndReadable(page, '#hint');
+      const paper = (await hint.boundingBox())!;
+      const { corners } = await state(page);
+      expect(paper.y).toBeLessThanOrEqual(HUD_BAR_PX + HINT_BELOW_BAR_PX);
+      expect(paper.y + paper.height).toBeLessThan(Math.min(...corners.map(({ y }) => y)));
+      const onBar = await page.locator('#bar span:visible, #buttons button').all();
+      for (const one of onBar) {
+        const box = (await one.boundingBox())!;
+        const beside = box.x + box.width <= paper.x || paper.x + paper.width <= box.x;
+        expect(beside || box.y + box.height <= paper.y, `hint at ${size.width}`).toBe(true);
+      }
     }
-  }
-  expect(problems).toEqual([]);
-});
+    expect(problems).toEqual([]);
+  });
 
 test('nothing that gives the round up lies under Back of the settings', async ({ page }) => {
   const problems = watchForProblems(page);
