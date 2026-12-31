@@ -109,6 +109,37 @@ for (const [name, leave] of [
   });
 }
 
+test('a mouse turns a ring only while its first button is down', async ({ page }) => {
+  await open(page);
+  await press(page);
+  await frame(page);
+  const { lantern } = await state(page);
+  const moveTo = async (notch: number) => {
+    const { x, y } = await pointOn(page, 260, notch);
+    await page.mouse.move(x, y);
+  };
+  await moveTo(0);
+  await page.mouse.down({ button: 'right' });
+  await moveTo(1);
+  expect(await state(page)).toMatchObject({ held: null, lantern });
+  await page.mouse.up({ button: 'right' });
+
+  await moveTo(0);
+  await page.mouse.down();
+  await moveTo(1);
+  expect(await state(page)).toMatchObject({ held: 1, lantern: turn(lantern, 1, 1) });
+  await page.evaluate(() =>
+    window.addEventListener('mouseup', (event) => event.stopImmediatePropagation(), {
+      capture: true,
+      once: true,
+    }),
+  );
+  await page.mouse.up();
+  expect((await state(page)).held).toBe(1);
+  await moveTo(3);
+  expect(await state(page)).toMatchObject({ held: null, lantern: turn(lantern, 1, 1) });
+});
+
 test('a second finger and the arrow keys leave a drag alone', async ({ page }) => {
   const problems = watchForProblems(page);
   await open(page);

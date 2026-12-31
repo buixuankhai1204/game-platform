@@ -35,17 +35,15 @@ interface Drag {
   readonly restAngle: number;
 }
 
-interface HeldKey {
-  readonly direction: 1 | -1;
-  readonly heldMs: number;
-}
+type Direction = 1 | -1;
 
 export class PlayScene extends Scene {
   private best = 0;
   private actedThisFrame = false;
   private round!: Round;
   private drag: Drag | null = null;
-  private heldKey: HeldKey | null = null;
+  private heldKeys!: readonly Direction[];
+  private heldMs = 0;
   private view!: LanternView;
   private headline!: GameObjects.Text;
   private message!: GameObjects.Text;
@@ -61,7 +59,7 @@ export class PlayScene extends Scene {
     this.actedThisFrame = false;
     this.round = createRound(Math.random);
     this.drag = null;
-    this.heldKey = null;
+    this.heldKeys = [];
     this.view = createLanternView(this);
     this.headline = this.addText(180, 112);
     this.message = this.addText(MESSAGE_Y, 44).setLineSpacing(16);
@@ -123,25 +121,29 @@ export class PlayScene extends Scene {
       const turn = oncePerPress(() => this.pressTurn(direction));
       this.input.keyboard?.on(`${KEY_DOWN}${key}`, turn);
       this.input.keyboard?.on(`${KEY_UP}${key}`, () => {
-        if (this.heldKey?.direction === direction) this.heldKey = null;
+        if (this.heldKeys.at(-1) === direction) this.heldMs = 0;
+        this.heldKeys = this.heldKeys.filter((held) => held !== direction);
       });
     }
     const forgetKey = () => {
-      this.heldKey = null;
+      this.heldKeys = [];
     };
     this.input.keyboard?.on(ANY_KEY_DOWN, (event: KeyboardEvent) => {
       if (event.metaKey) forgetKey();
     });
     this.input.on(Input.Events.POINTER_DOWN, (pointer: Input.Pointer) => {
-      if (this.round.phase === 'playing') this.grab(pointer);
-      else actNow();
+      if (this.round.phase !== 'playing') actNow();
+      else if (pointer.leftButtonDown()) this.grab(pointer);
     });
-    this.input.on(Input.Events.POINTER_MOVE, (pointer: Input.Pointer) => this.pull(pointer));
     const letGo = (pointer: Input.Pointer) => {
-      if (this.drag?.pointer !== pointer) return;
+      if (this.drag?.pointer !== pointer || pointer.leftButtonDown()) return;
       this.drag = null;
       this.show();
     };
+    this.input.on(Input.Events.POINTER_MOVE, (pointer: Input.Pointer) => {
+      if (pointer.leftButtonDown()) this.pull(pointer);
+      else letGo(pointer);
+    });
     this.input.on(Input.Events.POINTER_UP, letGo);
     this.input.on(Input.Events.POINTER_UP_OUTSIDE, letGo);
 
@@ -168,18 +170,19 @@ export class PlayScene extends Scene {
     });
   }
 
-  private pressTurn(direction: 1 | -1) {
+  private pressTurn(direction: Direction) {
     if (this.drag) return;
-    this.heldKey = { direction, heldMs: 0 };
+    this.heldKeys = [...this.heldKeys.filter((held) => held !== direction), direction];
+    this.heldMs = 0;
     this.become(turnRing(this.round, this.round.chosen, direction));
   }
 
   private turnOn(elapsedMs: number) {
-    if (!this.heldKey) return;
-    const { direction, heldMs } = this.heldKey;
-    const heldNow = heldMs + elapsedMs;
-    this.heldKey = { direction, heldMs: heldNow };
-    const notches = notchesWhileHeld(heldNow) - notchesWhileHeld(heldMs);
+    const direction = this.heldKeys.at(-1);
+    if (!direction) return;
+    const before = notchesWhileHeld(this.heldMs);
+    this.heldMs += elapsedMs;
+    const notches = notchesWhileHeld(this.heldMs) - before;
     if (notches > 0) this.become(turnRing(this.round, this.round.chosen, notches * direction));
   }
 
@@ -189,7 +192,7 @@ export class PlayScene extends Scene {
     const ring = ringAt(distance, this.round.lantern.rings.length);
     if (ring === null) return;
     this.drag = { pointer, ring, angle, restAngle: 0 };
-    this.heldKey = null;
+    this.heldKeys = [];
     this.become(turnRing(this.round, ring, 0));
   }
 
@@ -216,7 +219,7 @@ export class PlayScene extends Scene {
     this.round = next;
     if (next.phase !== 'playing' || next.flightMs > 0) {
       this.drag = null;
-      this.heldKey = null;
+      this.heldKeys = [];
     }
     if (next.score > before.score) this.playSound(POINT_SOUND);
     if (next.phase === 'over' && before.phase !== 'over') {
