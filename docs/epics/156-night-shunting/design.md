@@ -142,6 +142,7 @@ on the over screen no key acts on a siding, and the frame of the full one says w
 | `yard.ts` | choosing, moves, trains, arrivals, announcements, the first yard | yard, siding, random → next yard and what happened, in order |
 | `round.ts` | phases, the mark, the score | round, action or elapsed ms → next round |
 | `showing.ts` | what is shown while the happenings of an act follow each other | what happened, elapsed ms → the yard as it is drawn |
+| `play.ts` | what a tap, Space, P and a hidden tab do, also while happenings are shown | round and showing, press or elapsed ms → next round and showing |
 
 ```ts
 type Colour = 0 | 1 | 2 | 3 | 4 | 5;

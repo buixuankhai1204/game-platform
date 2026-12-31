@@ -85,7 +85,7 @@ All tasks add files only, all under `night-shunting.html`, `src/games/night-shun
 - **Files:** `src/games/night-shunting/wagons.ts` (120 lines), `src/games/night-shunting/sounds.ts` (60), `src/games/night-shunting/view.ts`
   (100 changed), `src/games/night-shunting/scenes/PlayScene.ts` (30 changed), `src/games/night-shunting/main.ts`, `night-shunting.html`,
   `tests/e2e/night-shunting/look.spec.ts` (90), which takes every picture, `tests/e2e/night-shunting/playing.ts`,
-  `src/logic/night-shunting/showing.ts` and `tests/unit/night-shunting/showing.test.ts`
+  `src/logic/night-shunting/showing.ts`, `src/logic/night-shunting/play.ts` and their unit tests
 - **Done when:**
   - [ ] ground, rails, lamps, signal, wagons and signs look as "Look and sound" says; the six wagons can be told apart in
         grey, and the mark cannot be taken for scenery; the page around the game has the colour of the night
@@ -104,7 +104,7 @@ All tasks add files only, all under `night-shunting.html`, `src/games/night-shun
   that three pull requests would each be well over 400 lines.
 - 2026-12-31: `design.md` names the limit for a chain of arrivals that T1 added. No requirement changes.
 - 2026-12-31: D4 in `design.md` says that the mark is not drawn on the over screen, as T3 built it. No requirement changes.
-- 2026-12-31: T4 stays one pull request of about 1,080 changed lines in two commits, the look and then movement and sound, so
+- 2026-12-31: T4 stays one pull request of about 1,330 changed lines in two commits, the look and then movement and sound, so
   that the finished game is checked once. No requirement changes.
 - 2026-12-31: `design.md` says where the signal stands, what the mark looks like and what `showing.ts` does, as T4 built
   them. No requirement changes.
