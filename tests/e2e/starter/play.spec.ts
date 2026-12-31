@@ -122,6 +122,8 @@ test('hiding the tab pauses, and coming back does not resume', async ({ page }) 
   await setHidden(page, false);
   await page.clock.runFor(1000);
   expect(await state(page)).toMatchObject({ phase: 'paused', marker });
+  await page.keyboard.press('p');
+  expect(await phase(page)).toBe('playing');
   expect(problems).toEqual([]);
 });
 
