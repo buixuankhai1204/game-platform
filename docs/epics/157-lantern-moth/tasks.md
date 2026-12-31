@@ -108,7 +108,8 @@ All tasks add files only, all under `lantern-moth.html`, `src/games/lantern-moth
 - **Flows:** D3
 - **Skill:** phaser
 - **Files:** `src/games/lantern-moth/view.ts`, `src/games/lantern-moth/scenes/PlayScene.ts`,
-  `tests/e2e/lantern-moth/play.spec.ts`, `tests/e2e/lantern-moth/look.spec.ts`; about 80 lines
+  `src/games/lantern-moth/paper.ts`, `tests/e2e/lantern-moth/look.spec.ts`, `tests/e2e/lantern-moth/support.ts`; about 110
+  lines
 - **Done when:**
   - [ ] below the words stands a smaller lantern in the drawing of the game: glow, hanging, paper rings with their gaps,
         light and the moth; the same picture each time, no candle
