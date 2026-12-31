@@ -5,7 +5,7 @@ export interface Difficulty {
 
 const COLOURS_FROM_TRAINS = [0, 0, 0, 3, 8, 14];
 const MOST_MOVES = 3;
-const FEWER_MOVES_FROM_TRAINS = [5, 15];
+const FEWER_MOVES_FROM_TRAINS = [3, 15];
 
 export function difficultyAfter(trains: number): Difficulty {
   const reached = (from: number) => trains >= from;

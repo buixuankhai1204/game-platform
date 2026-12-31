@@ -59,7 +59,7 @@ describe('phases', () => {
   it('ends when a wagon arrives at a full siding, and names it', () => {
     const ended = over();
     expect(ended).toMatchObject({ phase: 'over', yard: { trains: 6, next: { siding: 2 } } });
-    expect(ended.happenings.at(-1)).toEqual({ kind: 'full', siding: 2 });
+    expect(ended.happened.at(-1)?.happening).toEqual({ kind: 'full', siding: 2 });
   });
 
   it('starts afresh only half a second after the end', () => {
@@ -84,12 +84,16 @@ describe('an act while playing', () => {
     expect(chosen).toMatchObject({
       phase: 'playing',
       yard: { chosen: WITH_WAGONS },
-      happenings: [],
+      happened: [],
     });
     const round = lastMove([]);
-    const { yard, happenings } = choose(round.yard, 1, MIDDLE);
-    expect(act(round, 1, MIDDLE)).toEqual({ ...round, yard, happenings });
-    expect(happenings.map(({ kind }) => kind)).toEqual(['moved', 'arrived', 'announced']);
+    const { yard, happened } = choose(round.yard, 1, MIDDLE);
+    expect(act(round, 1, MIDDLE)).toEqual({ ...round, yard, happened });
+    expect(happened.map(({ happening }) => happening.kind)).toEqual([
+      'moved',
+      'arrived',
+      'announced',
+    ]);
   });
 });
 
@@ -123,9 +127,16 @@ describe('the mark', () => {
 
   it('is where Space acts as a tap does', () => {
     const round = pressArrow(lastMove([]), -1);
-    const { yard, happenings } = tap(round, 1, MIDDLE);
+    const { yard, happened } = tap(round, 1, MIDDLE);
     expect(yard).not.toEqual(round.yard);
-    expect(pressSpace(round, MIDDLE)).toMatchObject({ yard, happenings, ...marked(1, true) });
+    expect(pressSpace(round, MIDDLE)).toMatchObject({ yard, happened, ...marked(1, true) });
+  });
+
+  it('leaves the round as it is when a press changes nothing', () => {
+    const atTheEnd = pressArrow(pressArrow(playing(), 1), 1);
+    expect(pressArrow(atTheEnd, 1)).toBe(atTheEnd);
+    expect(pressSpace(atTheEnd, MIDDLE)).toBe(atTheEnd);
+    for (const round of [createRound(MIDDLE), over()]) expect(pressP(round)).toBe(round);
   });
 
   it('hides at a touch and goes along to the siding touched', () => {

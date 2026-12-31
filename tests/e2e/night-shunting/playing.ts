@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { evidence } from '../support';
 
 export interface Place {
   left: number;
@@ -15,6 +16,7 @@ export interface WagonOnScreen extends Place {
 
 export interface State {
   phase: 'ready' | 'playing' | 'paused' | 'over';
+  showing: string | null;
   best: number;
   trains: number;
   chosen: number | null;
@@ -45,8 +47,28 @@ export function seedRandom(first: number) {
   Math.random = () => (last = (last * 48271) % 2147483647) / 2147483647;
 }
 
+function drawOnlyForPictures() {
+  for (const { prototype } of [WebGLRenderingContext, WebGL2RenderingContext]) {
+    const whenAsked = <Draw extends (...how: never[]) => void>(draw: Draw) =>
+      new Proxy(draw, {
+        apply: (drawNow, gl, how) =>
+          document.body.dataset.draws ? Reflect.apply(drawNow, gl, how) : undefined,
+      });
+    prototype.drawArrays = whenAsked(prototype.drawArrays);
+    prototype.drawElements = whenAsked(prototype.drawElements);
+  }
+}
+
+export async function picture(page: Page, name: string) {
+  await page.evaluate(() => (document.body.dataset.draws = 'yes'));
+  await nextFrame(page);
+  await evidence(page, name);
+  await page.evaluate(() => delete document.body.dataset.draws);
+}
+
 export async function open(page: Page) {
   await page.addInitScript(seedRandom, 10);
+  await page.addInitScript(drawOnlyForPictures);
   await page.clock.install();
   await page.goto('/night-shunting.html');
   await expect.poll(async () => (await state(page)).phase).toBe('ready');
@@ -87,9 +109,13 @@ export function movesIn(now: State): Move[] {
   );
 }
 
-function careless(now: State): Move {
+export function careless(now: State): Move {
   const moves = movesIn(now);
   return moves.find(({ to }) => to === now.next!.siding) ?? moves[0]!;
+}
+
+export async function showToTheEnd(page: Page) {
+  while ((await state(page)).showing) await nextFrame(page);
 }
 
 export async function playUntil(
@@ -103,6 +129,7 @@ export async function playUntil(
     await act(page, from);
     await act(page, to);
   }
+  await showToTheEnd(page);
 }
 
 export async function expectAllOnScreen(page: Page) {

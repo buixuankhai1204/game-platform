@@ -1,4 +1,4 @@
-import { choose, createYard, SIDINGS, type Happening, type Yard } from './yard';
+import { choose, createYard, SIDINGS, type Happened, type Yard } from './yard';
 
 export const RESTART_AFTER_MS = 500;
 
@@ -12,14 +12,14 @@ export interface Mark {
 export interface Round {
   readonly phase: Phase;
   readonly yard: Yard;
-  readonly happenings: readonly Happening[];
+  readonly happened: readonly Happened[];
   readonly overForMs: number;
   readonly mark: Mark;
 }
 
 export function createRound(random: () => number): Round {
   const mark = { siding: Math.floor(SIDINGS / 2), isShown: false };
-  return { phase: 'ready', yard: createYard(random), happenings: [], overForMs: 0, mark };
+  return { phase: 'ready', yard: createYard(random), happened: [], overForMs: 0, mark };
 }
 
 export function tap(round: Round, siding: number | null, random: () => number): Round {
@@ -37,6 +37,7 @@ export function pressSpace(round: Round, random: () => number): Round {
 }
 
 export function pressP(round: Round): Round {
+  if (round.phase === 'ready' || round.phase === 'over') return round;
   const marked = markAt(round, round.mark.siding, true);
   return round.phase === 'paused' ? resume(marked) : pause(marked);
 }
@@ -73,11 +74,14 @@ export function resume(round: Round): Round {
 }
 
 function markAt(round: Round, siding: number, isShown: boolean): Round {
-  return { ...round, mark: { siding, isShown } };
+  const isThere = round.mark.siding === siding && round.mark.isShown === isShown;
+  return isThere ? round : { ...round, mark: { siding, isShown } };
 }
 
 function shunt(round: Round, siding: number, random: () => number): Round {
-  const { yard, happenings } = choose(round.yard, siding, random);
-  const isFull = happenings.some(({ kind }) => kind === 'full');
-  return { ...round, phase: isFull ? 'over' : 'playing', yard, happenings };
+  const { yard, happened } = choose(round.yard, siding, random);
+  const isUnchanged = happened.length === 0 && yard.chosen === round.yard.chosen;
+  if (isUnchanged) return round;
+  const isFull = happened.some(({ happening }) => happening.kind === 'full');
+  return { ...round, phase: isFull ? 'over' : 'playing', yard, happened };
 }

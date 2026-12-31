@@ -40,9 +40,14 @@ export type Happening =
       readonly colour: Colour;
     };
 
+export interface Happened {
+  readonly happening: Happening;
+  readonly yard: Yard;
+}
+
 export interface Turn {
   readonly yard: Yard;
-  readonly happenings: readonly Happening[];
+  readonly happened: readonly Happened[];
 }
 
 type Random = () => number;
@@ -68,7 +73,7 @@ export function choose(yard: Yard, siding: number, random: Random): Turn {
   if (from === siding) return quiet({ ...yard, chosen: null });
   const count = wagonsThatFit(yard, from, siding);
   if (count === 0) {
-    return { yard: { ...yard, chosen: siding }, happenings: [{ kind: 'refused', siding }] };
+    return turn({ ...yard, chosen: siding }, { kind: 'refused', siding });
   }
   return keepTimetable(move(yard, from, siding, count), random);
 }
@@ -88,26 +93,23 @@ function move(yard: Yard, from: number, to: number, count: number): Turn {
     return index === to ? [...siding, ...source.slice(-count)] : siding;
   });
   const next = { ...yard.next, movesLeft: yard.next.movesLeft - 1 };
-  const after = sendTrain({ ...yard, sidings: moved, chosen: null, next }, to);
-  return {
-    yard: after.yard,
-    happenings: [{ kind: 'moved', from, to, count }, ...after.happenings],
-  };
+  const after = { ...yard, sidings: moved, chosen: null, next };
+  return sendTrain(turn(after, { kind: 'moved', from, to, count }), to);
 }
 
-function keepTimetable(turn: Turn, random: Random): Turn {
-  let { yard } = turn;
-  const happenings = [...turn.happenings];
+function keepTimetable(moved: Turn, random: Random): Turn {
+  let { yard } = moved;
+  const happened = [...moved.happened];
   for (let arrivals = 1; yard.next.movesLeft === 0 || !isAnyMovePossible(yard); arrivals += 1) {
     const { siding } = yard.next;
     if (wagonsIn(yard, siding) >= PLACES) {
-      return { yard, happenings: [...happenings, { kind: 'full', siding }] };
+      return { yard, happened: [...happened, { happening: { kind: 'full', siding }, yard }] };
     }
     const arrival = arrive(yard, random, arrivals < LONGEST_EVEN_CHAIN);
     yard = arrival.yard;
-    happenings.push(...arrival.happenings);
+    happened.push(...arrival.happened);
   }
-  return { yard, happenings };
+  return { yard, happened };
 }
 
 function arrive(yard: Yard, random: Random, mayRepeatColour: boolean): Turn {
@@ -115,29 +117,26 @@ function arrive(yard: Yard, random: Random, mayRepeatColour: boolean): Turn {
   const sidings = yard.sidings.map((wagons, index) =>
     index === siding ? [...wagons, colour] : wagons,
   );
-  const after = sendTrain({ ...yard, sidings }, siding);
+  const arrived = turn({ ...yard, sidings }, { kind: 'arrived', siding, colour });
+  const after = sendTrain(arrived, siding);
   const next = announcement(after.yard.sidings, after.yard.trains, random, mayRepeatColour);
-  return {
-    yard: { ...after.yard, next },
-    happenings: [
-      { kind: 'arrived', siding, colour },
-      ...after.happenings,
-      { kind: 'announced', siding: next.siding, colour: next.colour },
-    ],
-  };
+  return then(
+    after,
+    { ...after.yard, next },
+    { kind: 'announced', siding: next.siding, colour: next.colour },
+  );
 }
 
-function sendTrain(yard: Yard, siding: number): Turn {
+function sendTrain(before: Turn, siding: number): Turn {
+  const { yard } = before;
   const wagons = yard.sidings[siding] ?? [];
   const colour = wagons.at(-1);
-  if (colour === undefined || groupAtOpenEnd(wagons) < TRAIN_LENGTH) return quiet(yard);
+  if (colour === undefined || groupAtOpenEnd(wagons) < TRAIN_LENGTH) return before;
   const sidings = yard.sidings.map((each, index) =>
     index === siding ? each.slice(0, -TRAIN_LENGTH) : each,
   );
-  return {
-    yard: { ...yard, sidings, trains: yard.trains + 1 },
-    happenings: [{ kind: 'trainLeft', siding, colour }],
-  };
+  const after = { ...yard, sidings, trains: yard.trains + 1 };
+  return then(before, after, { kind: 'trainLeft', siding, colour });
 }
 
 function announcement(
@@ -178,7 +177,15 @@ function coloursAfter(trains: number): readonly Colour[] {
 }
 
 function quiet(yard: Yard): Turn {
-  return { yard, happenings: [] };
+  return { yard, happened: [] };
+}
+
+function turn(yard: Yard, happening: Happening): Turn {
+  return then(quiet(yard), yard, happening);
+}
+
+function then({ happened }: Turn, yard: Yard, happening: Happening): Turn {
+  return { yard, happened: [...happened, { happening, yard }] };
 }
 
 function drawn<T>(items: readonly T[], random: Random): T {
