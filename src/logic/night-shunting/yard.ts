@@ -163,7 +163,7 @@ function isAnyMovePossible(yard: Yard): boolean {
   return indexes.some((from) => indexes.some((to) => wagonsThatFit(yard, from, to) > 0));
 }
 
-function groupAtOpenEnd(siding: Siding): number {
+export function groupAtOpenEnd(siding: Siding): number {
   let count = 0;
   while (count < siding.length && siding.at(-1 - count) === siding.at(-1)) count += 1;
   return count;
