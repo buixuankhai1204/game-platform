@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { isOpen, type Lantern } from '../../../src/logic/lantern-moth/lantern';
 import {
   act,
+  chooseRing,
   createRound,
   FLIGHT_MS,
   FULL_CANDLE_MS,
@@ -91,6 +92,22 @@ describe('the candle', () => {
     expect(freed({ candleMs: 20_000, score: 1 }).candleMs).toBe(32_000);
     expect(freed({ candleMs: 20_000, score: 2 }).candleMs).toBe(31_000);
     expect(freed({ candleMs: 55_000 }).candleMs).toBe(FULL_CANDLE_MS);
+  });
+});
+
+describe('choosing a ring', () => {
+  it('goes one ring outwards or inwards, and stays at the last one', () => {
+    const outermost = playing();
+    const innermost = chooseRing(outermost, -1);
+    expect(innermost).toEqual({ ...outermost, chosen: 0 });
+    expect(chooseRing(innermost, -1)).toEqual(innermost);
+    expect(chooseRing(innermost, 1)).toEqual(outermost);
+    expect(chooseRing(outermost, 1)).toEqual(outermost);
+  });
+
+  it('is left alone while no ring can be turned', () => {
+    for (const round of [createRound(MIDDLE), pause(playing()), freed(), later(playing(), 60_000)])
+      expect(chooseRing(round, -1)).toEqual(round);
   });
 });
 

@@ -1,7 +1,13 @@
 import { Core, GameObjects, Input, Scale, Scene, Scenes, Sound, type Types } from 'phaser';
-import { dragged, MOTH_RADIUS, ringAt } from '../../../logic/lantern-moth/dragging';
+import {
+  dragged,
+  MOTH_RADIUS,
+  notchesWhileHeld,
+  ringAt,
+} from '../../../logic/lantern-moth/dragging';
 import {
   act,
+  chooseRing,
   createRound,
   pause,
   resume,
@@ -29,11 +35,17 @@ interface Drag {
   readonly restAngle: number;
 }
 
+interface HeldKey {
+  readonly direction: 1 | -1;
+  readonly heldMs: number;
+}
+
 export class PlayScene extends Scene {
   private best = 0;
   private actedThisFrame = false;
   private round!: Round;
   private drag: Drag | null = null;
+  private heldKey: HeldKey | null = null;
   private view!: LanternView;
   private headline!: GameObjects.Text;
   private message!: GameObjects.Text;
@@ -49,6 +61,7 @@ export class PlayScene extends Scene {
     this.actedThisFrame = false;
     this.round = createRound(Math.random);
     this.drag = null;
+    this.heldKey = null;
     this.view = createLanternView(this);
     this.headline = this.addText(180, 112);
     this.message = this.addText(MESSAGE_Y, 44).setLineSpacing(16);
@@ -64,6 +77,7 @@ export class PlayScene extends Scene {
   update(_time: number, elapsedMs: number) {
     this.actedThisFrame = false;
     this.become(step(this.round, elapsedMs, Math.random));
+    this.turnOn(elapsedMs);
   }
 
   private addText(y: number, fontSize: number) {
@@ -89,10 +103,35 @@ export class PlayScene extends Scene {
     const oncePerPress = (then: () => void) => (event: KeyboardEvent) => {
       if (!event.repeat) then();
     };
-    const { KEY_DOWN } = Input.Keyboard.Events;
-    this.input.keyboard?.addCapture('SPACE');
+    const { KEY_DOWN, KEY_UP, ANY_KEY_DOWN } = Input.Keyboard.Events;
+    this.input.keyboard?.addCapture('SPACE,UP,DOWN,LEFT,RIGHT');
     this.input.keyboard?.on(`${KEY_DOWN}SPACE`, oncePerPress(actNow));
     this.input.keyboard?.on(`${KEY_DOWN}P`, oncePerPress(togglePause));
+    for (const [key, outwards] of [
+      ['UP', 1],
+      ['DOWN', -1],
+    ] as const) {
+      const choose = oncePerPress(() => {
+        if (!this.drag) this.become(chooseRing(this.round, outwards));
+      });
+      this.input.keyboard?.on(`${KEY_DOWN}${key}`, choose);
+    }
+    for (const [key, direction] of [
+      ['LEFT', -1],
+      ['RIGHT', 1],
+    ] as const) {
+      const turn = oncePerPress(() => this.pressTurn(direction));
+      this.input.keyboard?.on(`${KEY_DOWN}${key}`, turn);
+      this.input.keyboard?.on(`${KEY_UP}${key}`, () => {
+        if (this.heldKey?.direction === direction) this.heldKey = null;
+      });
+    }
+    const forgetKey = () => {
+      this.heldKey = null;
+    };
+    this.input.keyboard?.on(ANY_KEY_DOWN, (event: KeyboardEvent) => {
+      if (event.metaKey) forgetKey();
+    });
     this.input.on(Input.Events.POINTER_DOWN, (pointer: Input.Pointer) => {
       if (this.round.phase === 'playing') this.grab(pointer);
       else actNow();
@@ -121,10 +160,27 @@ export class PlayScene extends Scene {
     centre();
     this.scale.on(Scale.Events.RESIZE, centre);
     this.game.events.on(Core.Events.HIDDEN, pauseNow);
+    this.game.events.on(Core.Events.BLUR, forgetKey);
     this.events.once(Scenes.Events.SHUTDOWN, () => {
       this.scale.off(Scale.Events.RESIZE, centre);
       this.game.events.off(Core.Events.HIDDEN, pauseNow);
+      this.game.events.off(Core.Events.BLUR, forgetKey);
     });
+  }
+
+  private pressTurn(direction: 1 | -1) {
+    if (this.drag) return;
+    this.heldKey = { direction, heldMs: 0 };
+    this.become(turnRing(this.round, this.round.chosen, direction));
+  }
+
+  private turnOn(elapsedMs: number) {
+    if (!this.heldKey) return;
+    const { direction, heldMs } = this.heldKey;
+    const heldNow = heldMs + elapsedMs;
+    this.heldKey = { direction, heldMs: heldNow };
+    const notches = notchesWhileHeld(heldNow) - notchesWhileHeld(heldMs);
+    if (notches > 0) this.become(turnRing(this.round, this.round.chosen, notches * direction));
   }
 
   private grab(pointer: Input.Pointer) {
@@ -133,6 +189,7 @@ export class PlayScene extends Scene {
     const ring = ringAt(distance, this.round.lantern.rings.length);
     if (ring === null) return;
     this.drag = { pointer, ring, angle, restAngle: 0 };
+    this.heldKey = null;
     this.become(turnRing(this.round, ring, 0));
   }
 
@@ -157,7 +214,10 @@ export class PlayScene extends Scene {
   private become(next: Round) {
     const before = this.round;
     this.round = next;
-    if (next.phase !== 'playing' || next.flightMs > 0) this.drag = null;
+    if (next.phase !== 'playing' || next.flightMs > 0) {
+      this.drag = null;
+      this.heldKey = null;
+    }
     if (next.score > before.score) this.playSound(POINT_SOUND);
     if (next.phase === 'over' && before.phase !== 'over') {
       this.playSound(END_SOUND);

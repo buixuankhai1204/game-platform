@@ -41,6 +41,12 @@ export function act(round: Round, random: () => number): Round {
   }
 }
 
+export function chooseRing(round: Round, outwards: 1 | -1): Round {
+  if (round.phase !== 'playing' || round.flightMs > 0) return round;
+  const outermost = round.lantern.rings.length - 1;
+  return { ...round, chosen: Math.min(outermost, Math.max(0, round.chosen + outwards)) };
+}
+
 export function turnRing(round: Round, ring: number, notches: number): Round {
   if (round.phase !== 'playing' || round.flightMs > 0) return round;
   const turned = { ...round, chosen: ring, lantern: turn(round.lantern, ring, notches) };

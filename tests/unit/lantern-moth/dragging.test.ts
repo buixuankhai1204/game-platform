@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dragged, ringAt } from '../../../src/logic/lantern-moth/dragging';
+import { dragged, notchesWhileHeld, ringAt } from '../../../src/logic/lantern-moth/dragging';
 
 const DEGREE = Math.PI / 180;
 
@@ -28,11 +28,14 @@ describe('which ring is held', () => {
 });
 
 describe('how far a ring is dragged', () => {
-  it('turns by whole notches and keeps the rest for the next move', () => {
-    expect(sum(notchesAlong([90, 104]))).toBe(0);
-    expect(sum(notchesAlong([90, 104, 106]))).toBe(1);
-    expect(sum(notchesAlong([90, 136]))).toBe(3);
-    expect(sum(notchesAlong([90, 76, 74]))).toBe(-1);
+  it('turns once a notch is more than half done, and keeps the rest for the next move', () => {
+    expect(notchesAlong([90, 97, 100, 113, 115])).toEqual([0, 1, 0, 1]);
+    expect(notchesAlong([90, 83, 80, 67, 65])).toEqual([0, -1, 0, -1]);
+    expect(notchesAlong([90, 136])).toEqual([3]);
+  });
+
+  it('does not flicker when the finger trembles where a notch turned', () => {
+    expect(notchesAlong([90, 100, 98, 100, 98, 95])).toEqual([1, 0, 0, 0, -1]);
   });
 
   it('turns by one over the top and back, not by 23', () => {
@@ -47,5 +50,18 @@ describe('how far a ring is dragged', () => {
     const once = Array.from({ length: 122 }, (_, i) => (i * 3) % 360);
     expect(sum(notchesAlong(once))).toBe(24);
     expect(sum(notchesAlong(once.reverse()))).toBe(-24);
+  });
+});
+
+describe('how far a held key turns after its first notch', () => {
+  it('waits 300 ms and then turns every 90 ms', () => {
+    expect([0, 299, 300, 389, 390, 480].map(notchesWhileHeld)).toEqual([0, 0, 1, 1, 2, 3]);
+  });
+
+  it('turns as far in many steps as in one', () => {
+    const steps = Array.from({ length: 125 }, (_, i) => i * 8);
+    const further = steps.map((ms) => notchesWhileHeld(ms + 8) - notchesWhileHeld(ms));
+    expect(sum(further)).toBe(notchesWhileHeld(1000));
+    expect(Math.max(...further)).toBe(1);
   });
 });
