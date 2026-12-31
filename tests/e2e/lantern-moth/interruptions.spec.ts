@@ -124,6 +124,7 @@ test('a second finger and the arrow keys leave a drag alone', async ({ page }) =
   const secondLater = { ...(await pointOn(page, 100, 9)), id: 1 };
   await setFingers('touchStart', [first, second]);
   await setFingers('touchMove', [first, secondLater]);
+  await page.keyboard.up('ArrowRight');
   for (const key of ['ArrowDown', 'ArrowRight']) await page.keyboard.press(key);
   expect(await state(page)).toMatchObject({ held: 1, chosen: 1, lantern });
 
