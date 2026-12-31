@@ -35,8 +35,12 @@ export function act(round: Round, random: () => number): Round {
   }
 }
 
+export function takesPicks({ phase, waveMs }: Round): boolean {
+  return phase === 'playing' && waveMs === 0;
+}
+
 export function pickThing(round: Round, id: number, random: () => number): Turn {
-  if (round.phase !== 'playing' || round.waveMs > 0) return { round, happened: [] };
+  if (!takesPicks(round)) return { round, happened: [] };
   const { beach, happened } = pick(round.beach, id, random);
   const lost = happened.find(({ type }) => type === 'lost');
   if (lost) return { round: { ...round, phase: 'over', lost: id }, happened };
