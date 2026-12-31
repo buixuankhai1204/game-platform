@@ -2,7 +2,7 @@
 id: 157-lantern-moth
 title: Lantern Moth
 issue: 157
-status: running
+status: integrating
 merge_policy: human
 approved_by: buixuankhai1204
 approved_at: 2026-12-31T05:35:57Z
