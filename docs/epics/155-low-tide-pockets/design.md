@@ -143,7 +143,7 @@ a wave, and arrows do nothing on the ready, paused and over screens.
 type Kind = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
 interface Thing { id: number; kind: Kind; x: number; y: number }
 interface Jar { kind: Kind; held: number }
-interface Beach { pile: readonly Thing[]; jars: readonly Jar[]; pockets: readonly Kind[]; filled: number; picksLeft: number }
+interface Beach { pile: readonly Thing[]; jars: readonly Jar[]; pockets: readonly Kind[]; filled: number; picksLeft: number; nextId: number }
 ```
 
 The pile is in order, the topmost last. What happened is a list the scene moves and sounds by:

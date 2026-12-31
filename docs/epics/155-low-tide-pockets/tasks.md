@@ -104,3 +104,4 @@ All tasks add files only, all under `low-tide.html`, `src/games/low-tide/`, `src
 
 - 2026-12-31: four tasks in place of the three the brief estimates. The game is the same; the review of this spec found
   that three pull requests would each be well over 400 lines.
+- 2026-12-31: the sketch of `Beach` in `design.md` has `nextId`, which T1 needs so that no id is used twice.
