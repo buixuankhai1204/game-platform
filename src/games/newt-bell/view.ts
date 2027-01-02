@@ -207,8 +207,10 @@ export function createView(scene: Scene) {
       }
       pen.clear();
       drawBell();
-      drawCurrent(round);
-      drawBubbles();
+      if (round.phase !== 'over') {
+        drawCurrent(round);
+        drawBubbles();
+      }
       drawLeavingAir();
       drawBar();
       veil.setVisible(round.phase === 'paused');
@@ -250,9 +252,9 @@ export function createView(scene: Scene) {
 function addShore(scene: Scene) {
   const garden = scene.add.rectangle(0, 0, FAR, FAR, GARDEN_COLOUR).setOrigin(0.5, 1);
   const grass = scene.add.rectangle(0, 0, FAR, 14, GRASS_COLOUR).setOrigin(0.5, 1);
-  const post = scene.add.rectangle(290, 0, 10, 190, BRASS_COLOUR).setOrigin(0.5, 1);
-  const glow = scene.add.circle(290, -200, 70, LAMP_COLOUR, 0.25);
-  const lamp = scene.add.circle(290, -200, 26, LAMP_COLOUR);
+  const post = scene.add.rectangle(-290, 0, 10, 190, BRASS_COLOUR).setOrigin(0.5, 1);
+  const glow = scene.add.circle(-290, -200, 70, LAMP_COLOUR, 0.25);
+  const lamp = scene.add.circle(-290, -200, 26, LAMP_COLOUR);
   return scene.add.container(WIDTH / 2, 0, [garden, grass, post, glow, lamp]);
 }
 
