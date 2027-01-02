@@ -1,5 +1,5 @@
 import type { GameObjects, Scene } from 'phaser';
-import type { Pattern, Piece, Place } from '../../logic/winter-patches/pieces';
+import { sizeOf, type Pattern, type Piece, type Place } from '../../logic/winter-patches/pieces';
 import { SIDE, type Line } from '../../logic/winter-patches/quilt';
 import type { Marks, Phase, Round } from '../../logic/winter-patches/round';
 import type { OfferIndex } from '../../logic/winter-patches/turn';
@@ -15,8 +15,16 @@ const OFFERS = { y: 970, height: 220, square: 40 };
 const LAST_OFFERS = { y: 824, height: 100, square: 20 };
 const ABOVE_FINGER = 110;
 const PLATE = { width: 600, height: 300 };
+const PLATE_TOP = QUILT.y + (QUILT.size - PLATE.height) / 2;
+export const PLATE_BOX: Box = {
+  left: (WIDTH - PLATE.width) / 2,
+  right: (WIDTH + PLATE.width) / 2,
+  top: PLATE_TOP,
+  bottom: PLATE_TOP + PLATE.height,
+};
 const DIMMED = 0.35;
 const LAST_OFFERS_DIMMED = 0.6;
+const MISFIT = 0.55;
 
 const LINEN = 0x4a4438;
 const SEAM = 0x6d6554;
@@ -59,6 +67,11 @@ export function heldAbove(finger: Place, offer: OfferIndex, piece: Piece): Held 
     y: finger.y - ABOVE_FINGER - down * SQUARE,
   };
   return { offer, corner };
+}
+
+export function standingOnQuilt({ chosen, mark }: Round): Held {
+  const { left, top } = squareBox(mark);
+  return { offer: chosen, corner: { x: left, y: top } };
 }
 
 export function inSquares({ x, y }: Place): Place {
@@ -112,7 +125,9 @@ export function createView(scene: Scene): View {
       );
       for (const offer of heldLast) {
         const { pattern } = table.offers[offer];
-        for (const box of pieceBoxes(round, offer, held)) drawCloth(pieces, box, pattern);
+        const isMisfit = round.markShown && offer === held?.offer && !marks;
+        for (const box of pieceBoxes(round, offer, held))
+          drawCloth(pieces, box, pattern, isMisfit ? MISFIT : 1);
       }
       for (const square of marks?.squares ?? []) drawMark(pieces, squareBox(square));
       for (const line of marks?.lines ?? []) drawFinishing(pieces, line);
@@ -126,13 +141,6 @@ function boxOf(left: number, top: number, size: number): Box {
 
 function contains({ left, right, top, bottom }: Box, x: number, y: number): boolean {
   return x >= left && x < right && y >= top && y < bottom;
-}
-
-function sizeOf({ cells }: Piece) {
-  return {
-    across: Math.max(...cells.map(({ x }) => x)) + 1,
-    down: Math.max(...cells.map(({ y }) => y)) + 1,
-  };
 }
 
 function offersIn(phase: Phase) {
@@ -154,12 +162,17 @@ function drawEmpty(pen: GameObjects.Graphics, { left, top }: Box) {
   pen.lineStyle(2, SEAM).strokeRect(left, top, SQUARE, SQUARE);
 }
 
-function drawCloth(pen: GameObjects.Graphics, { left, right, top }: Box, pattern: Pattern) {
+function drawCloth(
+  pen: GameObjects.Graphics,
+  { left, right, top }: Box,
+  pattern: Pattern,
+  alpha = 1,
+) {
   const { cloth, stitch } = CLOTHS[pattern];
   const size = right - left;
   const at = (share: number) => share * size;
-  pen.fillStyle(cloth).fillRect(left + 1, top + 1, size - 2, size - 2);
-  pen.fillStyle(stitch).lineStyle(at(0.07), stitch);
+  pen.fillStyle(cloth, alpha).fillRect(left + 1, top + 1, size - 2, size - 2);
+  pen.fillStyle(stitch, alpha).lineStyle(at(0.07), stitch, alpha);
   if (pattern === 0) {
     for (const x of [0.25, 0.5, 0.75])
       pen.lineBetween(left + at(x), top + 1, left + at(x), top + size - 1);

@@ -2,9 +2,13 @@ import { Core, GameObjects, Input, Scale, Scene, Scenes, Sound, type Types } fro
 import { nearestPlace } from '../../../logic/winter-patches/quilt';
 import {
   act,
+  choose,
   createRound,
+  hideMark,
   lay,
+  layChosen,
   marksAt,
+  moveMark,
   pause,
   resume,
   step,
@@ -19,8 +23,10 @@ import {
   offerAt,
   offerBox,
   pieceBoxes,
+  PLATE_BOX,
   QUILT,
   squareBox,
+  standingOnQuilt,
   WIDTH,
   type Box,
   type Held,
@@ -33,6 +39,21 @@ const BEST_KEY = 'winter-patches-best';
 const FONT = { fontFamily: 'system-ui, sans-serif', color: '#f4f1e8', align: 'center' };
 const POINT_SOUND = { from: 660, to: 990, seconds: 0.12 };
 const END_SOUND = { from: 220, to: 90, seconds: 0.4 };
+
+const CHOOSING_KEYS = [
+  ['ONE', 0],
+  ['TWO', 1],
+  ['THREE', 2],
+  ['NUMPAD_ONE', 0],
+  ['NUMPAD_TWO', 1],
+  ['NUMPAD_THREE', 2],
+] as const;
+const MOVING_KEYS = [
+  ['LEFT', { x: -1, y: 0 }],
+  ['RIGHT', { x: 1, y: 0 }],
+  ['UP', { x: 0, y: -1 }],
+  ['DOWN', { x: 0, y: 1 }],
+] as const;
 
 interface Drag extends Held {
   readonly pointer: Input.Pointer;
@@ -67,7 +88,7 @@ export class PlayScene extends Scene {
     this.pausedWords = this.addText(QUILT.y + QUILT.size / 2, 48).setLineSpacing(16);
     this.ending = this.addText(1127, 44).setLineSpacing(8);
     this.pauseButton = this.add
-      .text(WIDTH, 0, 'II', { ...FONT, fontSize: 60, fontStyle: 'bold', padding: { x: 60, y: 45 } })
+      .text(WIDTH, 0, 'II', { ...FONT, fontSize: 60, fontStyle: 'bold', padding: { x: 60, y: 40 } })
       .setOrigin(1, 0)
       .setInteractive();
     this.listen();
@@ -75,7 +96,7 @@ export class PlayScene extends Scene {
 
   update(_time: number, elapsedMs: number) {
     this.actedThisFrame = false;
-    this.become(step(this.round, elapsedMs));
+    this.round = step(this.round, elapsedMs);
   }
 
   private addText(y: number, fontSize: number) {
@@ -98,13 +119,33 @@ export class PlayScene extends Scene {
     const togglePause = oncePerFrame(() =>
       this.become(this.round.phase === 'paused' ? resume(this.round) : pause(this.round)),
     );
-    const oncePerPress = (then: () => void) => (event: KeyboardEvent) => {
-      if (!event.repeat) then();
+    const layNow = oncePerFrame(() => this.become(layChosen(this.round, Math.random).round));
+    const onPress = (key: string, then: () => void) =>
+      this.input.keyboard?.on(
+        `${Input.Keyboard.Events.KEY_DOWN}${key}`,
+        ({ repeat, metaKey, ctrlKey, altKey }: KeyboardEvent) => {
+          if (!repeat && !metaKey && !ctrlKey && !altKey) then();
+        },
+      );
+    const unlessDragging = (then: () => void) => () => {
+      if (!this.drag) then();
     };
-    const { KEY_DOWN } = Input.Keyboard.Events;
-    this.input.keyboard?.addCapture('SPACE');
-    this.input.keyboard?.on(`${KEY_DOWN}SPACE`, oncePerPress(actNow));
-    this.input.keyboard?.on(`${KEY_DOWN}P`, oncePerPress(togglePause));
+    this.input.keyboard?.addCapture('SPACE,LEFT,RIGHT,UP,DOWN');
+    onPress('P', togglePause);
+    onPress(
+      'SPACE',
+      unlessDragging(() => (this.round.phase === 'playing' ? layNow() : actNow())),
+    );
+    for (const [key, offer] of CHOOSING_KEYS)
+      onPress(
+        key,
+        unlessDragging(() => this.become(choose(this.round, offer))),
+      );
+    for (const [key, by] of MOVING_KEYS)
+      onPress(
+        key,
+        unlessDragging(() => this.become(moveMark(this.round, by))),
+      );
     this.input.on(Input.Events.POINTER_DOWN, (pointer: Input.Pointer) => {
       if (this.round.phase !== 'playing') actNow();
       else if (pointer.leftButtonDown()) this.take(pointer);
@@ -142,7 +183,9 @@ export class PlayScene extends Scene {
   private take(pointer: Input.Pointer) {
     if (this.drag || this.actedThisFrame) return;
     const offer = offerAt(this.cameras.main.getWorldPoint(pointer.x, pointer.y));
-    if (offer !== null) this.hold(pointer, offer);
+    if (offer === null) return;
+    this.become(hideMark(this.round));
+    this.hold(pointer, offer);
   }
 
   private hold(pointer: Input.Pointer, offer: OfferIndex) {
@@ -170,7 +213,7 @@ export class PlayScene extends Scene {
       writeBest(this.best);
     }
     if (next.phase === 'ready' && before.phase === 'over') this.scene.restart();
-    if (next.phase !== before.phase || next.table !== before.table) this.show();
+    this.show();
   }
 
   private show() {
@@ -193,14 +236,20 @@ export class PlayScene extends Scene {
       ),
     );
     this.pauseButton.setVisible(phase === 'playing');
-    this.view.draw(this.round, this.drag, this.marks());
+    this.view.draw(this.round, this.held(), this.marks());
     if (import.meta.env.MODE !== 'production') this.publish();
   }
 
+  private held(): Held | null {
+    if (this.drag) return this.drag;
+    const { markShown, phase } = this.round;
+    return markShown && phase !== 'over' ? standingOnQuilt(this.round) : null;
+  }
+
   private marks() {
-    if (!this.drag) return null;
-    const at = nearestPlace(inSquares(this.drag.corner));
-    return marksAt(this.round.table, this.drag.offer, at);
+    const held = this.held();
+    if (!held) return null;
+    return marksAt(this.round.table, held.offer, nearestPlace(inSquares(held.corner)));
   }
 
   private publish() {
@@ -217,7 +266,7 @@ export class PlayScene extends Scene {
       .filter((child) => child instanceof GameObjects.Text)
       .filter((text) => text.visible && text.text !== '')
       .map((text) => ({ text: text.text, ...onScreen(text.getBounds()) }));
-    const { phase, table } = this.round;
+    const { phase, table, chosen, mark, markShown } = this.round;
     const isLaidOut = phase !== 'ready';
     const marks = this.marks();
     document.body.dataset.state = JSON.stringify({
@@ -225,6 +274,7 @@ export class PlayScene extends Scene {
       best: this.best,
       table,
       held: this.drag?.offer ?? null,
+      chosen: markShown ? { offer: chosen, at: mark } : null,
       squares: isLaidOut
         ? table.quilt.map((row, down) =>
             row.map((_, across) => onScreen(squareBox({ x: across, y: down }))),
@@ -235,7 +285,7 @@ export class PlayScene extends Scene {
             const offer = index as OfferIndex;
             return {
               ...onScreen(offerBox(offer, phase)),
-              cells: pieceBoxes(this.round, offer, this.drag).map(onScreen),
+              cells: pieceBoxes(this.round, offer, this.held()).map(onScreen),
             };
           })
         : [],
@@ -244,6 +294,7 @@ export class PlayScene extends Scene {
         ...marks,
         places: marks.squares.map((square) => onScreen(squareBox(square))),
       },
+      plate: phase === 'paused' ? onScreen(PLATE_BOX) : null,
       texts,
     });
   }

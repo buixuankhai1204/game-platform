@@ -1,5 +1,4 @@
 import { expect, test } from '@playwright/test';
-import type { Box } from '../../../src/games/winter-patches/view';
 import { watchForProblems, writeInWideLetters } from '../support';
 import {
   careful,
@@ -8,6 +7,7 @@ import {
   dragTo,
   expectOnScreen,
   fingerFor,
+  isClear,
   layAt,
   middleOf,
   movesIn,
@@ -19,6 +19,7 @@ import {
   PIECE_ABOVE_FINGER,
   playUntil,
   sewnBy,
+  shownIn,
   sorting,
   state,
   tap,
@@ -34,19 +35,6 @@ test.use({ viewport: PHONE, hasTouch: true });
 
 const covers = ({ table }: State, { offer, at }: Move, { x, y }: { x: number; y: number }) =>
   table.offers[offer].cells.some((cell) => at.x + cell.x === x && at.y + cell.y === y);
-
-const isClear = (one: Box, other: Box) =>
-  one.right <= other.left ||
-  other.right <= one.left ||
-  one.bottom <= other.top ||
-  other.bottom <= one.top;
-
-const shownIn = ({ squares, offers, sign, texts }: State) => [
-  ...squares.flat(),
-  ...offers.flatMap(({ cells, ...place }) => [place, ...cells]),
-  ...(sign ? [sign] : []),
-  ...texts,
-];
 
 test('a round is played to its end and started again by touch', async ({ page }) => {
   const problems = watchForProblems(page);
