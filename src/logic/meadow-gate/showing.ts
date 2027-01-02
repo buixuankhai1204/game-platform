@@ -49,7 +49,7 @@ export function show(
   let flying: Bee | null = sent;
   for (const event of happened) {
     if (event.what === 'row') {
-      meadow = { ...after, ...withRow(meadow, event.flowers), lost: null };
+      meadow = { ...after, ...withRow(meadow, event.flowers) };
       sights.push(atRest(meadow, flying));
       continue;
     }

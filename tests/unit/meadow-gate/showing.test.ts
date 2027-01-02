@@ -12,9 +12,9 @@ import {
 const bee = (id: number, kind: Kind, wants: number): Bee => ({ id, kind, wants });
 
 const meadow: Meadow = {
-  columns: [[0, 1, 2], [3], [], [], [], [], [], []],
+  columns: [[4], [0, 1, 2], [3], [], [], [], [], []],
   waiting: [bee(1, 1, 1), bee(2, 2, 3)],
-  rowsAhead: [[2, 5, 5, 5, 5, 5, 5, 5]],
+  rowsAhead: [[5, 5, 5, 2, 5, 5, 5, 5]],
   beesToRow: 1,
   home: 4,
   lost: null,
@@ -34,17 +34,17 @@ describe('showing what a bee did', () => {
   it('goes through flowers, flights home, places and the row in their order', () => {
     expect(showing.sights.map(spots)).toEqual([
       { 1: ['place', 0, 1], 2: ['place', 1, 3], 9: ['board', 1, 2] },
-      { 1: ['place', 0, 1], 2: ['place', 1, 3], 9: ['flower', 0, 1] },
-      { 1: ['flower', 0, 0], 2: ['place', 1, 3], 9: ['front', 0, 1] },
+      { 1: ['place', 0, 1], 2: ['place', 1, 3], 9: ['flower', 1, 1] },
+      { 1: ['flower', 1, 0], 2: ['place', 1, 3], 9: ['front', 0, 1] },
       { 1: ['away', 0, 0], 2: ['place', 0, 3], 9: ['front', 0, 1] },
-      { 2: ['flower', 0, 2], 9: ['front', 0, 1] },
+      { 2: ['flower', 1, 2], 9: ['front', 0, 1] },
       { 2: ['place', 0, 2], 9: ['place', 1, 1] },
       { 2: ['place', 0, 2], 9: ['place', 1, 1] },
-      { 2: ['flower', 0, 1], 9: ['place', 1, 1] },
+      { 2: ['flower', 3, 1], 9: ['place', 1, 1] },
       { 2: ['place', 0, 1], 9: ['place', 1, 1] },
     ]);
     const flowers = showing.sights.map((sight) => sight.meadow.columns.flat().length);
-    expect(flowers).toEqual([4, 3, 2, 2, 1, 1, 9, 8, 8]);
+    expect(flowers).toEqual([5, 4, 3, 3, 2, 2, 10, 9, 9]);
     expect(showing.sights.map((sight) => sight.meadow.home)).toEqual([4, 4, 4, 5, 5, 5, 5, 5, 5]);
   });
 
