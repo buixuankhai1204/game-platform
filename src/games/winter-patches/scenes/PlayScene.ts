@@ -12,9 +12,11 @@ import {
   pause,
   resume,
   step,
+  type Laid,
   type Round,
 } from '../../../logic/winter-patches/round';
 import type { OfferIndex } from '../../../logic/winter-patches/turn';
+import type { Box } from '../cloth';
 import {
   createView,
   heldAbove,
@@ -28,15 +30,16 @@ import {
   squareBox,
   standingOnQuilt,
   WIDTH,
-  type Box,
   type Held,
   type View,
 } from '../view';
 
 const HOW_TO_PLAY =
   'Drag patches onto the quilt to finish full rows and columns, or choose with 1 to 3, move with the arrow keys and lay with Space';
+const ABOUT_KNOTS =
+  'Knots tie themselves where the loops count down; a row of one cloth loosens those beside it';
 const BEST_KEY = 'winter-patches-best';
-const FONT = { fontFamily: 'system-ui, sans-serif', color: '#f4f1e8', align: 'center' };
+const FONT = { fontFamily: 'system-ui, sans-serif', color: '#fbf3e0', align: 'center' };
 const POINT_SOUND = { from: 660, to: 990, seconds: 0.12 };
 const END_SOUND = { from: 220, to: 90, seconds: 0.4 };
 
@@ -82,8 +85,8 @@ export class PlayScene extends Scene {
     this.round = createRound(Math.random);
     this.drag = null;
     this.view = createView(this);
-    this.title = this.addText(250, 96);
-    this.intro = this.addText(710, 40).setLineSpacing(12);
+    this.title = this.addText(140, 84);
+    this.intro = this.addText(620, 36).setLineSpacing(6);
     this.score = this.addText(95, 80);
     this.pausedWords = this.addText(QUILT.y + QUILT.size / 2, 48).setLineSpacing(16);
     this.ending = this.addText(1127, 44).setLineSpacing(8);
@@ -97,6 +100,7 @@ export class PlayScene extends Scene {
   update(_time: number, elapsedMs: number) {
     this.actedThisFrame = false;
     this.round = step(this.round, elapsedMs);
+    if (this.view.step(elapsedMs) && import.meta.env.MODE !== 'production') this.publishDrawn();
   }
 
   private addText(y: number, fontSize: number) {
@@ -119,7 +123,7 @@ export class PlayScene extends Scene {
     const togglePause = oncePerFrame(() =>
       this.become(this.round.phase === 'paused' ? resume(this.round) : pause(this.round)),
     );
-    const layNow = oncePerFrame(() => this.become(layChosen(this.round, Math.random).round));
+    const layNow = oncePerFrame(() => this.settle(layChosen(this.round, Math.random), null));
     const onPress = (key: string, then: () => void) =>
       this.input.keyboard?.on(
         `${Input.Keyboard.Events.KEY_DOWN}${key}`,
@@ -194,11 +198,16 @@ export class PlayScene extends Scene {
     this.show();
   }
 
-  private letGo({ pointer, offer, corner }: Drag) {
+  private letGo(drag: Drag) {
     this.drag = null;
-    const at = nearestPlace(inSquares(corner));
-    if (!pointer.wasCanceled) this.become(lay(this.round, offer, at, Math.random).round);
+    const at = nearestPlace(inSquares(drag.corner));
+    if (!drag.pointer.wasCanceled) this.settle(lay(this.round, drag.offer, at, Math.random), drag);
     this.show();
+  }
+
+  private settle(laid: Laid, from: Held | null) {
+    this.view.follow(this.round, laid, from);
+    this.become(laid.round);
   }
 
   private become(next: Round) {
@@ -224,7 +233,7 @@ export class PlayScene extends Scene {
     this.intro.setText(
       wordsIn(
         'ready',
-        `${HOW_TO_PLAY}\n\nTap or press Space to start\nPress P or tap II to pause\n${best}`,
+        `${HOW_TO_PLAY}\n\n${ABOUT_KNOTS}\n\nTap or press Space to start\nPress P or tap II to pause\n${best}`,
       ),
     );
     this.score.setText(phase === 'playing' || phase === 'paused' ? `${table.score}` : '');
@@ -252,15 +261,29 @@ export class PlayScene extends Scene {
     return marksAt(this.round.table, held.offer, nearestPlace(inSquares(held.corner)));
   }
 
-  private publish() {
+  private onScreen({ left, right, top, bottom }: Box): Box {
     const { scrollX: x, scrollY: y } = this.cameras.main;
     const { width, height } = this.scale;
-    const onScreen = ({ left, right, top, bottom }: Box) => ({
+    return {
       left: (left - x) / width,
       right: (right - x) / width,
       top: (top - y) / height,
       bottom: (bottom - y) / height,
-    });
+    };
+  }
+
+  private publishDrawn() {
+    const { picture, strips, offers, held, ...rest } = this.view.drawn();
+    const boxes = Object.entries({ picture, strips, offers, held }).map(([name, box]) => [
+      name,
+      box && this.onScreen(box),
+    ]);
+    document.body.dataset.drawn = JSON.stringify({ ...Object.fromEntries(boxes), ...rest });
+  }
+
+  private publish() {
+    this.publishDrawn();
+    const onScreen = (box: Box) => this.onScreen(box);
     const texts = this.children
       .getAll()
       .filter((child) => child instanceof GameObjects.Text)

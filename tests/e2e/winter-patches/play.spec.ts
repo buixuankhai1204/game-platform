@@ -38,7 +38,7 @@ const covers = ({ table }: State, { offer, at }: Move, { x, y }: { x: number; y:
 
 test('a round is played to its end and started again by touch', async ({ page }) => {
   const problems = watchForProblems(page);
-  await open(page, 7);
+  await open(page);
   expect(await words(page)).toContain('Patches for a Long Winter');
   expect(await words(page)).toMatch(
     /Drag patches .* Space to start\nPress P or tap II .*\nBest 0/s,
@@ -283,7 +283,7 @@ test('the sign counts down, moves when it is covered and becomes a knot', async 
 });
 
 test('a row of one pattern loosens the knot beside it', async ({ page }) => {
-  await open(page, 11);
+  await open(page, 5);
   await tap(page);
   const finger = await createFinger(page);
   const loosening = (now: State) => sewnBy(now, sorting(now)).loosened;

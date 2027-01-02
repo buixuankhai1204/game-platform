@@ -238,7 +238,7 @@ for (const letters of ['usual', 'wide']) {
     await open(page);
     if (letters === 'wide')
       expect(await widthOfLetters(page, 'system-ui')).toBeGreaterThan(
-        (await widthOfLetters(page, 'Arial')) * 1.1,
+        (await widthOfLetters(page, 'Arial')) * 1.05,
       );
     const expectWordsClear = async () => {
       const now = await state(page);

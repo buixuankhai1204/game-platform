@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test';
-import type { Box } from '../../../src/games/winter-patches/view';
+import { evidence } from '../support';
+import type { Box } from '../../../src/games/winter-patches/cloth';
 import { fits, sew, SIDE, type Square } from '../../../src/logic/winter-patches/quilt';
 import type { Place } from '../../../src/logic/winter-patches/pieces';
 import { marksAt, type Marks, type Phase } from '../../../src/logic/winter-patches/round';
@@ -40,14 +41,18 @@ export const words = async (page: Page) =>
   (await state(page)).texts.map(({ text }) => text).join('\n');
 export const nextFrame = (page: Page) => page.clock.runFor(48);
 
-export async function open(page: Page, seed = 7) {
-  if (!process.env.EVIDENCE_DIR) {
-    await page.addInitScript(() => {
-      for (const { prototype } of [WebGLRenderingContext, WebGL2RenderingContext]) {
-        prototype.drawArrays = prototype.drawElements = () => {};
-      }
-    });
-  }
+export async function open(page: Page, seed = 9) {
+  await page.addInitScript(() => {
+    const whenAsked = <Draw extends (...how: never[]) => void>(draw: Draw) =>
+      new Proxy(draw, {
+        apply: (drawNow, gl, how) =>
+          document.body.dataset.draws ? Reflect.apply(drawNow, gl, how) : undefined,
+      });
+    for (const { prototype } of [WebGLRenderingContext, WebGL2RenderingContext]) {
+      prototype.drawArrays = whenAsked(prototype.drawArrays);
+      prototype.drawElements = whenAsked(prototype.drawElements);
+    }
+  });
   await page.addInitScript((first) => {
     let last = first;
     Math.random = () => (last = (last * 48271) % 2147483647) / 2147483647;
@@ -56,6 +61,14 @@ export async function open(page: Page, seed = 7) {
   await page.goto('/winter-patches.html');
   await expect.poll(() => phase(page)).toBe('ready');
   await page.clock.pauseAt(Date.now() + 60_000);
+}
+
+export async function picture(page: Page, name: string) {
+  if (!process.env.EVIDENCE_DIR) return;
+  await page.evaluate(() => (document.body.dataset.draws = 'yes'));
+  await nextFrame(page);
+  await evidence(page, name);
+  await page.evaluate(() => delete document.body.dataset.draws);
 }
 
 export async function tapAt(page: Page, { x, y }: Point) {
@@ -138,7 +151,7 @@ export function movesIn({ table }: State): Move[] {
   );
 }
 
-const marksOf = ({ table }: State, { offer, at }: Move) => marksAt(table, offer, at)!;
+export const marksOf = ({ table }: State, { offer, at }: Move) => marksAt(table, offer, at)!;
 
 export const sewnBy = (now: State, move: Move) =>
   sew(now.table.quilt, marksOf(now, move).squares, now.table.offers[move.offer].pattern);
