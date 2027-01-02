@@ -122,4 +122,5 @@ All tasks add files only, all under `before-noon.html`, `src/games/before-noon/`
   well over 400 lines. The game is the same. T4 may be larger than the others: that of the last batch's games had 1080 to
   1490 lines, and splitting it would need a fifth task.
 - 2027-01-02, T4: noon comes after 60 s, not 90, and with it every time in the table of the morning a third earlier: simulated
-  players lasted well over the aim. Old snow is drawn as a white heap, since a dark patch read as a hole.
+  players lasted well over the aim. Old snow is drawn as a white heap, since a dark patch read as a hole. The user
+  approved the white heap on 2027-01-02 (recorded on #192).
