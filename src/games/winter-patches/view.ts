@@ -1,7 +1,7 @@
 import type { GameObjects, Scene } from 'phaser';
 import type { Pattern, Piece, Place } from '../../logic/winter-patches/pieces';
 import { SIDE, type Line } from '../../logic/winter-patches/quilt';
-import type { Marks, Round } from '../../logic/winter-patches/round';
+import type { Marks, Phase, Round } from '../../logic/winter-patches/round';
 import type { OfferIndex } from '../../logic/winter-patches/turn';
 
 export const WIDTH = 750;
@@ -9,11 +9,14 @@ export const HEIGHT = 1334;
 
 export const SQUARE = 92;
 export const QUILT = { x: (WIDTH - SIDE * SQUARE) / 2, y: 160, size: SIDE * SQUARE };
-const OFFERS = { y: 970, size: 220, square: 40 };
-const OFFERS_LEFT = (WIDTH - 3 * OFFERS.size) / 2;
+const OFFER_WIDTH = 220;
+const OFFERS_LEFT = (WIDTH - 3 * OFFER_WIDTH) / 2;
+const OFFERS = { y: 970, height: 220, square: 40 };
+const LAST_OFFERS = { y: 824, height: 100, square: 20 };
 const ABOVE_FINGER = 110;
 const PLATE = { width: 600, height: 300 };
 const DIMMED = 0.35;
+const LAST_OFFERS_DIMMED = 0.6;
 
 const LINEN = 0x4a4438;
 const SEAM = 0x6d6554;
@@ -46,7 +49,7 @@ export interface View {
 const OFFER_INDICES: readonly OfferIndex[] = [0, 1, 2];
 
 export function offerAt({ x, y }: Place): OfferIndex | null {
-  return OFFER_INDICES.find((offer) => contains(offerBox(offer), x, y)) ?? null;
+  return OFFER_INDICES.find((offer) => contains(offerBox(offer, 'playing'), x, y)) ?? null;
 }
 
 export function heldAbove(finger: Place, offer: OfferIndex, piece: Piece): Held {
@@ -66,14 +69,17 @@ export function squareBox({ x, y }: Place): Box {
   return boxOf(QUILT.x + x * SQUARE, QUILT.y + y * SQUARE, SQUARE);
 }
 
-export function offerBox(offer: OfferIndex): Box {
-  return boxOf(OFFERS_LEFT + offer * OFFERS.size, OFFERS.y, OFFERS.size);
+export function offerBox(offer: OfferIndex, phase: Phase): Box {
+  const { y, height } = offersIn(phase);
+  const left = OFFERS_LEFT + offer * OFFER_WIDTH;
+  return { left, right: left + OFFER_WIDTH, top: y, bottom: y + height };
 }
 
-export function pieceBoxes(piece: Piece, offer: OfferIndex, held: Held | null): Box[] {
+export function pieceBoxes({ phase, table }: Round, offer: OfferIndex, held: Held | null): Box[] {
+  const piece = table.offers[offer];
   const isHeld = held?.offer === offer;
-  const square = isHeld ? SQUARE : OFFERS.square;
-  const corner = isHeld ? held.corner : cornerInOffer(piece, offer);
+  const square = isHeld ? SQUARE : offersIn(phase).square;
+  const corner = isHeld ? held.corner : cornerInOffer(piece, offer, phase);
   return piece.cells.map(({ x, y }) => boxOf(corner.x + x * square, corner.y + y * square, square));
 }
 
@@ -84,12 +90,14 @@ export function createView(scene: Scene): View {
     .rectangle(WIDTH / 2, QUILT.y + QUILT.size / 2, PLATE.width, PLATE.height, PLATE_COLOUR, 0.9)
     .setStrokeStyle(4, SEAM);
   return {
-    draw({ phase, table }, held, marks) {
+    draw(round, held, marks) {
+      const { phase, table } = round;
       quilt.clear();
       pieces.clear();
       plate.setVisible(phase === 'paused');
       if (phase === 'ready') return;
-      for (const layer of [quilt, pieces]) layer.setAlpha(phase === 'paused' ? DIMMED : 1);
+      quilt.setAlpha(phase === 'paused' ? DIMMED : 1);
+      pieces.setAlpha({ playing: 1, paused: DIMMED, over: LAST_OFFERS_DIMMED }[phase]);
       table.quilt.forEach((row, y) =>
         row.forEach((square, x) => {
           const box = squareBox({ x, y });
@@ -98,14 +106,13 @@ export function createView(scene: Scene): View {
           else if (square !== null) drawCloth(quilt, box, square);
         }),
       );
-      if (phase === 'over') return;
-      drawSign(quilt, squareBox(table.sign), table.piecesToKnot);
+      if (phase !== 'over') drawSign(quilt, squareBox(table.sign), table.piecesToKnot);
       const heldLast = [...OFFER_INDICES].sort(
         (one, other) => Number(one === held?.offer) - Number(other === held?.offer),
       );
       for (const offer of heldLast) {
-        const piece = table.offers[offer];
-        for (const box of pieceBoxes(piece, offer, held)) drawCloth(pieces, box, piece.pattern);
+        const { pattern } = table.offers[offer];
+        for (const box of pieceBoxes(round, offer, held)) drawCloth(pieces, box, pattern);
       }
       for (const square of marks?.squares ?? []) drawMark(pieces, squareBox(square));
       for (const line of marks?.lines ?? []) drawFinishing(pieces, line);
@@ -128,12 +135,17 @@ function sizeOf({ cells }: Piece) {
   };
 }
 
-function cornerInOffer(piece: Piece, offer: OfferIndex): Place {
+function offersIn(phase: Phase) {
+  return phase === 'over' ? LAST_OFFERS : OFFERS;
+}
+
+function cornerInOffer(piece: Piece, offer: OfferIndex, phase: Phase): Place {
   const { across, down } = sizeOf(piece);
-  const { left, top } = offerBox(offer);
+  const { left, right, top, bottom } = offerBox(offer, phase);
+  const { square } = offersIn(phase);
   return {
-    x: left + (OFFERS.size - across * OFFERS.square) / 2,
-    y: top + (OFFERS.size - down * OFFERS.square) / 2,
+    x: (left + right - across * square) / 2,
+    y: (top + bottom - down * square) / 2,
   };
 }
 

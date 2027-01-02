@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { watchForProblems } from '../support';
+import type { Box } from '../../../src/games/winter-patches/view';
+import { watchForProblems, writeInWideLetters } from '../support';
 import {
   careful,
   careless,
@@ -33,6 +34,12 @@ test.use({ viewport: PHONE, hasTouch: true });
 
 const covers = ({ table }: State, { offer, at }: Move, { x, y }: { x: number; y: number }) =>
   table.offers[offer].cells.some((cell) => at.x + cell.x === x && at.y + cell.y === y);
+
+const isClear = (one: Box, other: Box) =>
+  one.right <= other.left ||
+  other.right <= one.left ||
+  one.bottom <= other.top ||
+  other.bottom <= one.top;
 
 const shownIn = ({ squares, offers, sign, texts }: State) => [
   ...squares.flat(),
@@ -77,7 +84,7 @@ test('a round is played to its end and started again by touch', async ({ page })
   const { score } = over.table;
   expect(score).toBeGreaterThan(0);
   expect(movesIn(over)).toEqual([]);
-  expect(over).toMatchObject({ offers: [], sign: null, best: score });
+  expect(over).toMatchObject({ sign: null, best: score });
   expect(await words(page)).toContain(
     `No patch fits any more\nRows and columns ${score}\nBest ${score}`,
   );
@@ -92,6 +99,46 @@ test('a round is played to its end and started again by touch', async ({ page })
   const again = await layAt(page, finger, careless(await state(page)));
   expect(again).toMatchObject({ phase: 'playing', held: null, table: { laid: 1, score: 0 } });
   expect(problems).toEqual([]);
+});
+
+for (const letters of ['usual', 'wide']) {
+  test(`the three pieces that do not fit stay in sight at the end, in ${letters} letters`, async ({
+    page,
+  }) => {
+    if (letters === 'wide') await writeInWideLetters(page);
+    await open(page);
+    await tap(page);
+    const finger = await createFinger(page);
+    const over = await playUntil(page, finger, careless, ({ phase }) => phase === 'over');
+    expectOnScreen(shownIn(over));
+    const around = [...over.squares.flat(), ...over.texts];
+    expect(over.offers).toHaveLength(3);
+    over.offers.forEach(({ cells, ...place }, index) => {
+      const offered = over.table.offers[index]!.cells;
+      const first = middleOf(cells[0]!);
+      cells.map(middleOf).forEach((cell, nth) => {
+        expect(cell.x - first.x).toBeCloseTo(10 * (offered[nth]!.x - offered[0]!.x), 1);
+        expect(cell.y - first.y).toBeCloseTo(10 * (offered[nth]!.y - offered[0]!.y), 1);
+      });
+      expect(cells).toHaveLength(offered.length);
+      for (const box of [place, ...cells])
+        for (const other of around) expect(isClear(box, other)).toBe(true);
+    });
+    await finger.down(middleOf(over.offers[0]!));
+    expect(await state(page)).toMatchObject({ phase: 'over', held: null });
+  });
+}
+
+test('a round that is over is drawn once', async ({ page }) => {
+  await open(page);
+  await tap(page);
+  const finger = await createFinger(page);
+  await playUntil(page, finger, careless, ({ phase }) => phase === 'over');
+  await page.evaluate(() => delete document.body.dataset.state);
+  await page.clock.runFor(700);
+  expect(await state(page)).toEqual({});
+  await tap(page);
+  expect(await phase(page)).toBe('ready');
 });
 
 test('a dragged piece hangs above the finger, marks the nearest squares and is laid there', async ({

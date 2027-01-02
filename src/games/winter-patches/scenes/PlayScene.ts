@@ -65,7 +65,7 @@ export class PlayScene extends Scene {
     this.intro = this.addText(710, 40).setLineSpacing(12);
     this.score = this.addText(95, 80);
     this.pausedWords = this.addText(QUILT.y + QUILT.size / 2, 48).setLineSpacing(16);
-    this.ending = this.addText(1070, 48).setLineSpacing(16);
+    this.ending = this.addText(1127, 44).setLineSpacing(8);
     this.pauseButton = this.add
       .text(WIDTH, 0, 'II', { ...FONT, fontSize: 60, fontStyle: 'bold', padding: { x: 60, y: 45 } })
       .setOrigin(1, 0)
@@ -170,7 +170,7 @@ export class PlayScene extends Scene {
       writeBest(this.best);
     }
     if (next.phase === 'ready' && before.phase === 'over') this.scene.restart();
-    this.show();
+    if (next.phase !== before.phase || next.table !== before.table) this.show();
   }
 
   private show() {
@@ -219,7 +219,6 @@ export class PlayScene extends Scene {
       .map((text) => ({ text: text.text, ...onScreen(text.getBounds()) }));
     const { phase, table } = this.round;
     const isLaidOut = phase !== 'ready';
-    const isOffering = isLaidOut && phase !== 'over';
     const marks = this.marks();
     document.body.dataset.state = JSON.stringify({
       phase,
@@ -231,16 +230,16 @@ export class PlayScene extends Scene {
             row.map((_, across) => onScreen(squareBox({ x: across, y: down }))),
           )
         : [],
-      offers: isOffering
-        ? table.offers.map((piece, index) => {
+      offers: isLaidOut
+        ? table.offers.map((_, index) => {
             const offer = index as OfferIndex;
             return {
-              ...onScreen(offerBox(offer)),
-              cells: pieceBoxes(piece, offer, this.drag).map(onScreen),
+              ...onScreen(offerBox(offer, phase)),
+              cells: pieceBoxes(this.round, offer, this.drag).map(onScreen),
             };
           })
         : [],
-      sign: isOffering ? onScreen(squareBox(table.sign)) : null,
+      sign: isLaidOut && phase !== 'over' ? onScreen(squareBox(table.sign)) : null,
       marks: marks && {
         ...marks,
         places: marks.squares.map((square) => onScreen(squareBox(square))),
