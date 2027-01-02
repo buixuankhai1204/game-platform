@@ -142,7 +142,7 @@ from the first moment, and our goose begins at its start place, 60 units a secon
 6. After 30 tries without a flock to keep the **plain flock** comes: start at y = 740, calm air, nobody tired, a goose 45 units
    ahead of and behind the start, one gap directly behind the goose behind, one closed place ahead of the goose ahead and then the other
    gap; both gaps are as wide as the table says, all closed places 90 units. It can always be joined by the gap behind. The simulation
-   needed it for 1 flock in 100 at the twentieth and 1 in 6 at the fortieth.
+   needed it for fewer than 1 flock in 100 at the twentieth and 2 in 100 at the fortieth, measured in T1.
 
 Only one gap is promised, and the player is not told which. Late in a round that is mostly one behind: a gap ahead is nearer, but
 the cloud reaches it first, and seeing that is part of the game. To make a flock takes 0.7 ms on average and 5 ms at most on this

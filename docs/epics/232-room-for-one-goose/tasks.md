@@ -139,3 +139,5 @@ All tasks add files only, all under `one-goose.html`, `src/games/one-goose/`, `s
 - 2027-01-02: four tasks in place of the three the brief estimates, as in the last batches: three pull requests would each be
   well over 400 lines. The game is the same. T4 may be larger than the others: that of earlier games had 980 to 1490 lines, and
   splitting it would need a fifth task.
+- 2027-01-02, T1: the plain flock is needed in 2 of 100 flocks at the fortieth, not in 1 of 6. The steady flyer follows its gap from the
+  moment a goose starts to fall, which the design left open. T1 has about 800 lines in place of 600; the code review found 9 to cut.
