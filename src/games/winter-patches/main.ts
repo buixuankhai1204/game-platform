@@ -1,5 +1,6 @@
 import { AUTO, Game, Scale } from 'phaser';
-import { HEIGHT, PlayScene, WIDTH } from './scenes/PlayScene';
+import { PlayScene } from './scenes/PlayScene';
+import { HEIGHT, WIDTH } from './view';
 
 new Game({
   type: AUTO,
