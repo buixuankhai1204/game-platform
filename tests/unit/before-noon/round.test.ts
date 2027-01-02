@@ -243,9 +243,9 @@ describe('a patch', () => {
 });
 
 it.each([
-  [10_000, 51.667],
-  [90_000, 585],
-  [100_000, 665],
+  [10_000, 52.5],
+  [60_000, 390],
+  [100_000, 710],
 ])('after %i ms it has rolled %f metres', (ms, metres) => {
   let round = playing();
   const random = seeded(2);

@@ -1,6 +1,6 @@
-const NOON_MS = 90_000;
-const SHORTEST_SIGN_AT_MS = 180_000;
-const ONE_MORE_BEAM_EACH_MS = 30_000;
+const NOON_MS = 60_000;
+const SHORTEST_SIGN_AT_MS = 120_000;
+const ONE_MORE_BEAM_EACH_MS = 20_000;
 const MOST_BEAMS = 3;
 
 export interface Morning {
