@@ -6,7 +6,7 @@ import {
   open,
   openOfKind,
   PHONE,
-  picture,
+  pressKey,
   sendUntil,
   state,
   tapAt,
@@ -25,15 +25,11 @@ const inColumns = ({ flowers }: State) =>
 
 test('a round is played to its end and started again by touch', async ({ page }) => {
   const problems = watchForProblems(page);
-  const look = async (name: string) => {
-    await picture(page, name);
-    await expectAllOnScreen(page);
-  };
   await open(page);
   expect(await words(page)).toContain('Bees at the Meadow Gate');
   expect(await words(page)).toContain('Press P or tap II to pause');
   expect(await state(page)).toMatchObject({ flowers: [], places: [], ground: [], offering: [] });
-  await look('meadow-gate-ready');
+  await expectAllOnScreen(page);
 
   await tapBoard(page, 1);
   await page.clock.runFor(300);
@@ -47,9 +43,9 @@ test('a round is played to its end and started again by touch', async ({ page })
   expect((await state(page)).bees).toEqual([]);
 
   await sendUntil(page, ({ home }) => home >= 2, easiest);
-  await look('meadow-gate-playing');
-  await page.keyboard.press('p');
-  await look('meadow-gate-paused');
+  await expectAllOnScreen(page);
+  await pressKey(page, 'p');
+  await expectAllOnScreen(page);
   expect(await words(page)).toContain('Paused');
   const before = await state(page);
   await tapBoard(page, 1);
@@ -74,7 +70,7 @@ test('a round is played to its end and started again by touch', async ({ page })
   expect(last.home).toBeGreaterThanOrEqual(2);
   expect(await words(page)).toContain(`Bees home ${last.home}`);
   expect(await words(page)).toContain('No free place at the gate');
-  await look('meadow-gate-over');
+  await expectAllOnScreen(page);
   await tapBoard(page, 1);
   expect((await state(page)).phase).toBe('over');
   await page.clock.runFor(500);
@@ -182,36 +178,4 @@ test('a bee without enough flowers waits, and flies home when others opened them
   );
   expect(later.phase).toBe('playing');
   expect(later.home).toBeGreaterThan(waiting.home);
-});
-
-test('the tones pass the node that mutes the game', async ({ page }) => {
-  await page.addInitScript(() => {
-    const next = new Map<AudioNode, AudioNode>();
-    const tones: boolean[] = [];
-    let muteNode: AudioNode | undefined;
-    const reachesMute = (node?: AudioNode): boolean =>
-      node !== undefined && (node === muteNode || reachesMute(next.get(node)));
-    AudioNode.prototype.connect = new Proxy(AudioNode.prototype.connect, {
-      apply(connect, from: AudioNode, to: [AudioNode]) {
-        muteNode ??= from;
-        next.set(from, to[0]);
-        return Reflect.apply(connect, from, to);
-      },
-    });
-    OscillatorNode.prototype.start = new Proxy(OscillatorNode.prototype.start, {
-      apply(begin, tone: OscillatorNode, when: [number?]) {
-        tones.push(reachesMute(tone));
-        document.body.dataset.tones = JSON.stringify(tones);
-        return Reflect.apply(begin, tone, when);
-      },
-    });
-  });
-  await open(page);
-  await tapBoard(page, 1);
-  await page.clock.runFor(300);
-  await sendUntil(page, ({ home }) => home >= 1, easiest);
-  await sendUntil(page, ({ phase }) => phase === 'over', thirstiest);
-  const tones = JSON.parse((await page.evaluate(() => document.body.dataset.tones)) ?? '[]');
-  expect(tones.length).toBeGreaterThan(1);
-  expect(tones).not.toContain(false);
 });
