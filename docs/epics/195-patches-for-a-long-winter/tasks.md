@@ -57,6 +57,7 @@ All tasks add files only, all under `winter-patches.html`, `src/games/winter-pat
   - [ ] the marked squares, rows that would be finished, patterns, knots, the sign and its count can be seen
   - [ ] a piece is let go over free squares, over taken ones and beside the quilt, each in a browser test; so is a tap on a piece, which lays nothing
   - [ ] squares, pieces, marks and the sign are published with their places for the tests, outside production only
+  - [ ] on the over screen the three pieces that do not fit are in sight, small and dimmed, clear of the quilt and the words
 - **Verify:** `npm run check`; `npm run test:e2e -- tests/e2e/winter-patches`
 - **Evidence:** none (T4 draws the final look and takes the pictures)
 - **Size:** up to about 600 changed lines are accepted here
@@ -117,3 +118,6 @@ All tasks add files only, all under `winter-patches.html`, `src/games/winter-pat
 - 2027-01-02: four tasks in place of the three the brief estimates, as in the last batch: three pull requests would each be
   well over 400 lines. The game is the same. T4 may be larger than the others: that of the last batch's games had 1080 to
   1490 lines, and splitting it would need a fifth task.
+- 2027-01-02: the over screen keeps the three offered pieces in sight; the design had them gone. Playing T2 showed rounds that
+  ended with up to 30 free squares while the newly drawn piece, which decided the end, was never seen. Approved by the user
+  in chat: "Keep them visible".
