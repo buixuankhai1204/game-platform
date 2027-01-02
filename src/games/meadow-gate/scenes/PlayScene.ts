@@ -67,7 +67,12 @@ export class PlayScene extends Scene {
       .setStrokeStyle(8, INK);
     this.pausedWords = this.addText(PLATE.y, 48).setLineSpacing(12);
     this.pauseButton = this.add
-      .text(WIDTH, 0, 'II', { ...FONT, fontSize: 60, fontStyle: 'bold', padding: { x: 60, y: 45 } })
+      .text(WIDTH, 0, 'II', {
+        ...FONT,
+        fontSize: 60,
+        fontStyle: 'bold',
+        padding: { x: 60, top: 40, bottom: 4 },
+      })
       .setOrigin(1, 0)
       .setInteractive();
     this.listen();
