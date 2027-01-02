@@ -5,10 +5,13 @@ import {
   act,
   BALL_Y,
   createRound,
+  hold,
+  letGo,
   pause,
   resume,
   stay,
   steerBy,
+  steerByKeys,
   step,
   type Happening,
   type Round,
@@ -104,6 +107,44 @@ describe('steering', () => {
   it('stays where the ball is when it is let go', () => {
     const moved = step(steerBy(playing(), 270), 100, seeded(1)).round;
     expect(step(stay(moved), 300, seeded(1)).round.x).toBe(moved.x);
+  });
+});
+
+describe('steering by keys', () => {
+  it.each([
+    ['left', 155],
+    ['right', 595],
+  ] as const)('rolls %s at top speed while held, and stops when let go', (side, x) => {
+    const held = steerByKeys(playing(), [side]);
+    const long = step(held, 200, seeded(1)).round;
+    expect(long.x).toBeCloseTo(x);
+    let short = held;
+    for (let played = 0; played < 200; played += 10)
+      short = step(steerByKeys(short, [side]), 10, seeded(1)).round;
+    expect(short.x).toBeCloseTo(x);
+    const stopped = steerByKeys(long, []);
+    expect(step(stopped, 300, seeded(1)).round.x).toBe(long.x);
+  });
+
+  it('ends at the edge of the slope, and rolls back from there at once', () => {
+    const atEdge = step(steerByKeys(playing(), ['left']), 600, seeded(1)).round;
+    expect(atEdge.x).toBe(105);
+    const back = step(steerByKeys(atEdge, ['right']), 100, seeded(1)).round;
+    expect(back.x).toBeCloseTo(215);
+  });
+
+  it('follows the key pressed last, and the other one again when that is let go', () => {
+    const both = hold(hold([], 'left'), 'right');
+    expect(steerByKeys(playing(), both).target).toBe(645);
+    expect(steerByKeys(playing(), hold(both, 'left')).target).toBe(645);
+    expect(steerByKeys(playing(), letGo(both, 'right')).target).toBe(105);
+    expect(steerByKeys(playing(), letGo(both, 'left')).target).toBe(645);
+    expect(letGo(letGo(both, 'left'), 'right')).toEqual([]);
+  });
+
+  it('moves no ball but that of a round being played', () => {
+    for (const round of [createRound(), pause(playing()), over()])
+      expect(steerByKeys(round, ['left'])).toEqual(round);
   });
 });
 

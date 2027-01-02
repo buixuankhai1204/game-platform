@@ -16,10 +16,13 @@ export interface State {
   snowLeft: number;
   sun: number;
   waysOut: number[];
+  leftMs: number | null;
   texts: ({ text: string } & Place)[];
   ball: Place;
   slope: Place;
   patch: Place | null;
+  plate: Place | null;
+  dial: Place | null;
   announced: Place[];
   striking: Place[];
 }
@@ -65,6 +68,13 @@ export async function runUntil(page: Page, wanted: (now: State) => boolean): Pro
   throw new Error('it never came to that');
 }
 
+export async function setHidden(page: Page, hidden: boolean) {
+  await page.evaluate((next) => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => next });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, hidden);
+}
+
 export const middleOf = ({ left, right }: Place) => (left + right) / 2;
 
 export async function putFingerDown(page: Page, x = PHONE.width / 2, y = 560) {
@@ -87,7 +97,17 @@ export async function putFingerDown(page: Page, x = PHONE.width / 2, y = 560) {
   };
 }
 
+export async function canvasOnScreen(page: Page): Promise<Place> {
+  const { x, y, width, height } = (await page.locator('canvas').boundingBox())!;
+  return { left: x, right: x + width, top: y, bottom: y + height };
+}
+
 export async function expectAllOnScreen(page: Page) {
+  const canvas = await canvasOnScreen(page);
+  const screen = page.viewportSize()!;
+  expect(Math.min(canvas.left, canvas.top)).toBeGreaterThanOrEqual(0);
+  expect(canvas.right).toBeLessThanOrEqual(screen.width);
+  expect(canvas.bottom).toBeLessThanOrEqual(screen.height);
   const { texts, slope, ball } = await state(page);
   expect(texts.length).toBeGreaterThan(0);
   for (const { left, right, top, bottom } of [...texts, ball]) {
