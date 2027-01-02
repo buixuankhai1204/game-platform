@@ -109,8 +109,6 @@ has not happened. Open the page yourself and compare it with the game's screensh
 implementer as BLOCKING. If you cannot open it either, the hand-over says plainly that the game was not compared
 with its source.
 
-**Browser suite**: at most two full runs on this machine at once, and one in a checkout; other lanes wait.
-
 **Blocked**: step 6 of `/epic-run` for that game; the others go on.
 
 ### Files of a game

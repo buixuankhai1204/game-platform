@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { evidence, watchForProblems } from '../support';
+import { evidence, watchForProblems, widthOfLetters, writeInWideLetters } from '../support';
 
 interface State {
   phase: 'ready' | 'playing' | 'paused' | 'over';
@@ -76,6 +76,19 @@ async function expectAllOnScreen(page: Page) {
     expect(Math.min(left, top)).toBeGreaterThanOrEqual(0);
     expect(Math.max(right, bottom)).toBeLessThanOrEqual(1);
   }
+}
+
+async function expectNoTextOverAnother(page: Page) {
+  await page.clock.runFor(48);
+  await expectAllOnScreen(page);
+  const { texts } = await state(page);
+  texts.forEach((one, nth) => {
+    for (const other of texts.slice(nth + 1)) {
+      const besides = one.right <= other.left || other.right <= one.left;
+      const above = one.bottom <= other.top || other.bottom <= one.top;
+      expect(besides || above, `"${one.text}" lies over "${other.text}"`).toBe(true);
+    }
+  });
 }
 
 const WAYS = [
@@ -278,4 +291,20 @@ test('turning the phone in a round keeps the game in the middle', async ({ page 
   const [score] = (await state(page)).texts;
   expect((score!.left + score!.right) / 2).toBeCloseTo(0.5);
   expect(await phase(page)).toBe('playing');
+});
+
+test('no words lie over others where the system font is wide', async ({ page }) => {
+  await writeInWideLetters(page);
+  await start(page);
+  expect(await widthOfLetters(page, 'system-ui')).toBeGreaterThan(
+    (await widthOfLetters(page, 'Arial')) * 1.1,
+  );
+  await expectNoTextOverAnother(page);
+  await tap(page);
+  await expectNoTextOverAnother(page);
+  await page.keyboard.press('p');
+  await expectNoTextOverAnother(page);
+  await page.keyboard.press('p');
+  await miss(page, tap);
+  await expectNoTextOverAnother(page);
 });
