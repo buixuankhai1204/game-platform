@@ -142,6 +142,17 @@ test('the row that was shown pushes in behind the columns after the second bee',
   });
 });
 
+test('a flower of the next row without room is marked', async ({ page }) => {
+  await open(page);
+  await tapBoard(page, 1);
+  await page.clock.runFor(300);
+  const isFull = ({ next }: State) => next.some(({ hasRoom }) => !hasRoom);
+  const full = await sendUntil(page, isFull, thirstiest);
+  const columns = inColumns(full);
+  full.next.forEach(({ hasRoom }, column) => expect(hasRoom).toBe(columns[column]!.length < 8));
+  expect(full.phase).toBe('playing');
+});
+
 test('a bee without enough flowers waits, and flies home when others opened them', async ({
   page,
 }) => {
