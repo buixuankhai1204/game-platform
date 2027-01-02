@@ -18,13 +18,13 @@ import {
 import { pieceOf, seeded } from './support';
 
 const STEPS_OF_DIFFICULTY = [0, 1, 4, 9, 30];
-const SEEDS = Array.from({ length: 200 }, (_, seed) => seed);
 const AROUND = 360;
 const HALF_A_BLADE = BLADE_DEGREES / 2;
-const LOOKS_EVERY = 2;
 
-const piecesAfter = (sold: number) =>
-  SEEDS.map((seed) => createPiece(orderAfter(sold), seeded(seed)));
+const piecesAfter = (sold: number, firstSeed = 0, count = 200) =>
+  Array.from({ length: count }, (_, index) =>
+    createPiece(orderAfter(sold), seeded(firstSeed + index)),
+  );
 const around = (degrees: number) => ((degrees % AROUND) + AROUND) % AROUND;
 const at = (piece: Piece, turned: number): Piece => ({ ...piece, turned: around(turned) });
 const knotDistances = ({ knots }: Piece) =>
@@ -198,7 +198,7 @@ describe.each(STEPS_OF_DIFFICULTY)('200 new pieces after %i sold', (sold) => {
   it.each([0, 50, 100, 150])(
     'are all sold, from seed %i, by a player who never enters a gap, well clear of the inner edge',
     (first) => {
-      for (const fresh of piecesAfter(sold).slice(first, first + 50)) {
+      for (const fresh of piecesAfter(sold, first, 50)) {
         const top = playedWithCare(fresh);
         expect(top && isFinished(top)).toBe(true);
         expect(Math.min(...top!.wood) - top!.inner).toBeGreaterThanOrEqual(10);
@@ -236,21 +236,27 @@ describe('a piece made of the lowest and highest random numbers', () => {
 });
 
 function playedWithCare(fresh: Piece): Piece | null {
+  const isBladeClear = fresh.wood.map(
+    (_, place) => degreesFromKnot(fresh, place * DEGREES_A_PLACE) >= GAP_REACH + HALF_A_BLADE,
+  );
   const counted = fresh.wood.map((_, place) => isCounted(fresh, place));
-  const isBladeClear = (turned: number) =>
-    degreesFromKnot(fresh, turned) >= GAP_REACH + HALF_A_BLADE;
   let piece = fresh;
-  for (let turned = 0; turned < 12 * AROUND; turned += LOOKS_EVERY) {
+  let turnedWithChiselUp = 0;
+  for (let look = 0; look < 12 * PLACES; look++) {
     const { wood, outer } = piece;
-    const needsACut = [-1, 0, 1].some((beside) => {
-      const place = (turned / DEGREES_A_PLACE + beside + PLACES) % PLACES;
-      return counted[place] && wood[place]! > outer;
-    });
-    const holds = needsACut && isBladeClear(turned) && isBladeClear(turned + LOOKS_EVERY);
-    if (!holds && isFinished(piece)) return piece;
-    const next = turn(piece, LOOKS_EVERY, holds ? 'down' : 'up');
-    if (next.spoilt) return null;
-    piece = next.piece;
+    const standsOut = (place: number) => counted[place] && wood[place]! > outer;
+    const [before, under, after] = [look - 1, look, look + 1].map((p) => (p + PLACES) % PLACES);
+    const needsACut = standsOut(before!) || standsOut(under!) || standsOut(after!);
+    if (!needsACut || !isBladeClear[under!] || !isBladeClear[after!]) {
+      if (turnedWithChiselUp === 0 && isFinished(piece)) return piece;
+      turnedWithChiselUp += DEGREES_A_PLACE;
+      continue;
+    }
+    const pressed = turn(piece, turnedWithChiselUp, 'up').piece;
+    const held = turn(pressed, DEGREES_A_PLACE, 'down');
+    if (held.spoilt) return null;
+    piece = held.piece;
+    turnedWithChiselUp = 0;
   }
   return null;
 }
