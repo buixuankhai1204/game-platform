@@ -2,12 +2,16 @@ import { Core, GameObjects, Input, Scale, Scene, Scenes, Sound, type Types } fro
 import {
   act,
   createRound,
+  hold,
+  letGo,
   pause,
   resume,
   stay,
   steerBy,
+  steerByKeys,
   step,
   type Round,
+  type Side,
 } from '../../../logic/before-noon/round';
 import { shareLeft } from '../../../logic/before-noon/ball';
 import { sunAt } from '../../../logic/before-noon/morning';
@@ -22,6 +26,7 @@ export class PlayScene extends Scene {
   private best = 0;
   private actedThisFrame = false;
   private finger: { readonly id: number; x: number | null } | null = null;
+  private held: readonly Side[] = [];
   private round!: Round;
   private board!: Board;
   private title!: GameObjects.Text;
@@ -39,7 +44,7 @@ export class PlayScene extends Scene {
     this.finger = null;
     this.round = createRound();
     this.board = createBoard(this);
-    this.title = this.addText(190, 100).setFontStyle('bold');
+    this.title = this.addText(190, 76).setFontStyle('bold');
     this.score = this.addText(80, 72).setFontStyle('bold');
     this.message = this.addText(590, 42).setLineSpacing(10);
     this.pauseButton = this.add
@@ -74,6 +79,11 @@ export class PlayScene extends Scene {
     const pressSpace = () => {
       if (this.round.phase !== 'playing') actNow();
     };
+    const holdKeys = (held: readonly Side[]) => {
+      this.held = held;
+      if (!this.finger) this.become(steerByKeys(this.round, held));
+    };
+    const letAllKeysGo = () => holdKeys([]);
     const touch = ({ id, x }: Input.Pointer) => {
       if (this.round.phase !== 'playing') actNow();
       if (this.round.phase !== 'playing' || this.finger) return;
@@ -88,9 +98,13 @@ export class PlayScene extends Scene {
     const lift = ({ id }: Input.Pointer) => {
       if (this.finger?.id !== id) return;
       this.finger = null;
-      this.become(stay(this.round));
+      this.become(steerByKeys(this.round, this.held));
     };
     const pauseNow = () => this.become(pause(this.round));
+    const hide = () => {
+      letAllKeysGo();
+      pauseNow();
+    };
     const pauseByMark = oncePerFrame(pauseNow);
     const togglePause = oncePerFrame(() =>
       this.become(this.round.phase === 'paused' ? resume(this.round) : pause(this.round)),
@@ -98,10 +112,15 @@ export class PlayScene extends Scene {
     const oncePerPress = (then: () => void) => (event: KeyboardEvent) => {
       if (!event.repeat) then();
     };
-    const { KEY_DOWN } = Input.Keyboard.Events;
-    this.input.keyboard?.addCapture('SPACE');
+    const { KEY_DOWN, KEY_UP } = Input.Keyboard.Events;
+    this.input.keyboard?.addCapture('SPACE,LEFT,RIGHT');
     this.input.keyboard?.on(`${KEY_DOWN}SPACE`, oncePerPress(pressSpace));
     this.input.keyboard?.on(`${KEY_DOWN}P`, oncePerPress(togglePause));
+    for (const side of ['left', 'right'] as const) {
+      const key = side.toUpperCase();
+      this.input.keyboard?.on(`${KEY_DOWN}${key}`, () => holdKeys(hold(this.held, side)));
+      this.input.keyboard?.on(`${KEY_UP}${key}`, () => holdKeys(letGo(this.held, side)));
+    }
     this.input.on(Input.Events.POINTER_DOWN, touch);
     this.input.on(Input.Events.POINTER_MOVE, drag);
     this.input.on(Input.Events.POINTER_UP, lift);
@@ -121,16 +140,19 @@ export class PlayScene extends Scene {
     };
     centre();
     this.scale.on(Scale.Events.RESIZE, centre);
-    this.game.events.on(Core.Events.HIDDEN, pauseNow);
+    this.game.events.on(Core.Events.HIDDEN, hide);
+    this.game.events.on(Core.Events.BLUR, letAllKeysGo);
     this.events.once(Scenes.Events.SHUTDOWN, () => {
       this.scale.off(Scale.Events.RESIZE, centre);
-      this.game.events.off(Core.Events.HIDDEN, pauseNow);
+      this.game.events.off(Core.Events.HIDDEN, hide);
+      this.game.events.off(Core.Events.BLUR, letAllKeysGo);
     });
   }
 
   private become(next: Round, elapsedMs = 0) {
     const before = this.round;
-    this.round = next;
+    const goesOn = next.phase === 'playing' && before.phase !== 'playing';
+    this.round = goesOn ? steerByKeys(next, this.held) : next;
     if (next.phase !== 'playing') this.finger = null;
     if (next.phase === 'over' && before.phase !== 'over') {
       this.playSound(END_SOUND);
@@ -147,7 +169,7 @@ export class PlayScene extends Scene {
     const message = {
       ready: `${HOW_TO_PLAY}\n\nTap or press Space to start\nPress P to pause\n${best}`,
       playing: '',
-      paused: 'Paused\n\nTap or press Space to go on',
+      paused: 'Paused\n\nTap or press Space\nto go on',
       over: `Too little snow left\n${best}\n\nTap or press Space\nfor the start screen`,
     }[phase];
     this.title.setText(phase === 'ready' ? document.title : '');
@@ -155,6 +177,7 @@ export class PlayScene extends Scene {
     this.message.setText(message);
     this.pauseButton.setVisible(phase === 'playing');
     this.board.draw(this.round, elapsedMs);
+    this.board.layPlate(phase === 'paused' ? this.message.getBounds() : null);
     if (import.meta.env.MODE !== 'production') this.publish();
   }
 
@@ -173,11 +196,13 @@ export class PlayScene extends Scene {
       .filter((text) => text.visible && text.text !== '')
       .map((text) => ({ text: text.text, ...placeOf(text.getBounds()) }));
     const { phase, x: ballX, snow, strikes, playedMs, metres, announced } = this.round;
-    const { ball, slope, patch, announced: signs, striking } = this.board.parts();
+    const { ball, slope, patch, plate, dial, announced: signs, striking } = this.board.parts();
     document.body.dataset.state = JSON.stringify({
       ...{ phase, x: ballX, strikes, metres, best: this.best, texts },
       ...{ snowLeft: shareLeft(snow), sun: sunAt(playedMs), waysOut: announced?.waysOut ?? [] },
+      leftMs: announced?.leftMs ?? null,
       ...{ ball: placeOf(ball), slope: placeOf(slope), patch: patch && placeOf(patch) },
+      ...{ plate: plate && placeOf(plate), dial: dial && placeOf(dial) },
       ...{ announced: signs.map(placeOf), striking: striking.map(placeOf) },
     });
   }

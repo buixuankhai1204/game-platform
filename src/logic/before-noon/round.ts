@@ -16,6 +16,7 @@ const UNITS_IN_A_METRE = 100;
 const LEAST_SHARE = 0.2;
 const STRIKES_TO_A_PATCH = 3;
 
+export type Side = 'left' | 'right';
 export type Phase = 'ready' | 'playing' | 'paused' | 'over';
 
 export interface Patch {
@@ -87,6 +88,18 @@ export function steerBy(round: Round, units: number): Round {
   if (round.phase !== 'playing') return round;
   const target = Math.min(RIGHTMOST, Math.max(LEFTMOST, round.target + units));
   return { ...round, target };
+}
+
+export const hold = (held: readonly Side[], side: Side): readonly Side[] =>
+  held.includes(side) ? held : [...held, side];
+
+export const letGo = (held: readonly Side[], side: Side): readonly Side[] =>
+  held.filter((other) => other !== side);
+
+export function steerByKeys(round: Round, held: readonly Side[]): Round {
+  const side = held.at(-1);
+  if (!side) return stay(round);
+  return steerBy(round, side === 'left' ? -Infinity : Infinity);
 }
 
 export function pause(round: Round): Round {

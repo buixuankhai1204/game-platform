@@ -33,6 +33,8 @@ const TRACKS = { count: 14, every: 136, width: 12, height: 60 };
 const MOST_BEAMS = 3;
 const STRIKE_SHOWN_MS = 150;
 const ARC = { x: WIDTH / 2, y: 270, width: 190, height: 100 };
+const PLATE_MARGIN = 40;
+const SUN_RADIUS = 22;
 const SNOW_BAR = { x: WIDTH / 2 - 90, y: 250, width: 180, height: 24 };
 
 const onTheArc = (climbed: number) =>
@@ -51,10 +53,13 @@ export interface Place {
 export interface Board {
   react(happened: readonly Happening[]): void;
   draw(round: Round, elapsedMs: number): void;
+  layPlate(words: Place | null): void;
   parts(): {
     ball: Place;
     slope: Place;
     patch: Place | null;
+    plate: Place | null;
+    dial: Place | null;
     announced: Place[];
     striking: Place[];
   };
@@ -75,10 +80,11 @@ export function createBoard(scene: Scene): Board {
   const announced = addBeams().map((beam) => beam.setStrokeStyle(4, 0xa86400));
   const striking = addBeams().map((beam) => beam.setStrokeStyle(4, SUN_COLOUR));
   const veil = scene.add.rectangle(WIDTH / 2, HEIGHT / 2, FAR, FAR, SLOPE_COLOUR, 0.7);
+  const plate = scene.add.rectangle(0, 0, 1, 1, BALL_COLOUR).setStrokeStyle(4, INK_COLOUR);
 
   const arc = scene.add.graphics().lineStyle(4, INK_COLOUR, 0.35);
   arc.strokePoints(Array.from({ length: 33 }, (_, nth) => onTheArc((nth / 32) * Math.PI)));
-  const sun = scene.add.circle(0, 0, 22, SUN_COLOUR).setStrokeStyle(4, INK_COLOUR);
+  const sun = scene.add.circle(0, 0, SUN_RADIUS, SUN_COLOUR).setStrokeStyle(4, INK_COLOUR);
   const bar = scene.add
     .rectangle(SNOW_BAR.x, SNOW_BAR.y, SNOW_BAR.width, SNOW_BAR.height, TRACK_COLOUR)
     .setStrokeStyle(4, INK_COLOUR);
@@ -146,6 +152,13 @@ export function createBoard(scene: Scene): Board {
       left.setSize(SNOW_BAR.width * shareLeft(round.snow), SNOW_BAR.height);
       for (const shape of [arc, sun, bar, left]) shape.setVisible(round.phase !== 'ready');
     },
+    layPlate(words) {
+      plate.setVisible(words !== null);
+      if (!words) return;
+      const { left, right, top, bottom } = words;
+      plate.setPosition((left + right) / 2, (top + bottom) / 2);
+      plate.setSize(right - left + 2 * PLATE_MARGIN, bottom - top + 2 * PLATE_MARGIN);
+    },
     parts: () => ({
       ball: {
         left: ball.x - BALL_RADIUS,
@@ -155,6 +168,15 @@ export function createBoard(scene: Scene): Board {
       },
       slope: slope.getBounds(),
       patch: patch.visible ? patch.getBounds() : null,
+      plate: plate.visible ? plate.getBounds() : null,
+      dial: arc.visible
+        ? {
+            left: ARC.x - ARC.width - SUN_RADIUS,
+            right: ARC.x + ARC.width + SUN_RADIUS,
+            top: ARC.y - ARC.height - SUN_RADIUS,
+            bottom: ARC.y + SUN_RADIUS,
+          }
+        : null,
       announced: onTheLine(announced),
       striking: onTheLine(striking),
     }),

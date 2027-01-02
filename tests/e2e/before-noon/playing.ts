@@ -16,10 +16,13 @@ export interface State {
   snowLeft: number;
   sun: number;
   waysOut: number[];
+  leftMs: number | null;
   texts: ({ text: string } & Place)[];
   ball: Place;
   slope: Place;
   patch: Place | null;
+  plate: Place | null;
+  dial: Place | null;
   announced: Place[];
   striking: Place[];
 }
@@ -63,6 +66,13 @@ export async function runUntil(page: Page, wanted: (now: State) => boolean): Pro
     await nextFrame(page);
   }
   throw new Error('it never came to that');
+}
+
+export async function setHidden(page: Page, hidden: boolean) {
+  await page.evaluate((next) => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => next });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, hidden);
 }
 
 export const middleOf = ({ left, right }: Place) => (left + right) / 2;
