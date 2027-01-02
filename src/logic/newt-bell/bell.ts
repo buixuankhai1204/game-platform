@@ -1,4 +1,4 @@
-import { pondAt } from './pond';
+import { pondAt, type Pond } from './pond';
 
 export const LEFTMOST = 160;
 export const RIGHTMOST = 590;
@@ -91,10 +91,18 @@ export function moveBell(bell: Bell, hold: Hold, push: number, seconds: number):
 
   const x = within(LEFTMOST, bell.x + GLIDE_PER_DEGREE * lean * seconds, RIGHTMOST);
 
-  const floats = !hold && depth === 0;
-  const leaked = floats ? 0 : pond.leak * Math.max(0, Math.abs(lean) - LEVEL) * seconds;
+  const leaked = leakOf({ depth, lean }, hold, pond) * seconds;
 
   return { depth, speed, lean, press, x, air: Math.max(0, bell.air - spilt - leaked) };
+}
+
+export function leakOf(
+  { depth, lean }: Pick<Bell, 'depth' | 'lean'>,
+  hold: Hold,
+  pond: Pond = pondAt(depth),
+): number {
+  const floats = !hold && depth === 0;
+  return floats ? 0 : pond.leak * Math.max(0, Math.abs(lean) - LEVEL);
 }
 
 export function letGo(bell: Bell): Bell {

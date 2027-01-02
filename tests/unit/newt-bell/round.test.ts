@@ -1,154 +1,174 @@
 import { describe, expect, it } from 'vitest';
+import type { Hold } from '../../../src/logic/newt-bell/bell';
 import {
   act,
   createRound,
   pause,
-  RESTART_AFTER_MS,
+  pressBy,
   resume,
+  scoreOf,
   step,
+  type Happening,
   type Round,
 } from '../../../src/logic/newt-bell/round';
+import { createWater, pushOf } from '../../../src/logic/newt-bell/water';
+import { bellAt, seeded } from './support';
 
-const LOWEST = () => 0;
 const MIDDLE = () => 0.5;
-const HIGHEST = () => 1 - Number.EPSILON;
-const FRAME_MS = 1000 / 60;
-const ONE_SWEEP_MS = 4000;
-
-const playing = (random = MIDDLE) => act(createRound(random), random);
-
-const isInside = ({ marker, zone }: Round) =>
-  marker >= zone.start && marker <= zone.start + zone.width;
-
-function untilInside(round: Round): Round {
-  let next = round;
-  for (let ms = 0; ms < ONE_SWEEP_MS && !isInside(next); ms += FRAME_MS)
-    next = step(next, FRAME_MS);
-  return next;
-}
-
-function afterHits(hits: number, random: () => number): Round {
-  let round = playing(random);
-  for (let i = 0; i < hits; i++) round = act(untilInside(round), random);
-  return round;
-}
-
-const missed = () => act(playing(), MIDDLE);
+const thumb = (place: number): Hold => ({ by: 'thumb', place });
+const playing = () => act(createRound(MIDDLE), MIDDLE);
+const pressed = (more: Partial<Round> = {}): Round => ({
+  ...playing(),
+  water: { ...createWater(), nextBubbleAt: 900, nextCurrentAt: 900 },
+  hold: thumb(0),
+  ...more,
+});
+const over = () => step(pressed({ bell: bellAt(50, { air: 0 }) }), 10, MIDDLE).round;
 
 describe('phases', () => {
-  it('waits when ready, and the first act starts without scoring or missing', () => {
+  it('waits when ready, and the first act starts a round that can be pressed at once', () => {
     const ready = createRound(MIDDLE);
-    expect(step(ready, 1000)).toEqual(ready);
-    expect(act(ready, MIDDLE)).toEqual({ ...ready, phase: 'playing' });
+    expect(step(ready, 1000, MIDDLE)).toEqual({ round: ready, happened: [] });
+    expect(pressBy(ready, thumb(0)).round).toBe(ready);
+    const started = act(ready, MIDDLE);
+    expect(started).toEqual({ ...ready, phase: 'playing' });
+    expect(act(started, MIDDLE)).toBe(started);
+    const held = pressBy(started, thumb(0)).round;
+    expect(step(held, 100, MIDDLE).round.bell.depth).toBeGreaterThan(0);
   });
 
-  it('stands still while paused, and both ways back go on from the same place', () => {
-    const before = untilInside(playing());
+  it('stands still while paused, goes on from the same place, and has forgotten the finger', () => {
+    const before = step(pressed({ bell: bellAt(50, { lean: 4 }) }), 96, MIDDLE).round;
     const paused = pause(before);
-    expect(paused.phase).toBe('paused');
-    expect(step(paused, 5000)).toEqual(paused);
-    expect(resume(paused)).toEqual(before);
-    expect(act(paused, MIDDLE)).toEqual(before);
+    expect(paused).toEqual({ ...before, phase: 'paused', hold: null });
+    expect(step(paused, 5000, MIDDLE)).toEqual({ round: paused, happened: [] });
+    expect(pressBy(paused, thumb(1)).round).toBe(paused);
+    expect(resume(paused)).toEqual({ ...before, hold: null });
+    expect(act(paused, MIDDLE)).toEqual(resume(paused));
   });
 
   it('pauses only a round being played, and resumes only a paused one', () => {
-    for (const round of [createRound(MIDDLE), missed(), pause(playing())]) {
-      expect(pause(round)).toEqual(round);
-    }
-    for (const round of [createRound(MIDDLE), missed(), playing()]) {
-      expect(resume(round)).toEqual(round);
-    }
+    for (const round of [createRound(MIDDLE), over(), pause(playing())])
+      expect(pause(round)).toBe(round);
+    for (const round of [createRound(MIDDLE), over(), playing()]) expect(resume(round)).toBe(round);
   });
 
-  it('ends on a miss, keeps the score, and starts afresh only half a second later', () => {
-    const over = act(afterHits(3, MIDDLE), MIDDLE);
-    expect(over).toMatchObject({ phase: 'over', score: 3 });
-    expect(act(over, MIDDLE)).toEqual(over);
-    const hurried = step(over, RESTART_AFTER_MS - 1);
-    expect(act(hurried, MIDDLE)).toEqual(hurried);
-    expect(hurried.marker).toBe(over.marker);
-    expect(act(step(hurried, 1), MIDDLE)).toEqual(createRound(MIDDLE));
-    expect(RESTART_AFTER_MS).toBe(500);
+  it('starts afresh only half a second after the end', () => {
+    const ended = over();
+    const hurried = step(ended, 499, MIDDLE).round;
+    expect(act(hurried, MIDDLE)).toBe(hurried);
+    expect(hurried.bell).toBe(ended.bell);
+    expect(act(step(hurried, 1, MIDDLE).round, MIDDLE)).toEqual(createRound(MIDDLE));
   });
 });
 
-describe('the marker', () => {
-  it.each([400, 1700, 2500, 61_000])(
-    'is at the same place after one step of %i ms as after many short ones',
-    (ms) => {
-      const long = step(playing(), ms);
-      let short = playing();
-      for (let i = 0; i < ms / 4; i++) short = step(short, 4);
-      expect(short.marker).toBeCloseTo(long.marker, 6);
-      expect(short.heading).toBe(long.heading);
-    },
-  );
+describe('the time', () => {
+  function steered({ bell, water }: Round): Hold {
+    const bubble = water.bubbles.find(({ below }) => below > 0);
+    const aside = bubble ? bubble.x - bell.x : 0;
+    const wanted = Math.abs(aside) > 80 ? 6 * Math.sign(aside) : 0;
+    return thumb(-0.1 * (bell.lean - wanted) - pushOf(water.current, bell.depth) / 36);
+  }
 
-  it('turns at both ends and never leaves the bar', () => {
-    let round = playing();
-    const headings = [round.heading];
-    for (let ms = 0; ms < ONE_SWEEP_MS; ms += FRAME_MS) {
-      round = step(round, FRAME_MS);
-      expect(round.marker).toBeGreaterThanOrEqual(0);
-      expect(round.marker).toBeLessThanOrEqual(1);
-      if (round.heading !== headings.at(-1)) headings.push(round.heading);
+  function playedIn(frames: number, frameMs: number) {
+    const random = seeded(5);
+    const happened: Happening[] = [];
+    let round = act(createRound(random), random);
+    for (let tenths = 0; tenths < 300; tenths++) {
+      round = pressBy(round, steered(round)).round;
+      for (let frame = 0; frame < frames; frame++) {
+        const played = step(round, frameMs, random);
+        round = played.round;
+        happened.push(...played.happened.filter((one) => one !== 'leak'));
+      }
     }
-    expect(headings).toEqual([1, -1, 1]);
-  });
-});
+    return { round, happened };
+  }
 
-describe('a hit', () => {
   it.each([
-    ['lowest', LOWEST],
-    ['middle', MIDDLE],
-    ['highest', HIGHEST],
-  ])('scores one, narrows the zone and moves it off the marker, %s random', (_, random) => {
-    let round = playing(random);
-    for (let score = 1; score <= 60; score++) {
-      const before = untilInside(round);
-      round = act(before, random);
-      expect(round).toMatchObject({ phase: 'playing', score, marker: before.marker });
-      expect(round.zone.width).toBeLessThanOrEqual(before.zone.width);
-      expect(round.zone.start).toBeGreaterThanOrEqual(0);
-      expect(round.zone.start + round.zone.width).toBeLessThanOrEqual(1);
-      expect(isInside(round)).toBe(false);
-    }
-    expect(round.zone.width).toBeLessThan(playing(random).zone.width);
+    [10, 10],
+    [40, 2.5],
+    [12, 1000 / 120],
+    [6, 1000 / 60],
+  ])('makes the same round of %i frames of %f ms as of one of 100 ms', (frames, frameMs) => {
+    const long = playedIn(1, 100);
+    const short = playedIn(frames, frameMs);
+    expect(Math.abs(short.round.spareMs - long.round.spareMs)).toBeLessThan(0.001);
+    expect({ ...short.round, spareMs: 0 }).toEqual({ ...long.round, spareMs: 0 });
+    expect(short.happened).toEqual(long.happened);
+    expect(long.happened.filter((one) => one === 'caught').length).toBeGreaterThan(2);
+    expect(long.happened.filter((one) => one === 'sign').length).toBeGreaterThan(1);
+    expect(long.round.phase).toBe('playing');
   });
 
-  it('leaves at least a tenth of a second to hit the narrowest zone', () => {
-    const late = afterHits(200, MIDDLE);
-    expect(late.zone.width).toBe(afterHits(199, MIDDLE).zone.width);
-    let inside = untilInside(late);
-    let ms = 0;
-    for (; isInside(inside); ms++) inside = step(inside, 1);
-    expect(ms).toBeGreaterThanOrEqual(100);
+  it('goes on by 100 ms after a stall, and keeps what is too short for a step', () => {
+    expect(step(pressed(), 3000, MIDDLE)).toEqual(step(pressed(), 100, MIDDLE));
+    const waiting = step(pressed(), 5, MIDDLE).round;
+    expect(waiting).toEqual({ ...pressed(), spareMs: 5 });
+    expect(step(waiting, 5, MIDDLE).round.spareMs).toBeCloseTo(10 - 1000 / 120);
+  });
+});
+
+describe('letting go', () => {
+  const deep = () => pressed({ bell: bellAt(50) });
+
+  it('costs one gulp each time, and only when a pressed bell is let go', () => {
+    const released = pressBy(deep(), null);
+    expect(released.happened).toEqual(['gulp']);
+    expect(released.round).toEqual({ ...deep(), hold: null, bell: bellAt(50, { air: 0.92 }) });
+    expect(pressBy(released.round, null)).toEqual({ round: released.round, happened: [] });
+    const again = pressBy(pressBy(released.round, thumb(0)).round, null);
+    expect(again.round.bell.air).toBeCloseTo(0.84);
   });
 
-  it('needs the marker inside the zone: just before it and just past it both miss', () => {
-    let round = playing();
-    const seen = [isInside(round)];
-    for (let ms = 0; ms < ONE_SWEEP_MS && round.heading === 1; ms++) {
-      const last = round;
-      round = step(round, 1);
-      if (isInside(round) === seen.at(-1)) continue;
-      seen.push(isInside(round));
-      expect(act(isInside(round) ? last : round, MIDDLE).phase).toBe('over');
-      expect(act(isInside(round) ? round : last, MIDDLE).score).toBe(1);
-    }
-    expect(seen).toEqual([false, true, false]);
+  it('costs none when one hold follows another, at a pause, or close to the surface', () => {
+    const swapped = pressBy(deep(), { by: 'keys', side: 1 });
+    expect(swapped).toEqual({
+      round: { ...deep(), hold: { by: 'keys', side: 1 } },
+      happened: [],
+    });
+    const resumed = resume(pause(deep()));
+    expect(pressBy(resumed, null).round.bell.air).toBe(1);
+    expect(pressBy(pressed({ bell: bellAt(1) }), null).happened).toEqual([]);
   });
 
-  it('makes the marker faster', () => {
-    const travelled = (hits: number) => {
-      const round = { ...afterHits(hits, MIDDLE), marker: 0, heading: 1 as const };
-      return step(round, 100).marker;
+  it('ends the round with the next step if it took the last air', () => {
+    const gone = pressBy(pressed({ bell: bellAt(50, { air: 0.05 }) }), null).round;
+    expect(gone.phase).toBe('playing');
+    expect(step(gone, 10, MIDDLE)).toMatchObject({ round: { phase: 'over' }, happened: ['over'] });
+  });
+});
+
+describe('what happens', () => {
+  it('tells of a leak only while air gets out', () => {
+    const leaning = { bell: bellAt(50, { lean: 5 }) };
+    expect(step(pressed(leaning), 50, MIDDLE).happened).toEqual(['leak']);
+    expect(step(pressed({ bell: bellAt(50) }), 50, MIDDLE).happened).toEqual([]);
+    const floating = { ...playing(), bell: bellAt(0, { lean: 20 }) };
+    expect(step(floating, 50, MIDDLE).happened).toEqual([]);
+  });
+
+  it('ends with the last air, and scores the whole metres of the greatest depth', () => {
+    const rising = {
+      ...pressed({ hold: null }),
+      greatest: 61.9,
+      bell: bellAt(50, { lean: 30, speed: -3, air: 0.01 }),
     };
-    expect(travelled(5)).toBeGreaterThan(travelled(0));
+    const { round, happened } = step(rising, 100, MIDDLE);
+    expect(happened).toEqual(['leak', 'over']);
+    expect(round).toMatchObject({ phase: 'over', hold: null, bell: { air: 0 } });
+    expect(round.bell.depth).toBeLessThan(50);
+    expect(scoreOf(round)).toBe(61);
   });
 
-  it('counts one of two acts in the same frame: the second finds the zone gone', () => {
-    const twice = act(act(untilInside(playing()), MIDDLE), MIDDLE);
-    expect(twice).toMatchObject({ phase: 'over', score: 1 });
+  it('goes on if a bubble comes with the last air', () => {
+    const saved = pressed({
+      bell: bellAt(50, { lean: 30, air: 0.0001 }),
+      water: { ...pressed().water, bubbles: [{ x: 375, below: 1 }] },
+    });
+    const { round, happened } = step(saved, 9, MIDDLE);
+    expect(happened).toEqual(['leak', 'caught']);
+    expect(round.phase).toBe('playing');
+    expect(round.bell.air).toBeCloseTo(0.2);
   });
 });

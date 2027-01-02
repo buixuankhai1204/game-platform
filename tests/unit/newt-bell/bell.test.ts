@@ -14,17 +14,12 @@ import {
   type Side,
 } from '../../../src/logic/newt-bell/bell';
 import { pondAt } from '../../../src/logic/newt-bell/pond';
+import { bellAt, STEP } from './support';
 
-const STEP = 1 / 120;
 const SIDES = [-1, 1] as const;
 
 const thumb = (place: number): Hold => ({ by: 'thumb', place });
 const keys = (side: Side): Hold => ({ by: 'keys', side });
-
-function bellAt(depth: number, more: Partial<Bell> = {}): Bell {
-  const speed = depth > 0 ? pondAt(depth).sinkSpeed : 0;
-  return { depth, speed, lean: 0, press: 0, x: 375, air: 1, ...more };
-}
 
 function after(seconds: number, bell: Bell, hold: Hold, push = 0): Bell {
   let next = bell;
@@ -117,7 +112,7 @@ describe('the lean', () => {
     (depth) => {
       for (const side of SIDES) {
         const righted = after(1, bellAt(depth, { lean: side * 60 }), null, side * 30);
-        expect(Math.abs(righted.lean)).toBeLessThan(10);
+        expect(righted.lean).toBeCloseTo(side * 60 * Math.exp(-2));
         expect(righted.air).toBeGreaterThan(0);
       }
     },
