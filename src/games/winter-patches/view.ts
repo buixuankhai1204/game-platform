@@ -126,8 +126,10 @@ export function createView(scene: Scene): View {
       for (const offer of heldLast) {
         const { pattern } = table.offers[offer];
         const isMisfit = round.markShown && offer === held?.offer && !marks;
-        for (const box of pieceBoxes(round, offer, held))
+        for (const box of pieceBoxes(round, offer, held)) {
           drawCloth(pieces, box, pattern, isMisfit ? MISFIT : 1);
+          if (isMisfit) drawMark(pieces, box, WOOL);
+        }
       }
       for (const square of marks?.squares ?? []) drawMark(pieces, squareBox(square));
       for (const line of marks?.lines ?? []) drawFinishing(pieces, line);
@@ -201,8 +203,8 @@ function drawSign(pen: GameObjects.Graphics, { left, top }: Box, piecesToKnot: n
   }
 }
 
-function drawMark(pen: GameObjects.Graphics, { left, top }: Box) {
-  pen.lineStyle(5, BRIGHT).strokeRect(left + 4, top + 4, SQUARE - 8, SQUARE - 8);
+function drawMark(pen: GameObjects.Graphics, { left, top }: Box, colour = BRIGHT) {
+  pen.lineStyle(5, colour).strokeRect(left + 4, top + 4, SQUARE - 8, SQUARE - 8);
 }
 
 function drawFinishing(pen: GameObjects.Graphics, { along, index }: Line) {

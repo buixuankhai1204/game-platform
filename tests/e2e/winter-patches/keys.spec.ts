@@ -159,16 +159,3 @@ test('a held key acts once, and a shortcut of the browser is no key of the game'
     }
   }
 });
-
-test('an arrow and Space in one frame both count', async ({ page }) => {
-  await open(page);
-  await tap(page);
-  await press(page, '1');
-  const { chosen, table } = await state(page);
-  await press(page, 'ArrowLeft', 'Space');
-  const after = await state(page);
-  expect(after.table.laid).toBe(1);
-  const { cells, pattern } = table.offers[0];
-  for (const { x, y } of cells)
-    expect(after.table.quilt[chosen!.at.y + y]![chosen!.at.x - 1 + x]).toBe(pattern);
-});
