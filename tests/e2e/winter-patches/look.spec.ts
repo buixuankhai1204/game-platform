@@ -21,6 +21,7 @@ import {
   sorting,
   state,
   tap,
+  words,
   type State,
 } from './playing';
 
@@ -191,6 +192,7 @@ test('a knot is wound, and later unwound, before the eyes of the player', async 
   await tap(page);
   const finger = await createFinger(page);
   await playUntil(page, finger, sorting, (now) => knotsIn(now).length > 0);
+  expect((await drawn(page)).woolOnQuilt).toBeGreaterThan(0);
   await page.clock.runFor(110);
   const begun = await drawn(page);
   await page.clock.runFor(60);
@@ -248,7 +250,9 @@ test('at the end the last pieces shrink, move up to the quilt and grow dim', asy
   expect(first.offersAlpha).toBe(1);
   await page.clock.runFor(200);
   const halfway = await drawn(page);
+  expect(await words(page)).toBe('');
   await settle(page);
+  expect(await words(page)).toContain('No patch fits any more');
   const last = await drawn(page);
   expect(halfway.offers!.top).toBeLessThan(first.offers!.top);
   expect(last.offers!.top).toBeLessThan(halfway.offers!.top);

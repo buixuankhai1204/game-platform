@@ -38,7 +38,7 @@ import {
 const HOW_TO_PLAY =
   'Drag patches onto the quilt to finish full rows and columns, or choose with 1 to 3, move with the arrow keys and lay with Space';
 const ABOUT_KNOTS =
-  'Knots tie themselves where the loops count down; a row of one cloth loosens those beside it';
+  'Knots tie themselves where the loops count down. Finish their row or column to undo them, or the one beside it in a single cloth';
 const BEST_KEY = 'winter-patches-best';
 const FONT = { fontFamily: 'system-ui, sans-serif', color: '#fbf3e0', align: 'center' };
 
@@ -101,7 +101,10 @@ export class PlayScene extends Scene {
   update(_time: number, elapsedMs: number) {
     this.actedThisFrame = false;
     this.round = step(this.round, elapsedMs);
-    if (this.view.step(elapsedMs) && import.meta.env.MODE !== 'production') this.publishDrawn();
+    const wasEnding = this.view.isEnding();
+    if (!this.view.step(elapsedMs)) return;
+    if (wasEnding && !this.view.isEnding()) this.show();
+    else if (import.meta.env.MODE !== 'production') this.publishDrawn();
   }
 
   private addText(y: number, fontSize: number) {
@@ -239,12 +242,14 @@ export class PlayScene extends Scene {
     );
     this.score.setText(phase === 'playing' || phase === 'paused' ? `${table.score}` : '');
     this.pausedWords.setText(wordsIn('paused', 'Paused\nTap or press Space\nto go on'));
-    this.ending.setText(
-      wordsIn(
-        'over',
-        `No patch fits any more\nRows and columns ${table.score}\n${best}\n\nTap or press Space\nfor the start screen`,
-      ),
-    );
+    this.ending
+      .setVisible(!this.view.isEnding())
+      .setText(
+        wordsIn(
+          'over',
+          `No patch fits any more\nRows and columns ${table.score}\n${best}\n\nTap or press Space\nfor the start screen`,
+        ),
+      );
     this.pauseButton.setVisible(phase === 'playing');
     this.view.draw(this.round, this.held(), this.marks());
     if (import.meta.env.MODE !== 'production') this.publish();

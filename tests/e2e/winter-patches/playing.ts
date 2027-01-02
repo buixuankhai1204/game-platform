@@ -198,6 +198,16 @@ export async function playUntil(
   return now;
 }
 
+export async function playToTheEnd(
+  page: Page,
+  finger: Finger | 'keys',
+  choose: (now: State) => Move,
+): Promise<State> {
+  await playUntil(page, finger, choose, ({ phase }) => phase === 'over');
+  await page.clock.runFor(450);
+  return state(page);
+}
+
 export const isClear = (one: Box, other: Box) =>
   one.right <= other.left ||
   other.right <= one.left ||

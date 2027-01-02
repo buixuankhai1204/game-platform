@@ -97,6 +97,7 @@ export interface View {
   draw(round: Round, held: Held | null, marks: Marks | null): void;
   follow(before: Round, laid: Laid, from: Held | null): void;
   step(elapsedMs: number): boolean;
+  isEnding(): boolean;
   drawn(): Drawn;
 }
 
@@ -199,7 +200,11 @@ export function createView(scene: Scene): View {
         if (isCloth(square)) {
           const pressed = shareOf(latest('laid', isHere), LAYING);
           quilt.add(clothKey('patch', square, SQUARE), grown(box, 1 + 0.18 * (1 - pressed)));
-        } else drawKnot(quilt.pen, box, shareOf(latest('knot', isHere), TYING));
+          return;
+        }
+        const tied = shareOf(latest('knot', isHere), TYING);
+        if (tied < 1) drawSign(quilt.pen, box, 1, 0, 1 - tied);
+        drawKnot(quilt.pen, box, tied);
       }),
     );
     if (phase === 'over') return;
@@ -323,6 +328,7 @@ export function createView(scene: Scene): View {
       paint();
       return true;
     },
+    isEnding: () => movements.some(({ isLast }) => isLast),
     drawn: () => ({
       picture: picture.drawn(),
       patches: quilt.drawn(),
