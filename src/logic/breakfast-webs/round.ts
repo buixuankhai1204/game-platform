@@ -1,46 +1,56 @@
-export const RESTART_AFTER_MS = 500;
+import { follow, knotNear, lift, placeOf, takeHold, type Hold } from './hold';
+import { DEW_AT_START_MS, dewBackMs, MENDED_SHOWN_MS, MOST_DEW_MS, sizeOfWeb } from './morning';
+import { nearestFree, nearestInReach, threadsAtLimit, withKnotAt } from './reach';
+import { tanglesOf, type Point, type Web } from './tangles';
+import { weave, type Move } from './weaving';
 
-const FIRST_WIDTH = 0.3;
-const NARROWEST = 0.12;
-const NARROWED_BY = 0.92;
-const FIRST_BARS_PER_SECOND = 0.6;
-const FASTER_EACH_HIT = 0.02;
-const FASTEST_BARS_PER_SECOND = 1;
-const CLEAR_OF_MARKER = 0.05;
+export const RESTART_AFTER_MS = 500;
+export const TWIG_ANSWERS_MS = 300;
+
+const ROUNDING_SECONDS = 1e-9;
 
 export type Phase = 'ready' | 'playing' | 'paused' | 'over';
+export type Happening = 'taken' | 'limit' | 'twig' | 'mended' | 'over';
 
-export interface Zone {
-  readonly start: number;
-  readonly width: number;
-}
+type Random = () => number;
 
 export interface Round {
   readonly phase: Phase;
-  readonly marker: number;
-  readonly heading: 1 | -1;
-  readonly zone: Zone;
-  readonly score: number;
+  readonly web: Web;
+  readonly madeBy: readonly Move[];
+  readonly hold: Hold | null;
+  readonly twig: { readonly knot: number; readonly leftMs: number } | null;
+  readonly dewMs: number;
+  readonly addedMs: number;
+  readonly mended: number;
+  readonly shownMs: number;
   readonly overForMs: number;
 }
 
-export function createRound(random: () => number): Round {
-  return {
-    phase: 'ready',
-    marker: 0,
-    heading: 1,
-    zone: zoneClearOf(0, FIRST_WIDTH, random),
-    score: 0,
-    overForMs: 0,
-  };
+export function createRound(random: Random): Round {
+  return dealWeb(
+    {
+      phase: 'ready',
+      web: { knots: [], threads: [] },
+      madeBy: [],
+      hold: null,
+      twig: null,
+      dewMs: DEW_AT_START_MS,
+      addedMs: 0,
+      mended: 0,
+      shownMs: 0,
+      overForMs: 0,
+    },
+    random,
+  );
 }
 
-export function act(round: Round, random: () => number): Round {
+export function act(round: Round, random: Random): Round {
   switch (round.phase) {
     case 'ready':
       return { ...round, phase: 'playing' };
     case 'playing':
-      return isInZone(round) ? hit(round, random) : { ...round, phase: 'over' };
+      return round;
     case 'paused':
       return resume(round);
     case 'over':
@@ -48,42 +58,95 @@ export function act(round: Round, random: () => number): Round {
   }
 }
 
-export function step(round: Round, elapsedMs: number): Round {
+export function step(round: Round, elapsedMs: number, random: Random): Round {
   if (round.phase === 'over') return { ...round, overForMs: round.overForMs + elapsedMs };
   if (round.phase !== 'playing') return round;
-  const alongLoop = round.heading === 1 ? round.marker : 2 - round.marker;
-  const moved = (alongLoop + (elapsedMs / 1000) * barsPerSecond(round.score)) % 2;
-  return moved < 1
-    ? { ...round, marker: moved, heading: 1 }
-    : { ...round, marker: 2 - moved, heading: -1 };
+  if (round.shownMs > 0) {
+    const shownMs = round.shownMs - elapsedMs;
+    if (shownMs > 0) return { ...round, shownMs, twig: answering(round, elapsedMs) };
+    return step(dealWeb({ ...round, shownMs: 0 }, random), -shownMs, random);
+  }
+  const lastedMs = Math.min(round.dewMs, elapsedMs);
+  const next = carry(
+    { ...round, dewMs: round.dewMs - lastedMs, twig: answering(round, lastedMs) },
+    round.hold && lift(round.hold, lastedMs),
+  );
+  return next.dewMs > 0 ? next : { ...putDown(next), phase: 'over' };
 }
 
 export function pause(round: Round): Round {
-  return round.phase === 'playing' ? { ...round, phase: 'paused' } : round;
+  return round.phase === 'playing' ? { ...letGo(round), phase: 'paused' } : round;
 }
 
 export function resume(round: Round): Round {
   return round.phase === 'paused' ? { ...round, phase: 'playing' } : round;
 }
 
-function hit(round: Round, random: () => number): Round {
-  const width = Math.max(NARROWEST, round.zone.width * NARROWED_BY);
-  return { ...round, score: round.score + 1, zone: zoneClearOf(round.marker, width, random) };
+export function takeKnot(round: Round, finger: Point, lifts: boolean): Round {
+  if (round.phase !== 'playing' || round.shownMs > 0 || round.hold) return round;
+  const knot = knotNear(round.web, finger);
+  if (knot === null) return round;
+  if (round.web.knots[knot]!.onTwig) return { ...round, twig: { knot, leftMs: TWIG_ANSWERS_MS } };
+  return { ...round, hold: takeHold(round.web, knot, finger, lifts) };
 }
 
-function isInZone({ marker, zone }: Round): boolean {
-  return marker >= zone.start && marker <= zone.start + zone.width;
+export function moveFinger(round: Round, finger: Point): Round {
+  return round.hold ? carry(round, follow(round.hold, finger)) : round;
 }
 
-function barsPerSecond(score: number): number {
-  return Math.min(FASTEST_BARS_PER_SECOND, FIRST_BARS_PER_SECOND + score * FASTER_EACH_HIT);
+export function letGo(round: Round): Round {
+  if (!round.hold) return round;
+  const next = putDown(round);
+  if (tanglesOf(next.web).length > 0) return next;
+  const dewMs = Math.min(MOST_DEW_MS, next.dewMs + dewBackMs(next.mended + 1));
+  return {
+    ...next,
+    mended: next.mended + 1,
+    dewMs,
+    addedMs: dewMs - next.dewMs,
+    shownMs: MENDED_SHOWN_MS,
+  };
 }
 
-function zoneClearOf(marker: number, width: number, random: () => number): Zone {
-  const roomBefore = Math.max(0, marker - CLEAR_OF_MARKER - width);
-  const firstAfter = marker + CLEAR_OF_MARKER;
-  const roomAfter = Math.max(0, 1 - width - firstAfter);
-  const place = random() * (roomBefore + roomAfter);
-  const start = place < roomBefore ? place : firstAfter + place - roomBefore;
-  return { start, width };
+export function secondsLeft({ dewMs }: Pick<Round, 'dewMs'>): number {
+  return Math.ceil(dewMs / 1000 - ROUNDING_SECONDS);
+}
+
+export function secondsAdded({ dewMs, addedMs }: Pick<Round, 'dewMs' | 'addedMs'>): number {
+  return secondsLeft({ dewMs }) - secondsLeft({ dewMs: dewMs - addedMs });
+}
+
+export function happenedBetween(before: Round, after: Round): Happening[] {
+  const atLimit = ({ web }: Round) => (after.hold ? threadsAtLimit(web, after.hold.knot) : []);
+  const wasAtLimit = atLimit(before);
+  const happened: Record<Happening, boolean> = {
+    taken: !before.hold && after.hold !== null,
+    limit: atLimit(after).some((thread) => !wasAtLimit.includes(thread)),
+    twig: (after.twig?.leftMs ?? 0) > (before.twig?.leftMs ?? 0),
+    mended: after.mended > before.mended,
+    over: after.phase === 'over' && before.phase !== 'over',
+  };
+  return (Object.keys(happened) as Happening[]).filter((each) => happened[each]);
+}
+
+function dealWeb(round: Round, random: Random): Round {
+  const { web, madeBy } = weave(sizeOfWeb(round.mended + 1), random);
+  return { ...round, web, madeBy, twig: null, addedMs: 0 };
+}
+
+function carry(round: Round, hold: Hold | null): Round {
+  if (!hold || hold === round.hold) return round;
+  const place = nearestInReach(round.web, hold.knot, placeOf(hold));
+  return { ...round, hold, web: withKnotAt(round.web, hold.knot, place) };
+}
+
+function putDown(round: Round): Round {
+  if (!round.hold) return round;
+  const { knot, takenFrom } = round.hold;
+  const place = nearestFree(round.web, knot, round.web.knots[knot]!, takenFrom);
+  return { ...round, hold: null, web: withKnotAt(round.web, knot, place) };
+}
+
+function answering({ twig }: Round, elapsedMs: number): Round['twig'] {
+  return twig && twig.leftMs > elapsedMs ? { ...twig, leftMs: twig.leftMs - elapsedMs } : null;
 }

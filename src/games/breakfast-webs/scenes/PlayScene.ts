@@ -1,19 +1,26 @@
 import { Core, GameObjects, Input, Scale, Scene, Scenes, Sound, type Types } from 'phaser';
+import { threadsAtLimit } from '../../../logic/breakfast-webs/reach';
 import {
   act,
   createRound,
+  happenedBetween,
+  letGo,
+  moveFinger,
   pause,
   resume,
+  secondsAdded,
+  secondsLeft,
   step,
+  takeKnot,
   type Round,
 } from '../../../logic/breakfast-webs/round';
+import { tanglesOf } from '../../../logic/breakfast-webs/tangles';
+import { createView, DROP, HEIGHT, WIDTH, type View } from '../view';
 
-export const WIDTH = 750;
-export const HEIGHT = 1334;
-
-const HOW_TO_PLAY = 'Tap while the marker is in the light';
+const HOW_TO_PLAY =
+  'Drag knots until no threads cross. Or choose one with Tab and move it with the arrows.';
 const BEST_KEY = 'breakfast-webs-best';
-const FONT = { fontFamily: 'system-ui, sans-serif', color: '#f4f1e8', align: 'center' };
+const FONT = { fontFamily: 'system-ui, sans-serif', color: '#f1f5ec', align: 'center' };
 const POINT_SOUND = { from: 660, to: 990, seconds: 0.12 };
 const END_SOUND = { from: 220, to: 90, seconds: 0.4 };
 
@@ -21,9 +28,14 @@ export class PlayScene extends Scene {
   private best = 0;
   private actedThisFrame = false;
   private round!: Round;
-  private board!: Board;
+  private holder: Input.Pointer | null = null;
+  private view!: View;
   private headline!: GameObjects.Text;
   private message!: GameObjects.Text;
+  private webs!: GameObjects.Text;
+  private seconds!: GameObjects.Text;
+  private added!: GameObjects.Text;
+  private tangles!: GameObjects.Text;
   private pauseButton!: GameObjects.Text;
 
   constructor() {
@@ -34,9 +46,18 @@ export class PlayScene extends Scene {
     this.best = Math.max(this.best, readBest());
     this.actedThisFrame = false;
     this.round = createRound(Math.random);
-    this.board = createBoard(this);
-    this.headline = this.addText(280, 112);
-    this.message = this.addText(1040, 44).setLineSpacing(16);
+    this.holder = null;
+    this.view = createView(this);
+    this.headline = this.addText(190, 88);
+    this.message = this.addText(960, 44).setLineSpacing(12);
+    this.webs = this.addText(DROP.y, 44).setX(40).setOrigin(0, 0.5);
+    this.seconds = this.addText(DROP.y, 60)
+      .setX(DROP.x + 55)
+      .setOrigin(0, 0.5);
+    this.added = this.addText(DROP.y, 44)
+      .setX(DROP.x + 145)
+      .setOrigin(0, 0.5);
+    this.tangles = this.addText(215, 40);
     this.pauseButton = this.add
       .text(WIDTH, 0, 'II', { ...FONT, fontSize: 60, fontStyle: 'bold', padding: { x: 60, y: 45 } })
       .setOrigin(1, 0)
@@ -47,7 +68,7 @@ export class PlayScene extends Scene {
 
   update(_time: number, elapsedMs: number) {
     this.actedThisFrame = false;
-    this.become(step(this.round, elapsedMs));
+    this.become(step(this.round, elapsedMs, Math.random));
   }
 
   private addText(y: number, fontSize: number) {
@@ -76,7 +97,18 @@ export class PlayScene extends Scene {
     this.input.keyboard?.addCapture('SPACE');
     this.input.keyboard?.on(`${KEY_DOWN}SPACE`, oncePerPress(actNow));
     this.input.keyboard?.on(`${KEY_DOWN}P`, oncePerPress(togglePause));
-    this.input.on(Input.Events.POINTER_DOWN, actNow);
+    this.input.on(Input.Events.POINTER_DOWN, (pointer: Input.Pointer) => {
+      if (this.round.phase !== 'playing') actNow();
+      else if (pointer.leftButtonDown() && !this.actedThisFrame) this.take(pointer);
+    });
+    this.input.on(Input.Events.POINTER_MOVE, (pointer: Input.Pointer) => {
+      if (this.holder === pointer) this.become(moveFinger(this.round, this.placeUnder(pointer)));
+    });
+    const lift = (pointer: Input.Pointer) => {
+      if (this.holder === pointer && !pointer.leftButtonDown()) this.become(letGo(this.round));
+    };
+    this.input.on(Input.Events.POINTER_UP, lift);
+    this.input.on(Input.Events.POINTER_UP_OUTSIDE, lift);
 
     this.pauseButton.on(
       Input.Events.GAMEOBJECT_POINTER_DOWN,
@@ -96,13 +128,26 @@ export class PlayScene extends Scene {
     });
   }
 
+  private take(pointer: Input.Pointer) {
+    const next = takeKnot(this.round, this.placeUnder(pointer), pointer.wasTouch);
+    if (next.hold && !this.round.hold) this.holder = pointer;
+    this.become(next);
+  }
+
+  private placeUnder(pointer: Input.Pointer) {
+    const { x, y } = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
+    return { x, y };
+  }
+
   private become(next: Round) {
     const before = this.round;
     this.round = next;
-    if (next.score > before.score) this.playSound(POINT_SOUND);
-    if (next.phase === 'over' && before.phase !== 'over') {
+    if (!next.hold) this.holder = null;
+    const happened = happenedBetween(before, next);
+    if (happened.includes('mended')) this.playSound(POINT_SOUND);
+    if (happened.includes('over')) {
       this.playSound(END_SOUND);
-      this.best = Math.max(this.best, next.score);
+      this.best = Math.max(this.best, next.mended);
       writeBest(this.best);
     }
     if (next.phase === 'ready' && before.phase === 'over') this.scene.restart();
@@ -110,21 +155,30 @@ export class PlayScene extends Scene {
   }
 
   private show() {
-    const { phase, score } = this.round;
+    const { phase, mended, shownMs } = this.round;
     const best = `Best ${this.best}`;
     const words = {
       ready: [
         document.title,
-        `${HOW_TO_PLAY}\n\nTap or press Space to start\nPress P to pause\n${best}`,
+        `${HOW_TO_PLAY}\n\nTap or press Space to start\nPress P or tap II to pause\n${best}`,
       ],
-      playing: [`${score}`, ''],
-      paused: ['Paused', 'Tap or press Space to go on'],
-      over: [`${score}`, `Round over\n${best}\n\nTap or press Space\nfor the start screen`],
+      playing: ['', ''],
+      paused: ['', 'Paused\nTap or press Space to go on'],
+      over: [
+        `Webs ${mended}`,
+        `The dew has dried\n${best}\n\nTap or press Space\nfor the start screen`,
+      ],
     }[phase];
     this.headline.setText(words[0]!);
     this.message.setText(words[1]!);
+    const isInRound = phase === 'playing' || phase === 'paused';
+    const left = tanglesOf(this.round.web).length;
+    this.webs.setText(isInRound ? `Webs ${mended}` : '');
+    this.seconds.setText(isInRound ? `${secondsLeft(this.round)}` : '');
+    this.added.setText(shownMs > 0 && isInRound ? addedWords(secondsAdded(this.round)) : '');
+    this.tangles.setText(phase === 'playing' ? tangleWords(left) : '');
     this.pauseButton.setVisible(phase === 'playing');
-    this.board.draw(this.round);
+    this.view.draw(this.round);
     if (import.meta.env.MODE !== 'production') this.publish();
   }
 
@@ -145,7 +199,14 @@ export class PlayScene extends Scene {
           bottom: (bounds.bottom - y) / height,
         };
       });
-    document.body.dataset.state = JSON.stringify({ ...this.round, best: this.best, texts });
+    document.body.dataset.state = JSON.stringify({
+      ...this.round,
+      best: this.best,
+      tangles: tanglesOf(this.round.web),
+      atLimit: this.round.hold ? threadsAtLimit(this.round.web, this.round.hold.knot) : [],
+      wayBack: this.round.madeBy.map(({ knot, from }) => ({ knot, to: from })).reverse(),
+      texts,
+    });
   }
 
   private playSound({ from, to, seconds }: typeof POINT_SOUND) {
@@ -180,29 +241,11 @@ function writeBest(best: number) {
   }
 }
 
-interface Board {
-  draw(round: Round): void;
+function addedWords(seconds: number): string {
+  return seconds > 0 ? `+${seconds} s` : '';
 }
 
-const BAR = { x: 55, y: HEIGHT / 2, width: WIDTH - 110, height: 90 };
-const BAR_COLOUR = 0x33425a;
-const ZONE_COLOUR = 0xffc857;
-const MARKER_COLOUR = 0xf4f1e8;
-const MISSED_COLOUR = 0xff5d5d;
-
-function createBoard(scene: Scene): Board {
-  const bar = scene.add.rectangle(BAR.x, BAR.y, BAR.width, BAR.height, BAR_COLOUR);
-  const zone = scene.add.rectangle(BAR.x, BAR.y, BAR.width, BAR.height, ZONE_COLOUR);
-  const marker = scene.add.rectangle(BAR.x, BAR.y, 12, BAR.height + 60, MARKER_COLOUR);
-  bar.setOrigin(0, 0.5);
-  zone.setOrigin(0, 0.5);
-  return {
-    draw(round) {
-      zone.setX(BAR.x + round.zone.start * BAR.width);
-      zone.setSize(round.zone.width * BAR.width, BAR.height);
-      marker.setX(BAR.x + round.marker * BAR.width);
-      marker.setFillStyle(round.phase === 'over' ? MISSED_COLOUR : MARKER_COLOUR);
-      for (const shape of [bar, zone, marker]) shape.setAlpha(round.phase === 'paused' ? 0.35 : 1);
-    },
-  };
+function tangleWords(count: number): string {
+  if (count === 0) return 'Mended';
+  return count === 1 ? '1 tangle' : `${count} tangles`;
 }
