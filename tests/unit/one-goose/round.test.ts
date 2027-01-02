@@ -1,154 +1,151 @@
 import { describe, expect, it } from 'vitest';
+import { beginFlight, CLOUD_START } from '../../../src/logic/one-goose/flight';
 import {
   act,
   createRound,
+  hold,
   pause,
   RESTART_AFTER_MS,
   resume,
   step,
+  type Happening,
   type Round,
 } from '../../../src/logic/one-goose/round';
+import { gapForSteadyFlyer } from '../../../src/logic/one-goose/steady';
+import { seeded } from './seeded';
 
-const LOWEST = () => 0;
-const MIDDLE = () => 0.5;
-const HIGHEST = () => 1 - Number.EPSILON;
-const FRAME_MS = 1000 / 60;
-const ONE_SWEEP_MS = 4000;
+const SEED = 3;
+const FRAME_MS = 10;
+const random = () => seeded(SEED);
+const playing = () => act(createRound(random()), random());
 
-const playing = (random = MIDDLE) => act(createRound(random), random);
-
-const isInside = ({ marker, zone }: Round) =>
-  marker >= zone.start && marker <= zone.start + zone.width;
-
-function untilInside(round: Round): Round {
-  let next = round;
-  for (let ms = 0; ms < ONE_SWEEP_MS && !isInside(next); ms += FRAME_MS)
-    next = step(next, FRAME_MS);
-  return next;
+interface Flown {
+  readonly round: Round;
+  readonly happened: readonly Happening[];
 }
 
-function afterHits(hits: number, random: () => number): Round {
-  let round = playing(random);
-  for (let i = 0; i < hits; i++) round = act(untilInside(round), random);
-  return round;
+function flyOn(from: Round, ms: number, by: number, draws: () => number): Flown {
+  let round = from;
+  const happened: Happening[] = [];
+  for (let flown = 0; flown < ms; flown += by) {
+    const stepped = step(round, by, draws);
+    round = stepped.round;
+    happened.push(...stepped.happened);
+  }
+  return { round, happened };
 }
 
-const missed = () => act(playing(), MIDDLE);
+function justBeforeJoining(round: Round, joined = round.joined): Round {
+  const gap = gapForSteadyFlyer(round.flock) ?? NaN;
+  const ahead = round.flock.geese[gap] ?? NaN;
+  const y = ahead + round.flock.level.gap / 2;
+  const flight = { ...beginFlight(round.flock), y, faster: 0, wayIn: 107, cloud: 100 };
+  return { ...round, flight, joined };
+}
+
+function ended(): Round {
+  const { flight } = playing();
+  const atTheCloud = { ...playing(), joined: 4, flight: { ...flight, cloud: flight.y } };
+  return step(atTheCloud, FRAME_MS, random()).round;
+}
 
 describe('phases', () => {
-  it('waits when ready, and the first act starts without scoring or missing', () => {
-    const ready = createRound(MIDDLE);
-    expect(step(ready, 1000)).toEqual(ready);
-    expect(act(ready, MIDDLE)).toEqual({ ...ready, phase: 'playing' });
+  it('waits when ready, and the first act starts the same round', () => {
+    const ready = createRound(random());
+    expect(step(ready, 1000, random()).round).toEqual(ready);
+    expect(act(ready, random())).toEqual({ ...ready, phase: 'playing' });
   });
 
-  it('stands still while paused, and both ways back go on from the same place', () => {
-    const before = untilInside(playing());
+  it('changes nothing while paused, and both ways back go on from the same place', () => {
+    const before = flyOn(playing(), 700, FRAME_MS, random()).round;
     const paused = pause(before);
     expect(paused.phase).toBe('paused');
-    expect(step(paused, 5000)).toEqual(paused);
+    expect(step(paused, 5000, random())).toEqual({ round: paused, happened: [] });
     expect(resume(paused)).toEqual(before);
-    expect(act(paused, MIDDLE)).toEqual(before);
+    expect(act(paused, random())).toEqual(before);
   });
 
-  it('pauses only a round being played, and resumes only a paused one', () => {
-    for (const round of [createRound(MIDDLE), missed(), pause(playing())]) {
+  it('pauses and holds only in a round being played, and resumes only a paused one', () => {
+    for (const round of [createRound(random()), ended(), pause(playing())]) {
       expect(pause(round)).toEqual(round);
+      expect(hold(round, true)).toEqual(round);
     }
-    for (const round of [createRound(MIDDLE), missed(), playing()]) {
+    for (const round of [createRound(random()), ended(), playing()]) {
       expect(resume(round)).toEqual(round);
     }
+    expect(act(playing(), random())).toEqual(playing());
   });
 
-  it('ends on a miss, keeps the score, and starts afresh only half a second later', () => {
-    const over = act(afterHits(3, MIDDLE), MIDDLE);
-    expect(over).toMatchObject({ phase: 'over', score: 3 });
-    expect(act(over, MIDDLE)).toEqual(over);
-    const hurried = step(over, RESTART_AFTER_MS - 1);
-    expect(act(hurried, MIDDLE)).toEqual(hurried);
-    expect(hurried.marker).toBe(over.marker);
-    expect(act(step(hurried, 1), MIDDLE)).toEqual(createRound(MIDDLE));
-    expect(RESTART_AFTER_MS).toBe(500);
+  it('lets go of the button at a pause and at the end', () => {
+    const held = hold(playing(), true);
+    expect(held.held).toBe(true);
+    expect(resume(pause(held)).held).toBe(false);
+    const over = flyOn(held, 10_000, FRAME_MS, random()).round;
+    expect(over).toMatchObject({ phase: 'over', held: false });
   });
-});
 
-describe('the marker', () => {
-  it.each([400, 1700, 2500, 61_000])(
-    'is at the same place after one step of %i ms as after many short ones',
-    (ms) => {
-      const long = step(playing(), ms);
-      let short = playing();
-      for (let i = 0; i < ms / 4; i++) short = step(short, 4);
-      expect(short.marker).toBeCloseTo(long.marker, 6);
-      expect(short.heading).toBe(long.heading);
-    },
-  );
-
-  it('turns at both ends and never leaves the bar', () => {
-    let round = playing();
-    const headings = [round.heading];
-    for (let ms = 0; ms < ONE_SWEEP_MS; ms += FRAME_MS) {
-      round = step(round, FRAME_MS);
-      expect(round.marker).toBeGreaterThanOrEqual(0);
-      expect(round.marker).toBeLessThanOrEqual(1);
-      if (round.heading !== headings.at(-1)) headings.push(round.heading);
-    }
-    expect(headings).toEqual([1, -1, 1]);
+  it('keeps the count at the end, and starts afresh only half a second later', () => {
+    const over = { ...ended(), overForMs: 0 };
+    expect(over).toMatchObject({ phase: 'over', joined: 4 });
+    const hurried = step(over, RESTART_AFTER_MS - 1, random()).round;
+    expect(act(hurried, random())).toEqual(hurried);
+    const later = step(hurried, 1, random()).round;
+    expect(later.overForMs).toBe(500);
+    expect(act(later, random())).toEqual(createRound(random()));
   });
 });
 
-describe('a hit', () => {
-  it.each([
-    ['lowest', LOWEST],
-    ['middle', MIDDLE],
-    ['highest', HIGHEST],
-  ])('scores one, narrows the zone and moves it off the marker, %s random', (_, random) => {
-    let round = playing(random);
-    for (let score = 1; score <= 60; score++) {
-      const before = untilInside(round);
-      round = act(before, random);
-      expect(round).toMatchObject({ phase: 'playing', score, marker: before.marker });
-      expect(round.zone.width).toBeLessThanOrEqual(before.zone.width);
-      expect(round.zone.start).toBeGreaterThanOrEqual(0);
-      expect(round.zone.start + round.zone.width).toBeLessThanOrEqual(1);
-      expect(isInside(round)).toBe(false);
-    }
-    expect(round.zone.width).toBeLessThan(playing(random).zone.width);
+describe('the button', () => {
+  it('makes our goose faster while held and slower while free', () => {
+    const { faster } = playing().flight;
+    expect(step(hold(playing(), true), 500, random()).round.flight.faster).toBeCloseTo(
+      faster + 170,
+    );
+    expect(step(playing(), 500, random()).round.flight.faster).toBeCloseTo(faster - 170);
+  });
+});
+
+describe('a joined flock', () => {
+  it('counts one, and the next one is there 1200 ms later', () => {
+    const joined = step(justBeforeJoining(playing()), FRAME_MS, random());
+    expect(joined.happened).toContain('joined');
+    expect(joined.round).toMatchObject({ phase: 'playing', joined: 1 });
+    const next = joined.round.coming?.flock;
+    const nearly = step(joined.round, 1190, random()).round;
+    expect(nearly.coming?.flock).toBe(next);
+    const there = step(nearly, FRAME_MS, random()).round;
+    expect(there).toMatchObject({ joined: 1, coming: null, flock: next });
+    expect(there.flight.cloud).toBe(CLOUD_START);
   });
 
-  it('leaves at least a tenth of a second to hit the narrowest zone', () => {
-    const late = afterHits(200, MIDDLE);
-    expect(late.zone.width).toBe(afterHits(199, MIDDLE).zone.width);
-    let inside = untilInside(late);
-    let ms = 0;
-    for (; isInside(inside); ms++) inside = step(inside, 1);
-    expect(ms).toBeGreaterThanOrEqual(100);
+  it('is followed by a harder one', () => {
+    const { coming } = step(justBeforeJoining(playing(), 9), FRAME_MS, random()).round;
+    expect(coming?.flock.level).toMatchObject({ flockSpeed: 680, falls: 2, windy: true });
+  });
+});
+
+describe('time', () => {
+  it('passes the same in one long step and in many short ones, over a join and a fall', () => {
+    const start = justBeforeJoining(playing(), 9);
+    const [oneDraw, manyDraws] = [random(), random()];
+    const long = flyOn(start, 5000, 5000, oneDraw);
+    const short = flyOn(start, 5000, 4, manyDraws);
+    expect(short).toEqual(long);
+    expect(long.round).toMatchObject({ phase: 'playing', joined: 10, coming: null });
+    expect(long.round.flight.geese).not.toEqual(long.round.flock.geese);
+    expect(long.happened).toEqual(expect.arrayContaining(['joined', 'came', 'tired']));
   });
 
-  it('needs the marker inside the zone: just before it and just past it both miss', () => {
-    let round = playing();
-    const seen = [isInside(round)];
-    for (let ms = 0; ms < ONE_SWEEP_MS && round.heading === 1; ms++) {
-      const last = round;
-      round = step(round, 1);
-      if (isInside(round) === seen.at(-1)) continue;
-      seen.push(isInside(round));
-      expect(act(isInside(round) ? last : round, MIDDLE).phase).toBe('over');
-      expect(act(isInside(round) ? round : last, MIDDLE).score).toBe(1);
-    }
-    expect(seen).toEqual([false, true, false]);
-  });
-
-  it('makes the marker faster', () => {
-    const travelled = (hits: number) => {
-      const round = { ...afterHits(hits, MIDDLE), marker: 0, heading: 1 as const };
-      return step(round, 100).marker;
-    };
-    expect(travelled(5)).toBeGreaterThan(travelled(0));
-  });
-
-  it('counts one of two acts in the same frame: the second finds the zone gone', () => {
-    const twice = act(act(untilInside(playing()), MIDDLE), MIDDLE);
-    expect(twice).toMatchObject({ phase: 'over', score: 1 });
+  it('tells each thing that happens once', () => {
+    const idle = flyOn(playing(), 40_000, FRAME_MS, random());
+    expect(idle.happened).toEqual(['came', 'sky ended']);
+    const { flight, flock } = justBeforeJoining(playing());
+    const beside = { ...playing(), flock, flight: { ...flight, wayIn: 0 } };
+    const turned = flyOn(beside, 200, FRAME_MS, random());
+    expect(turned.happened).toEqual(['turning']);
+    const touching = { ...beside, flight: { ...flight, y: (flock.geese[3] ?? NaN) + 20 } };
+    const bumped = flyOn(touching, 200, FRAME_MS, random());
+    expect(bumped.happened).toEqual(['bumped']);
+    expect(bumped.round.phase).toBe('over');
   });
 });

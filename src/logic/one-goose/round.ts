@@ -1,46 +1,65 @@
-export const RESTART_AFTER_MS = 500;
+import {
+  beginFlight,
+  CLOUD_START,
+  tick,
+  TICKS_PER_SECOND,
+  tiredGoose,
+  type Flight,
+  type Flock,
+} from './flight';
+import { nextFlock } from './flock';
 
-const FIRST_WIDTH = 0.3;
-const NARROWEST = 0.12;
-const NARROWED_BY = 0.92;
-const FIRST_BARS_PER_SECOND = 0.6;
-const FASTER_EACH_HIT = 0.02;
-const FASTEST_BARS_PER_SECOND = 1;
-const CLEAR_OF_MARKER = 0.05;
+export const RESTART_AFTER_MS = 500;
+export const TICKS_BETWEEN = 144;
+
+const WHOLE_TICK = 1000;
 
 export type Phase = 'ready' | 'playing' | 'paused' | 'over';
+export type Happening = 'came' | 'tired' | 'turning' | NonNullable<Flight['end']>;
 
-export interface Zone {
-  readonly start: number;
-  readonly width: number;
+export interface Coming {
+  readonly flock: Flock;
+  readonly inTicks: number;
 }
 
 export interface Round {
   readonly phase: Phase;
-  readonly marker: number;
-  readonly heading: 1 | -1;
-  readonly zone: Zone;
-  readonly score: number;
+  readonly held: boolean;
+  readonly flock: Flock;
+  readonly flight: Flight;
+  readonly coming: Coming | null;
+  readonly joined: number;
+  readonly unticked: number;
   readonly overForMs: number;
 }
 
-export function createRound(random: () => number): Round {
+export interface Stepped {
+  readonly round: Round;
+  readonly happened: readonly Happening[];
+}
+
+type Random = () => number;
+
+export function createRound(random: Random): Round {
+  const flock = nextFlock(0, random);
   return {
     phase: 'ready',
-    marker: 0,
-    heading: 1,
-    zone: zoneClearOf(0, FIRST_WIDTH, random),
-    score: 0,
+    held: false,
+    flock,
+    flight: beginFlight(flock),
+    coming: null,
+    joined: 0,
+    unticked: 0,
     overForMs: 0,
   };
 }
 
-export function act(round: Round, random: () => number): Round {
+export function act(round: Round, random: Random): Round {
   switch (round.phase) {
     case 'ready':
       return { ...round, phase: 'playing' };
     case 'playing':
-      return isInZone(round) ? hit(round, random) : { ...round, phase: 'over' };
+      return round;
     case 'paused':
       return resume(round);
     case 'over':
@@ -48,42 +67,63 @@ export function act(round: Round, random: () => number): Round {
   }
 }
 
-export function step(round: Round, elapsedMs: number): Round {
-  if (round.phase === 'over') return { ...round, overForMs: round.overForMs + elapsedMs };
-  if (round.phase !== 'playing') return round;
-  const alongLoop = round.heading === 1 ? round.marker : 2 - round.marker;
-  const moved = (alongLoop + (elapsedMs / 1000) * barsPerSecond(round.score)) % 2;
-  return moved < 1
-    ? { ...round, marker: moved, heading: 1 }
-    : { ...round, marker: 2 - moved, heading: -1 };
+export function hold(round: Round, held: boolean): Round {
+  return round.phase === 'playing' ? { ...round, held } : round;
 }
 
 export function pause(round: Round): Round {
-  return round.phase === 'playing' ? { ...round, phase: 'paused' } : round;
+  return round.phase === 'playing' ? { ...round, phase: 'paused', held: false } : round;
 }
 
 export function resume(round: Round): Round {
   return round.phase === 'paused' ? { ...round, phase: 'playing' } : round;
 }
 
-function hit(round: Round, random: () => number): Round {
-  const width = Math.max(NARROWEST, round.zone.width * NARROWED_BY);
-  return { ...round, score: round.score + 1, zone: zoneClearOf(round.marker, width, random) };
+export function step(before: Round, elapsedMs: number, random: Random): Stepped {
+  if (before.phase === 'over')
+    return { round: { ...before, overForMs: before.overForMs + elapsedMs }, happened: [] };
+  if (before.phase !== 'playing') return { round: before, happened: [] };
+  const happened: Happening[] = [];
+  let round = before;
+  let unticked = before.unticked + elapsedMs * TICKS_PER_SECOND;
+  for (; unticked >= WHOLE_TICK && round.phase === 'playing'; unticked -= WHOLE_TICK) {
+    const next = round.coming ? comeNearer(round, round.coming) : fly(round, random);
+    if (!round.coming) happened.push(...happenedBetween(round, next));
+    round = next;
+  }
+  if (round.phase === 'playing') return { round: { ...round, unticked }, happened };
+  return {
+    round: { ...round, unticked: 0, overForMs: unticked / TICKS_PER_SECOND },
+    happened,
+  };
 }
 
-function isInZone({ marker, zone }: Round): boolean {
-  return marker >= zone.start && marker <= zone.start + zone.width;
+export function shareOfTick({ unticked }: Round): number {
+  return unticked / WHOLE_TICK;
 }
 
-function barsPerSecond(score: number): number {
-  return Math.min(FASTEST_BARS_PER_SECOND, FIRST_BARS_PER_SECOND + score * FASTER_EACH_HIT);
+function fly(round: Round, random: Random): Round {
+  const flight = tick(round.flight, round.flock, round.held);
+  if (flight.end === 'joined') {
+    const joined = round.joined + 1;
+    const coming = { flock: nextFlock(joined, random), inTicks: TICKS_BETWEEN };
+    return { ...round, flight, joined, coming };
+  }
+  return flight.end ? { ...round, flight, phase: 'over', held: false } : { ...round, flight };
 }
 
-function zoneClearOf(marker: number, width: number, random: () => number): Zone {
-  const roomBefore = Math.max(0, marker - CLEAR_OF_MARKER - width);
-  const firstAfter = marker + CLEAR_OF_MARKER;
-  const roomAfter = Math.max(0, 1 - width - firstAfter);
-  const place = random() * (roomBefore + roomAfter);
-  const start = place < roomBefore ? place : firstAfter + place - roomBefore;
-  return { start, width };
+function comeNearer(round: Round, { flock, inTicks }: Coming): Round {
+  return inTicks > 1
+    ? { ...round, coming: { flock, inTicks: inTicks - 1 } }
+    : { ...round, flock, flight: beginFlight(flock), coming: null };
+}
+
+function happenedBetween({ flock, flight: before }: Round, { flight }: Round): Happening[] {
+  const tired = tiredGoose(flock, flight.fallsMs);
+  const happened: Happening[] = [];
+  if (before.cloud === CLOUD_START) happened.push('came');
+  if (tired !== null && tired !== tiredGoose(flock, before.fallsMs)) happened.push('tired');
+  if (before.wayIn === 0 && flight.wayIn > 0) happened.push('turning');
+  if (flight.end) happened.push(flight.end);
+  return happened;
 }

@@ -7,13 +7,18 @@ import {
   msToCloud,
   NO_RETURN_TICKS,
   tick,
+  TICK_MS,
   type Flight,
   type Flock,
   type Wind,
 } from '../../../src/logic/one-goose/flight';
 import { FIRST_PLACE, nextFlock, plainFlock } from '../../../src/logic/one-goose/flock';
 import { levelAfter } from '../../../src/logic/one-goose/level';
-import { flySteadily, gapForSteadyFlyer } from '../../../src/logic/one-goose/steady';
+import {
+  flySteadily,
+  gapForSteadyFlyer,
+  steadyFlyerHolds,
+} from '../../../src/logic/one-goose/steady';
 import { seeded } from './seeded';
 
 const WINDS: readonly Wind[] = ['headwind', 'calm', 'tailwind'];
@@ -42,6 +47,23 @@ function joinsWithTimeLeft(flock: Flock): boolean {
   if (gap === null) return false;
   const { end, y, cloud } = flySteadily(flock, gap);
   return end === 'joined' && msToCloud(y, cloud, flock.level.cloudSpeed) >= 600;
+}
+
+function flownAsDesigned(flock: Flock, gap: number): Flight {
+  const seen: Flight[] = [beginFlight(flock)];
+  let held = false;
+  let changedAt = 0;
+  for (let now = 0; ; now++) {
+    const flight = seen[now] as Flight;
+    if (flight.end) return flight;
+    const ms = now * TICK_MS;
+    if (ms >= 800 && ms - changedAt >= 100 - 1e-6) {
+      const holds = steadyFlyerHolds(seen[now - 150 / TICK_MS] as Flight, flock, gap);
+      if (holds !== held) changedAt = ms;
+      held = holds;
+    }
+    seen.push(tick(flight, flock, held));
+  }
 }
 
 function furthestIn(flock: Flock, held: boolean): number {
@@ -84,6 +106,20 @@ describe('a flock', () => {
     }
   });
 
+  it('starts anywhere from 600 to 860, with up to two closed places before the first gap', () => {
+    const starts = late.map(({ start }) => start);
+    expect(Math.min(...starts)).toBeGreaterThanOrEqual(600);
+    expect(Math.min(...starts)).toBeLessThan(610);
+    expect(Math.max(...starts)).toBeGreaterThan(850);
+    expect(Math.max(...starts)).toBeLessThanOrEqual(860);
+    const closedBefore = late.flatMap(({ geese, start }) => {
+      const firstBehind = geese.findIndex((goose) => goose > start);
+      const gap = geese.findIndex((_, goose) => goose >= firstBehind && hasGapBehind(geese, goose));
+      return gap < 0 ? [] : [gap - firstBehind];
+    });
+    expect(new Set(closedBefore)).toEqual(new Set([0, 1, 2]));
+  });
+
   it('has one gap ahead and one behind up to the sixth, later one to three in all', () => {
     for (const { geese, start } of flocksAfter(5, 40)) {
       expect(gapsOf(geese).map(([ahead]) => ahead > start)).toEqual([false, true]);
@@ -111,6 +147,15 @@ describe('a flock', () => {
   });
 });
 
+describe('the steady flyer', () => {
+  it('sees 150 ms late, waits for 800 ms and keeps a button for 100 ms', () => {
+    for (const flock of flocksAfter(20, 40)) {
+      const gap = gapForSteadyFlyer(flock) ?? NaN;
+      expect(flySteadily(flock, gap)).toEqual(flownAsDesigned(flock, gap));
+    }
+  });
+});
+
 describe('the plain flock', () => {
   it.each(WINDS)('can be joined steadily by the gap behind after any number, in %s', (wind) => {
     for (const joined of EVERY_NUMBER) {
@@ -132,7 +177,8 @@ describe('the plain flock', () => {
     expect(flocks.every(joinsWithTimeLeft)).toBe(true);
   });
 
-  it('comes when none of the draws can be joined', () => {
+  it('comes in calm air when none of the draws can be joined', () => {
+    expect(plainFlock(60).wind).toBe('calm');
     expect(nextFlock(60, () => 0)).toEqual(plainFlock(60));
   });
 });
