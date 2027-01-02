@@ -38,7 +38,7 @@ import {
 const HOW_TO_PLAY =
   'Drag patches onto the quilt to finish full rows and columns, or choose with 1 to 3, move with the arrow keys and lay with Space';
 const ABOUT_KNOTS =
-  'Knots tie themselves where the loops count down. Finish their row or column to undo them, or the one beside it in a single cloth';
+  'Knots tie themselves where the loops count down. Finish a knot’s row or column to undo it, or finish one beside it in a single cloth';
 const BEST_KEY = 'winter-patches-best';
 const FONT = { fontFamily: 'system-ui, sans-serif', color: '#fbf3e0', align: 'center' };
 
