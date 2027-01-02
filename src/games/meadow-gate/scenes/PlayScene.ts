@@ -1,19 +1,31 @@
-import { Core, GameObjects, Input, Scale, Scene, Scenes, Sound, type Types } from 'phaser';
+import {
+  Core,
+  GameObjects,
+  Input,
+  Scale,
+  Scene,
+  Scenes,
+  Sound,
+  type Geom,
+  type Types,
+} from 'phaser';
 import {
   act,
   createRound,
   pause,
   resume,
   step,
+  tap,
   type Round,
+  type Turn,
 } from '../../../logic/meadow-gate/round';
+import { advance, currentLeg, show, type Showing } from '../../../logic/meadow-gate/showing';
+import { boardAt, createBoard, FONT, HEIGHT, WIDTH, type Board, type Drawn } from '../view';
 
-export const WIDTH = 750;
-export const HEIGHT = 1334;
-
-const HOW_TO_PLAY = 'Tap while the marker is in the light';
+const HOW_TO_PLAY = 'Send bees to open flowers of their shape: only three can wait at the gate';
 const BEST_KEY = 'meadow-gate-best';
-const FONT = { fontFamily: 'system-ui, sans-serif', color: '#f4f1e8', align: 'center' };
+const PLATE = { y: 560, width: 620, height: 300 };
+const PLATE_COLOUR = 0x0d141f;
 const POINT_SOUND = { from: 660, to: 990, seconds: 0.12 };
 const END_SOUND = { from: 220, to: 90, seconds: 0.4 };
 
@@ -21,9 +33,15 @@ export class PlayScene extends Scene {
   private best = 0;
   private actedThisFrame = false;
   private round!: Round;
+  private showing!: Showing | null;
   private board!: Board;
-  private headline!: GameObjects.Text;
-  private message!: GameObjects.Text;
+  private drawn!: Drawn;
+  private title!: GameObjects.Text;
+  private intro!: GameObjects.Text;
+  private score!: GameObjects.Text;
+  private ending!: GameObjects.Text;
+  private plate!: GameObjects.Rectangle;
+  private pausedWords!: GameObjects.Text;
   private pauseButton!: GameObjects.Text;
 
   constructor() {
@@ -34,9 +52,21 @@ export class PlayScene extends Scene {
     this.best = Math.max(this.best, readBest());
     this.actedThisFrame = false;
     this.round = createRound(Math.random);
+    this.showing = null;
     this.board = createBoard(this);
-    this.headline = this.addText(280, 112);
-    this.message = this.addText(1040, 44).setLineSpacing(16);
+    this.plate = this.add.rectangle(
+      WIDTH / 2,
+      PLATE.y,
+      PLATE.width,
+      PLATE.height,
+      PLATE_COLOUR,
+      0.92,
+    );
+    this.title = this.addText(280, 100);
+    this.intro = this.addText(720, 44).setLineSpacing(16);
+    this.score = this.addText(90, 52);
+    this.ending = this.addText(1200, 40).setLineSpacing(6);
+    this.pausedWords = this.addText(PLATE.y, 48).setLineSpacing(12);
     this.pauseButton = this.add
       .text(WIDTH, 0, 'II', { ...FONT, fontSize: 60, fontStyle: 'bold', padding: { x: 60, y: 45 } })
       .setOrigin(1, 0)
@@ -47,7 +77,9 @@ export class PlayScene extends Scene {
 
   update(_time: number, elapsedMs: number) {
     this.actedThisFrame = false;
-    this.become(step(this.round, elapsedMs));
+    const isPaused = this.round.phase === 'paused';
+    const showing = this.showing && !isPaused ? advance(this.showing, elapsedMs) : this.showing;
+    this.become(step(this.round, elapsedMs), showing);
   }
 
   private addText(y: number, fontSize: number) {
@@ -58,31 +90,30 @@ export class PlayScene extends Scene {
   }
 
   private listen() {
-    const oncePerFrame = (then: () => void) => () => {
-      if (this.actedThisFrame) return;
-      this.actedThisFrame = true;
-      then();
+    const tapNow = (pointer: Input.Pointer) => {
+      const { x, y } = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
+      this.press(tap(this.round, boardAt(x, y), Math.random));
     };
-    const actNow = oncePerFrame(() => this.become(act(this.round, Math.random)));
     const pauseNow = () => this.become(pause(this.round));
-    const pauseByMark = oncePerFrame(pauseNow);
-    const togglePause = oncePerFrame(() =>
-      this.become(this.round.phase === 'paused' ? resume(this.round) : pause(this.round)),
-    );
+    const togglePause = () =>
+      this.pressQuietly(this.round.phase === 'paused' ? resume(this.round) : pause(this.round));
     const oncePerPress = (then: () => void) => (event: KeyboardEvent) => {
       if (!event.repeat) then();
     };
     const { KEY_DOWN } = Input.Keyboard.Events;
     this.input.keyboard?.addCapture('SPACE');
-    this.input.keyboard?.on(`${KEY_DOWN}SPACE`, oncePerPress(actNow));
+    this.input.keyboard?.on(
+      `${KEY_DOWN}SPACE`,
+      oncePerPress(() => this.pressQuietly(act(this.round, Math.random))),
+    );
     this.input.keyboard?.on(`${KEY_DOWN}P`, oncePerPress(togglePause));
-    this.input.on(Input.Events.POINTER_DOWN, actNow);
+    this.input.on(Input.Events.POINTER_DOWN, tapNow);
 
     this.pauseButton.on(
       Input.Events.GAMEOBJECT_POINTER_DOWN,
       (_pointer: Input.Pointer, _x: number, _y: number, event: Types.Input.EventData) => {
         event.stopPropagation();
-        pauseByMark();
+        this.pressQuietly(pause(this.round));
       },
     );
 
@@ -96,56 +127,98 @@ export class PlayScene extends Scene {
     });
   }
 
-  private become(next: Round) {
-    const before = this.round;
+  private pressQuietly(round: Round) {
+    this.press({ round, happened: [] });
+  }
+
+  private press({ round, happened }: Turn) {
+    if (this.actedThisFrame || round === this.round) return;
+    this.actedThisFrame = true;
+    const { meadow, offers } = this.round;
+    const sent = offers[round.chosen];
+    this.become(
+      round,
+      happened.length > 0 ? show(meadow, sent, round.chosen, happened, round.meadow) : this.showing,
+    );
+  }
+
+  private become(next: Round, showing = this.showing) {
+    const before = this.round.phase;
+    const homeBefore = this.beesHome();
     this.round = next;
-    if (next.score > before.score) this.playSound(POINT_SOUND);
-    if (next.phase === 'over' && before.phase !== 'over') {
+    this.showing = showing;
+    if (next.phase === 'ready' && before === 'over') {
+      this.scene.restart();
+    } else if (this.beesHome() > homeBefore) {
+      this.playSound(POINT_SOUND);
+    }
+    if (next.phase === 'over' && before !== 'over') {
       this.playSound(END_SOUND);
-      this.best = Math.max(this.best, next.score);
+      this.best = Math.max(this.best, next.meadow.home);
       writeBest(this.best);
     }
-    if (next.phase === 'ready' && before.phase === 'over') this.scene.restart();
     this.show();
   }
 
+  private beesHome() {
+    return this.showing ? currentLeg(this.showing).from.meadow.home : this.round.meadow.home;
+  }
+
   private show() {
-    const { phase, score } = this.round;
+    const { phase } = this.round;
     const best = `Best ${this.best}`;
-    const words = {
-      ready: [
-        document.title,
-        `${HOW_TO_PLAY}\n\nTap or press Space to start\nPress P to pause\n${best}`,
-      ],
-      playing: [`${score}`, ''],
-      paused: ['Paused', 'Tap or press Space to go on'],
-      over: [`${score}`, `Round over\n${best}\n\nTap or press Space\nfor the start screen`],
-    }[phase];
-    this.headline.setText(words[0]!);
-    this.message.setText(words[1]!);
+    const isReady = phase === 'ready';
+    const isPaused = phase === 'paused';
+    this.title.setText(isReady ? document.title : '');
+    this.intro.setText(
+      isReady
+        ? `${HOW_TO_PLAY}\n\nTap or press Space to start\nTap a bee to send it\nPress P or tap II to pause\n\n${best}`
+        : '',
+    );
+    this.score.setText(isReady ? '' : `Bees home ${this.beesHome()}`);
+    this.ending.setText(
+      phase === 'over'
+        ? `No free place at the gate\n${best}\nTap or press Space\nfor the start screen`
+        : '',
+    );
+    this.plate.setVisible(isPaused);
+    this.pausedWords.setText(isPaused ? 'Paused\n\nTap or press Space\nto go on' : '');
     this.pauseButton.setVisible(phase === 'playing');
-    this.board.draw(this.round);
+    this.drawn = this.board.draw(this.round, this.showing);
     if (import.meta.env.MODE !== 'production') this.publish();
   }
 
   private publish() {
     const { scrollX: x, scrollY: y } = this.cameras.main;
     const { width, height } = this.scale;
+    const onScreen = ({ left, right, top, bottom }: Geom.Rectangle) => ({
+      left: (left - x) / width,
+      right: (right - x) / width,
+      top: (top - y) / height,
+      bottom: (bottom - y) / height,
+    });
+    const placed = <T extends { image: GameObjects.Image }>({ image, ...rest }: T) => ({
+      ...rest,
+      ...onScreen(image.getBounds()),
+    });
     const texts = this.children
       .getAll()
       .filter((child) => child instanceof GameObjects.Text)
       .filter((text) => text.visible && text.text !== '')
-      .map((text) => {
-        const bounds = text.getBounds();
-        return {
-          text: text.text,
-          left: (bounds.left - x) / width,
-          right: (bounds.right - x) / width,
-          top: (bounds.top - y) / height,
-          bottom: (bounds.bottom - y) / height,
-        };
-      });
-    document.body.dataset.state = JSON.stringify({ ...this.round, best: this.best, texts });
+      .map((text) => ({ text: text.text, ...onScreen(text.getBounds()) }));
+    const { flowers, next, dots, offers, bees } = this.drawn;
+    document.body.dataset.state = JSON.stringify({
+      phase: this.round.phase,
+      isShowing: this.showing !== null,
+      home: this.beesHome(),
+      best: this.best,
+      flowers: flowers.map(placed),
+      next: next.map(placed),
+      dots: dots.map(placed),
+      offers: offers.map(placed),
+      bees: bees.map(placed),
+      texts,
+    });
   }
 
   private playSound({ from, to, seconds }: typeof POINT_SOUND) {
@@ -178,31 +251,4 @@ function writeBest(best: number) {
   } catch {
     return;
   }
-}
-
-interface Board {
-  draw(round: Round): void;
-}
-
-const BAR = { x: 55, y: HEIGHT / 2, width: WIDTH - 110, height: 90 };
-const BAR_COLOUR = 0x33425a;
-const ZONE_COLOUR = 0xffc857;
-const MARKER_COLOUR = 0xf4f1e8;
-const MISSED_COLOUR = 0xff5d5d;
-
-function createBoard(scene: Scene): Board {
-  const bar = scene.add.rectangle(BAR.x, BAR.y, BAR.width, BAR.height, BAR_COLOUR);
-  const zone = scene.add.rectangle(BAR.x, BAR.y, BAR.width, BAR.height, ZONE_COLOUR);
-  const marker = scene.add.rectangle(BAR.x, BAR.y, 12, BAR.height + 60, MARKER_COLOUR);
-  bar.setOrigin(0, 0.5);
-  zone.setOrigin(0, 0.5);
-  return {
-    draw(round) {
-      zone.setX(BAR.x + round.zone.start * BAR.width);
-      zone.setSize(round.zone.width * BAR.width, BAR.height);
-      marker.setX(BAR.x + round.marker * BAR.width);
-      marker.setFillStyle(round.phase === 'over' ? MISSED_COLOUR : MARKER_COLOUR);
-      for (const shape of [bar, zone, marker]) shape.setAlpha(round.phase === 'paused' ? 0.35 : 1);
-    },
-  };
 }
