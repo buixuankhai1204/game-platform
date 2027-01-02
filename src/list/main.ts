@@ -33,7 +33,8 @@ function make<K extends keyof HTMLElementTagNameMap>(
 const addressOf = (next: View) => location.pathname + writeView(next);
 
 function go(next: View) {
-  history.pushState(null, '', addressOf(next));
+  const here = location.pathname + location.search;
+  if (addressOf(next) !== here) history.pushState(null, '', addressOf(next));
   show(next);
 }
 

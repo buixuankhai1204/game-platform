@@ -43,7 +43,7 @@ test('the pages together list every game, without an engine', async ({ page }) =
 
 test('each game shows its category and sentence and opens', async ({ page }) => {
   const moth = games.find(({ address }) => address === 'lantern-moth.html')!;
-  await page.goto('/list.html');
+  await page.goto('/list.html?q=lantern+moth');
   const ticket = page.getByRole('link', { name: moth.name });
   await expect(ticket).toContainText(moth.category);
   await expect(ticket).toContainText(moth.sentence);
@@ -71,6 +71,25 @@ test('category, search and page stay through reload, back and forward', async ({
   await expect(inNav(page, 'Categories', 'All')).toHaveAttribute('aria-current', 'true');
   await page.goForward();
   await expect(shown(page)).toHaveText(['Lantern Moth']);
+});
+
+test('Previous and a new search go back to page 1', async ({ page }) => {
+  await page.goto('/list?page=2');
+  await inNav(page, 'Pages', 'Previous').click();
+  await expect(inNav(page, 'Pages', '1')).toHaveAttribute('aria-current', 'page');
+  await expect(inNav(page, 'Pages', 'Previous')).toHaveCount(0);
+  await inNav(page, 'Pages', '2').click();
+  await expect(page).toHaveURL(/\/list\?page=2$/);
+  await search(page).pressSequentially('e');
+  await expect(page).toHaveURL(/\/list\?q=e$/);
+});
+
+test('choosing the chosen category again leaves Back one step away', async ({ page }) => {
+  await page.goto('/list');
+  for (let time = 0; time < 3; time++) await inNav(page, 'Categories', 'Puzzle').click();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/list$/);
+  await expect(inNav(page, 'Categories', 'All')).toHaveAttribute('aria-current', 'true');
 });
 
 test('nothing found says so, and one button brings everything back', async ({ page }) => {
