@@ -52,7 +52,7 @@ export class PlayScene extends Scene {
       backgroundColor: FIELD,
       padding: { x: 24, y: 8 },
     });
-    this.wind = this.add.text(WIDTH - 90, 150, '', { ...FONT, fontSize: 34 }).setOrigin(0.5, 0);
+    this.wind = this.add.text(WIDTH - 16, 150, '', { ...FONT, fontSize: 34 }).setOrigin(1, 0);
     this.headline = this.addText(230, 100).setFontStyle('bold');
     this.message = this.addText(760, 42).setLineSpacing(12);
     this.pauseButton = this.add

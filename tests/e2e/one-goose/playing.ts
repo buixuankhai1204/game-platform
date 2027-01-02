@@ -25,9 +25,8 @@ export interface State extends Round {
 export const PHONE = { width: 375, height: 667 };
 const THUMB = { x: 190, y: 560 };
 const LOOKS_EVERY_MS = 48;
-const SEES_LATE_BY_LOOKS = 3;
 const FREE_LOOKS = 17;
-const SAME_BUTTON_LOOKS = 3;
+const RECKONS_AHEAD_BY_SECONDS = 0.15;
 const MOST_LOOKS = 1500;
 
 export const state = (page: Page): Promise<State> =>
@@ -36,19 +35,19 @@ export const words = async (page: Page) =>
   (await state(page)).texts.map(({ text }) => text).join('\n');
 export const nextFrame = (page: Page) => page.clock.runFor(LOOKS_EVERY_MS);
 
-export async function open(page: Page, seed = 7) {
+export async function open(page: Page, { seed = 7, draws = false } = {}) {
   await page.addInitScript(
-    ({ first, skipsDrawing }) => {
+    ({ first, drawing }) => {
       let last = first;
       Math.random = () => (last = (last * 48271) % 2147483647) / 2147483647;
-      if (!skipsDrawing) return;
+      if (drawing) return;
       const nothing = () => undefined;
       for (const { prototype } of [WebGLRenderingContext, WebGL2RenderingContext]) {
         prototype.drawArrays = nothing;
         prototype.drawElements = nothing;
       }
     },
-    { first: seed, skipsDrawing: !process.env.EVIDENCE_DIR },
+    { first: seed, drawing: draws },
   );
   await page.clock.install();
   await page.goto('/one-goose.html');
@@ -90,25 +89,23 @@ export async function thumbs(page: Page) {
   };
 }
 
+const asIfSeenLate = (flight: Flight): Flight => ({
+  ...flight,
+  y: flight.y + flight.faster * RECKONS_AHEAD_BY_SECONDS,
+});
+
 export async function joinSteadily(page: Page, press: (held: boolean) => Promise<void>) {
   const { flock, joined, held: heldBefore } = await runUntil(page, ({ coming }) => !coming);
   const gap = gapForSteadyFlyer(flock);
   if (gap === null) throw new Error('nobody can join this flock steadily');
-  const seen: Flight[] = [];
   let held = heldBefore;
-  let changedAt = -SAME_BUTTON_LOOKS;
   for (let look = 0; look < MOST_LOOKS; look++) {
     const now = await state(page);
     if (now.joined > joined) return now;
     if (now.phase !== 'playing') throw new Error(`the steady flyer ${now.flight.end}`);
-    seen.push(now.flight);
-    const late = seen[look - SEES_LATE_BY_LOOKS];
-    const holds = look >= FREE_LOOKS && !!late && steadyFlyerHolds(late, flock, gap);
-    if (holds !== held && look - changedAt >= SAME_BUTTON_LOOKS) {
-      await press(holds);
-      held = holds;
-      changedAt = look;
-    }
+    const holds = look >= FREE_LOOKS && steadyFlyerHolds(asIfSeenLate(now.flight), flock, gap);
+    if (holds !== held) await press(holds);
+    held = holds;
     await nextFrame(page);
   }
   throw new Error('the steady flyer never came in');
