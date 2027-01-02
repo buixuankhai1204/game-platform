@@ -1,4 +1,4 @@
-import { Core, GameObjects, Input, Scale, Scene, Scenes, Sound, type Types } from 'phaser';
+import { Core, GameObjects, Input, Scale, Scene, Scenes, type Types } from 'phaser';
 import { nearestPlace } from '../../../logic/winter-patches/quilt';
 import {
   act,
@@ -17,6 +17,7 @@ import {
 } from '../../../logic/winter-patches/round';
 import type { OfferIndex } from '../../../logic/winter-patches/turn';
 import type { Box } from '../cloth';
+import { createSounds, type Sounds } from '../sounds';
 import {
   createView,
   heldAbove,
@@ -40,8 +41,6 @@ const ABOUT_KNOTS =
   'Knots tie themselves where the loops count down; a row of one cloth loosens those beside it';
 const BEST_KEY = 'winter-patches-best';
 const FONT = { fontFamily: 'system-ui, sans-serif', color: '#fbf3e0', align: 'center' };
-const POINT_SOUND = { from: 660, to: 990, seconds: 0.12 };
-const END_SOUND = { from: 220, to: 90, seconds: 0.4 };
 
 const CHOOSING_KEYS = [
   ['ONE', 0],
@@ -68,6 +67,7 @@ export class PlayScene extends Scene {
   private round!: Round;
   private drag: Drag | null = null;
   private view!: View;
+  private sounds!: Sounds;
   private title!: GameObjects.Text;
   private intro!: GameObjects.Text;
   private score!: GameObjects.Text;
@@ -85,6 +85,7 @@ export class PlayScene extends Scene {
     this.round = createRound(Math.random);
     this.drag = null;
     this.view = createView(this);
+    this.sounds = createSounds(this);
     this.title = this.addText(140, 84);
     this.intro = this.addText(620, 36).setLineSpacing(6);
     this.score = this.addText(95, 80);
@@ -207,6 +208,7 @@ export class PlayScene extends Scene {
 
   private settle(laid: Laid, from: Held | null) {
     this.view.follow(this.round, laid, from);
+    for (const type of new Set(laid.happened.map(({ type }) => type))) this.sounds.happened(type);
     this.become(laid.round);
   }
 
@@ -215,9 +217,8 @@ export class PlayScene extends Scene {
     if (next === before) return;
     this.round = next;
     if (next.phase !== 'playing') this.drag = null;
-    if (next.table.score > before.table.score) this.playSound(POINT_SOUND);
     if (next.phase === 'over' && before.phase !== 'over') {
-      this.playSound(END_SOUND);
+      this.sounds.end();
       this.best = Math.max(this.best, next.table.score);
       writeBest(this.best);
     }
@@ -320,21 +321,6 @@ export class PlayScene extends Scene {
       plate: phase === 'paused' ? onScreen(PLATE_BOX) : null,
       texts,
     });
-  }
-
-  private playSound({ from, to, seconds }: typeof POINT_SOUND) {
-    if (!(this.sound instanceof Sound.WebAudioSoundManager)) return;
-    const { context, destination } = this.sound;
-    const tone = context.createOscillator();
-    const volume = context.createGain();
-    const end = context.currentTime + seconds;
-    tone.frequency.setValueAtTime(from, context.currentTime);
-    tone.frequency.exponentialRampToValueAtTime(to, end);
-    volume.gain.setValueAtTime(0.2, context.currentTime);
-    volume.gain.exponentialRampToValueAtTime(0.001, end);
-    tone.connect(volume).connect(destination);
-    tone.start();
-    tone.stop(end);
   }
 }
 

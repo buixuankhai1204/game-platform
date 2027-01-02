@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import { evidence } from '../support';
 import type { Box } from '../../../src/games/winter-patches/cloth';
+import type { Drawn } from '../../../src/games/winter-patches/view';
 import { fits, sew, SIDE, type Square } from '../../../src/logic/winter-patches/quilt';
 import type { Place } from '../../../src/logic/winter-patches/pieces';
 import { marksAt, type Marks, type Phase } from '../../../src/logic/winter-patches/round';
@@ -36,6 +37,8 @@ export const PIECE_ABOVE_FINGER = 55;
 
 export const state = (page: Page): Promise<State> =>
   page.evaluate(() => JSON.parse(document.body.dataset.state ?? '{}'));
+export const drawn = (page: Page): Promise<Drawn> =>
+  page.evaluate(() => JSON.parse(document.body.dataset.drawn ?? '{}'));
 export const phase = async (page: Page) => (await state(page)).phase;
 export const words = async (page: Page) =>
   (await state(page)).texts.map(({ text }) => text).join('\n');
