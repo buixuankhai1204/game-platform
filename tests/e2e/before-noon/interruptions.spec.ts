@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { watchForProblems, widthOfLetters, writeInWideLetters } from '../support';
 import {
+  canvasOnScreen,
   expectAllOnScreen,
   middleOf,
   nextFrame,
@@ -251,6 +252,9 @@ test('turning the phone in a round keeps the game whole, in the middle and on it
   const turned = await state(page);
   expect(turned).toMatchObject({ phase: 'playing', x });
   expect(middleOf(turned.slope)).toBeCloseTo(0.5);
+  const canvas = await canvasOnScreen(page);
+  expect(Math.abs(middleOf(canvas) - PHONE.height / 2)).toBeLessThanOrEqual(1);
+  expect(Math.abs((canvas.top + canvas.bottom - PHONE.width) / 2)).toBeLessThanOrEqual(1);
   await page.setViewportSize(PHONE);
   await page.clock.runFor(1000);
   await expectAllOnScreen(page);
