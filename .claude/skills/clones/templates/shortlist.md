@@ -1,4 +1,4 @@
-Batch of `/clones`, scanned <date>. Pick one to three games in chat; the pick approves their briefs.
+Batch of `/clones`, scanned <date>. Pick one to five games in chat; the pick approves their briefs.
 
 | # | Our title | Slug | Source game | Key | Recommended | Epic |
 |---|---|---|---|---|---|---|

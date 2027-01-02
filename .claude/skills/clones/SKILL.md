@@ -1,6 +1,6 @@
 ---
 name: clones
-description: From the charts to finished games - measure which casual games are new and growing, show a shortlist with a brief for each, and build the up to three games the user picks side by side, one pull request each. The pick is the approval. Run it again to continue, or with "scan" to stop at the shortlist.
+description: From the charts to finished games - measure which casual games are new and growing, show a shortlist with a brief for each, and build the up to five games the user picks side by side, one pull request each. The pick is the approval. Run it again to continue, or with "scan" to stop at the shortlist.
 argument-hint: "[scan]"
 disable-model-invocation: true
 ---
@@ -50,7 +50,7 @@ when every pick has, close the batch issue and go on as if none were open.
    harder by rule, not by handmade levels. Drop what needs a brand, other players, 3D, a story or a download,
    and a mechanic that is already in this repo, on the list, or taken by a brief in point 1's issues. Count what
    you drop, by reason.
-5. **Brief** at most six games with `${CLAUDE_SKILL_DIR}/templates/brief.md`, and recommend up to three. No two
+5. **Brief** at most eight games with `${CLAUDE_SKILL_DIR}/templates/brief.md`, and recommend up to five. No two
    share a mechanic. A slug is lower-case words joined by hyphens, starting with a letter, and new: no path
    under "Files of a game" exists for it, and no `epic/` branch or other brief has it. Our title has at most 40
    letters, spaces included: a longer one can run off the start screen at 375 px.
@@ -59,10 +59,10 @@ when every pick has, close the batch issue and go on as if none were open.
    open no issue.
 
 Show the shortlist, the briefs, what was left out and why, and the cost: about 430,000 output tokens for each
-game, 1.3 million for three, estimated from an earlier epic. Then **stop** until the user answers. `scan` ends
+game, 2.2 million for five, estimated from an earlier epic. Then **stop** until the user answers. `scan` ends
 here; the answer may come in a later session.
 
-- **A pick** is one to three games. More than three: ask which three. A pick that changes a brief ("2, but with
+- **A pick** is one to five games. More than five: ask which five. A pick that changes a brief ("2, but with
   boats"): change the brief on the issue, show it, and go on after a yes.
 - **"Discard"**: comment it, close the batch issue. Its games stay known and are not offered again.
 
@@ -100,7 +100,7 @@ blocked. What differs:
 | Step of `/epic-run` | In a batch |
 |---|---|
 | approval by typing the command | the pick, recorded on the batch issue |
-| at most four implementers, waiting tasks start ahead | one for each game, three in all, nothing starts ahead |
+| at most four implementers, waiting tasks start ahead | one for each game, five in all, nothing starts ahead |
 | `game-reviewer` plays it | it also compares the game with its source |
 | evidence from the whole browser suite | the whole suite first without `EVIDENCE_DIR`; then with it, only `npm run test:e2e -- tests/e2e/<slug>` |
 | the epic pull request is ready | first, `git diff --name-status origin/main...` shows added files only, all under "Files of a game" |
@@ -122,9 +122,9 @@ with its source.
 
 Hand over each game as soon as its pull request is ready and green; do not hold it for the others:
 
-- its pull request, and that the three can be merged or closed in any order;
+- its pull request, and that the games can be merged or closed in any order;
 - `cd <absolute path of its worktree> && PORT=<port> npm run dev` and `http://localhost:<port>/<slug>.html`:
-  8081, 8082 and 8083 in the order of the pick, the next free port if one is taken. Run
+  8081 to 8085 in the order of the pick, the next free port if one is taken. Run
   `python3 scripts/worktree.py seed <worktree>` first, check that the address answers, then stop
   that server: the user's command needs the port;
 - what to try, what was taken and from which game, what is ours, and what was not verified.
