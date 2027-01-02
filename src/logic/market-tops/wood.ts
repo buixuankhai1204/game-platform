@@ -72,8 +72,12 @@ export function isCounted(piece: Piece, place: number): boolean {
   return degreesFromKnot(piece, place * DEGREES_A_PLACE) >= COUNTED_FROM;
 }
 
+export function standsOut(piece: Piece, place: number): boolean {
+  return piece.wood[place]! > piece.outer && isCounted(piece, place);
+}
+
 export function degreesStandingOut(piece: Piece): number {
-  return countedWood(piece).filter((radius) => radius > piece.outer).length * DEGREES_A_PLACE;
+  return piece.wood.filter((_, place) => standsOut(piece, place)).length * DEGREES_A_PLACE;
 }
 
 export function isFinished(piece: Piece): boolean {
