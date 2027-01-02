@@ -4,7 +4,7 @@
 |---|---|---|
 | A new game, or more than one PR | `/epic`, then `/epic-run` | review one spec, approve with one command, play the result |
 | One PR | `/issue <n>`, or `/issues` for the backlog | open the issue, review PRs that are not low risk |
-| Up to three small games from the charts | `/clones` | pick from the shortlist, play each game, merge or close each |
+| Up to five small games from the charts | `/clones` | pick from the shortlist, play each game, merge or close each |
 | Looking back | `/retro`, by itself after each merge or epic | say what annoyed you, merge or refuse its PR |
 
 ```mermaid
@@ -39,7 +39,7 @@ sequenceDiagram
     U->>C: /clones
     C->>C: measure the charts, search the web, drop what does not fit
     C->>G: batch issue with the shortlist
-    C->>U: at most six briefs, up to three recommended, the cost
+    C->>U: at most eight briefs, up to five recommended, the cost
     U->>C: "1, 3 and 4" - the approval, or "discard"
     par each picked game
         C->>G: epic issue, reviewed spec, draft PR
@@ -86,7 +86,7 @@ takes every `.html` file in the root folder; `starter.html`, the game new ones a
 
 An epic runs as much side by side as it safely can. A task that waits for another still starts on the files
 nobody else is changing, stops at `PREPARED` without a PR, and is finished, checked and merged once the tasks
-before it are in. At most four implementers run at once; `/clones` runs one for each game, three in all.
+before it are in. At most four implementers run at once; `/clones` runs one for each game, five in all.
 
 Parallel agents do not collide: each has its own worktree, a cloned `node_modules`, and a browser-test port
 derived from its folder.
