@@ -20,6 +20,7 @@ const PALE = 0xf1f5ec;
 const DEW = 0x9fd8f0;
 const BURR = 0xffb35c;
 const WOOD = 0x8a6446;
+const BARK = 0xb58a62;
 const GROUND = 0x1b2d24;
 const KNOT_RADIUS = 14;
 const HELD_RADIUS = 20;
@@ -56,16 +57,11 @@ export function createView(scene: Scene): View {
   };
 }
 
-function drawTwigs(pen: GameObjects.Graphics, { web, twig }: Round) {
-  web.knots.forEach(({ x, y, onTwig }, index) => {
-    if (!onTwig) return;
-    const outwards = x < WIDTH / 2 ? -1 : 1;
-    pen.lineStyle(12, WOOD).lineBetween(x, y, x + outwards * TWIG_LENGTH, y - TWIG_LENGTH / 2);
-    const isTouched = twig?.knot === index;
-    const size = WRAPPING + (isTouched ? 20 : 0);
-    if (isTouched) pen.fillStyle(PALE).fillRect(x - size / 2, y - size / 2, size, size);
-    pen.fillStyle(WOOD).fillRect(x - WRAPPING / 2, y - WRAPPING / 2, WRAPPING, WRAPPING);
-  });
+function drawTwigs(pen: GameObjects.Graphics, { web }: Round) {
+  for (const { x, y, onTwig } of web.knots) {
+    const outwards = x < WIDTH / 2 ? -TWIG_LENGTH : TWIG_LENGTH;
+    if (onTwig) pen.lineStyle(12, WOOD).lineBetween(x, y, x + outwards, y - TWIG_LENGTH / 2);
+  }
 }
 
 function drawReach(pen: GameObjects.Graphics, { web, hold }: Round) {
@@ -96,15 +92,23 @@ function drawThreads(pen: GameObjects.Graphics, { web, hold }: Round) {
   });
 }
 
-function drawKnots(pen: GameObjects.Graphics, { web, hold }: Round) {
+function drawKnots(pen: GameObjects.Graphics, { web, hold, twig }: Round) {
   web.knots.forEach((knot, index) => {
-    if (knot.onTwig) return;
+    if (knot.onTwig) return drawWrapping(pen, knot, twig?.knot === index);
     const isHeld = hold?.knot === index;
     const radius = isHeld ? HELD_RADIUS : KNOT_RADIUS;
     const isHollow = isHeld && !isFree(web, index, knot);
     pen.fillStyle(isHollow ? GROUND : PALE).fillCircle(knot.x, knot.y, radius);
     pen.lineStyle(5, isHollow ? PALE : GROUND).strokeCircle(knot.x, knot.y, radius);
   });
+}
+
+function drawWrapping(pen: GameObjects.Graphics, { x, y }: Point, isTouched: boolean) {
+  const square = (size: number) => pen.fillRect(x - size / 2, y - size / 2, size, size);
+  pen.fillStyle(isTouched ? PALE : GROUND);
+  square(WRAPPING + (isTouched ? 20 : 6));
+  pen.fillStyle(BARK);
+  square(WRAPPING);
 }
 
 function drawTangles(pen: GameObjects.Graphics, { web }: Round) {
