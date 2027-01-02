@@ -206,13 +206,14 @@ export class PlayScene extends Scene {
       .filter((child) => child instanceof GameObjects.Text)
       .filter((text) => text.visible && text.text !== '')
       .map((text) => ({ text: text.text, ...onScreen(text.getBounds()) }));
-    const { flowers, next, dots, offers, bees } = this.drawn;
+    const { flowers, places, next, dots, offers, bees } = this.drawn;
     document.body.dataset.state = JSON.stringify({
       phase: this.round.phase,
       isShowing: this.showing !== null,
       home: this.beesHome(),
       best: this.best,
       flowers: flowers.map(placed),
+      places: places.map(onScreen),
       next: next.map(placed),
       dots: dots.map(placed),
       offers: offers.map(placed),

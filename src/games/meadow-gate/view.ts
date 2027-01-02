@@ -1,4 +1,4 @@
-import { Math as PhaserMath, type GameObjects, type Scene } from 'phaser';
+import { Geom, Math as PhaserMath, type GameObjects, type Scene } from 'phaser';
 import { nextRow, type Bee, type Kind } from '../../logic/meadow-gate/meadow';
 import type { Place, Round } from '../../logic/meadow-gate/round';
 import { atRest, currentLeg, type Showing, type Spot } from '../../logic/meadow-gate/showing';
@@ -13,7 +13,7 @@ const NEXT_ROW = { top: 160, height: 70, y: 195 };
 const DOTS_X = 716;
 const DOTS_APART = 28;
 const GATE = { top: 890, height: 170 };
-const PLACE_Y = 935;
+const PLACE = { y: 935, width: 212, height: 84 };
 const FRONT_Y = 1020;
 const BOARD = { y: 1185, width: 220, height: 190 };
 const THREE_ABREAST = [145, 375, 605] as const;
@@ -77,6 +77,7 @@ type Image = GameObjects.Image;
 
 export interface Drawn {
   readonly flowers: { kind: Kind; column: number; behind: number; image: Image }[];
+  readonly places: readonly Geom.Rectangle[];
   readonly next: { kind: Kind; hasRoom: boolean; image: Image }[];
   readonly dots: { image: Image }[];
   readonly offers: { id: number; kind: Kind; wants: number; image: Image }[];
@@ -106,9 +107,20 @@ export function createBoard(scene: Scene): Board {
   offering.fillRect(MEADOW.left, NEXT_ROW.top, MEADOW.width, NEXT_ROW.height);
   offering.fillStyle(WOOD_COLOUR);
   for (const x of THREE_ABREAST) {
-    ground.fillRoundedRect(x - 106, PLACE_Y - 42, 212, 84, 42);
     const { y, width, height } = BOARD;
     offering.fillRoundedRect(x - width / 2, y - height / 2, width, height, 20);
+  }
+  const places = THREE_ABREAST.map(
+    (x) =>
+      new Geom.Rectangle(
+        x - PLACE.width / 2,
+        PLACE.y - PLACE.height / 2,
+        PLACE.width,
+        PLACE.height,
+      ),
+  );
+  for (const { x, y, width, height } of places) {
+    ground.fillRoundedRect(x, y, width, height, height / 2);
   }
   const stamps = scene.add.container();
   const whole = scene.add.container(0, 0, [ground, offering, stamps]);
@@ -150,9 +162,18 @@ export function createBoard(scene: Scene): Board {
   return {
     draw(round, showing) {
       const { phase, offers } = round;
-      const drawn: Drawn = { flowers: [], next: [], dots: [], offers: [], bees: [] };
-      whole.setVisible(phase !== 'ready').setAlpha(phase === 'paused' ? DIMMED : 1);
-      if (phase === 'ready') return drawn;
+      const isReady = phase === 'ready';
+      const shownPlaces = isReady ? [] : places;
+      const drawn: Drawn = {
+        flowers: [],
+        places: shownPlaces,
+        next: [],
+        dots: [],
+        offers: [],
+        bees: [],
+      };
+      whole.setVisible(!isReady).setAlpha(phase === 'paused' ? DIMMED : 1);
+      if (isReady) return drawn;
       const rest = atRest(round.meadow);
       const { from, to, done } = showing ? currentLeg(showing) : { from: rest, to: rest, done: 0 };
       const isOver = phase === 'over';
@@ -212,7 +233,7 @@ function positionOf({ at, nth }: Spot): { x: number; y: number } {
     case 'board':
       return { x: THREE_ABREAST[nth]!, y: BOARD.y };
     case 'place':
-      return { x: THREE_ABREAST[nth]!, y: PLACE_Y };
+      return { x: THREE_ABREAST[nth]!, y: PLACE.y };
     case 'flower':
       return flowerSpot(nth, 0);
     case 'front':

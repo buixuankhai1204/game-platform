@@ -20,6 +20,7 @@ export interface State {
   home: number;
   best: number;
   flowers: ({ kind: number; column: number; behind: number } & Place)[];
+  places: Place[];
   next: ({ kind: number; hasRoom: boolean } & Place)[];
   dots: Place[];
   offers: BeeOnScreen[];
@@ -91,21 +92,22 @@ export async function sendUntil(
   page: Page,
   isDone: (now: State) => boolean,
   choose: (now: State) => number,
+  betweenMs = 750,
 ) {
   for (let bees = 0; bees < MOST_BEES; bees++) {
     const now = await state(page);
     if (isDone(now)) return now;
     if (now.phase !== 'playing') throw new Error(`the round is ${now.phase}`);
     await tapBoard(page, choose(now));
-    await page.clock.runFor(750);
+    await page.clock.runFor(betweenMs);
   }
   throw new Error(`not done after ${MOST_BEES} bees`);
 }
 
 export async function expectAllOnScreen(page: Page) {
-  const { texts, flowers, next, dots, offers, bees } = await state(page);
+  const { texts, flowers, places, next, dots, offers, bees } = await state(page);
   expect(texts.length).toBeGreaterThan(0);
-  for (const place of [texts, flowers, next, dots, offers, bees].flat()) {
+  for (const place of [texts, flowers, places, next, dots, offers, bees].flat()) {
     expect(Math.min(place.left, place.top)).toBeGreaterThanOrEqual(0);
     expect(Math.max(place.right, place.bottom)).toBeLessThanOrEqual(1);
   }

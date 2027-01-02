@@ -32,7 +32,7 @@ test('a round is played to its end and started again by touch', async ({ page })
   await open(page);
   expect(await words(page)).toContain('Bees at the Meadow Gate');
   expect(await words(page)).toContain('Press P or tap II to pause');
-  expect((await state(page)).flowers).toEqual([]);
+  expect(await state(page)).toMatchObject({ flowers: [], places: [] });
   await look('meadow-gate-ready');
 
   await tapBoard(page, 1);
@@ -41,6 +41,7 @@ test('a round is played to its end and started again by touch', async ({ page })
   expect(begun).toMatchObject({ phase: 'playing', home: 0, bees: [] });
   expect(begun.offers.map(({ id }) => id)).toEqual([0, 1, 2]);
   expect(begun.flowers).toHaveLength(48);
+  expect(begun.places).toHaveLength(3);
   await tapAt(page, 187, 400);
   expect((await state(page)).bees).toEqual([]);
 
@@ -58,7 +59,13 @@ test('a round is played to its end and started again by touch', async ({ page })
     offers: before.offers,
   });
 
-  const last = await sendUntil(page, ({ bees }) => bees.some(({ isLost }) => isLost), thirstiest);
+  const losing = await sendUntil(page, ({ offers }) => offers.length < 3, thirstiest, 300);
+  expect(losing.phase).toBe('playing');
+  expect(losing.offers).toHaveLength(2);
+  await page.clock.runFor(450);
+  const last = await state(page);
+  const lost = last.bees.find(({ isLost }) => isLost)!;
+  expect(losing.offers.map(({ id }) => id)).not.toContain(lost.id);
   expect(last.phase).toBe('over');
   expect(last.bees).toHaveLength(4);
   expect(last).toMatchObject({ best: last.home, offers: [], next: [] });
@@ -161,8 +168,11 @@ test('a bee without enough flowers waits, and flies home when others opened them
   await page.clock.runFor(300);
   const waiting = await sendUntil(page, ({ bees }) => bees.length === 1, thirstiest);
   const [bee] = waiting.bees;
-  expect(bee!.top).toBeGreaterThan(890 / 1334);
-  expect(bee!.bottom).toBeLessThan(1060 / 1334);
+  const place = waiting.places[0]!;
+  expect(bee!.left).toBeGreaterThanOrEqual(place.left);
+  expect(bee!.right).toBeLessThanOrEqual(place.right);
+  expect(bee!.top).toBeGreaterThanOrEqual(place.top);
+  expect(bee!.bottom).toBeLessThanOrEqual(place.bottom);
   const later = await sendUntil(
     page,
     ({ bees }) => bees.every(({ id }) => id !== bee!.id),
