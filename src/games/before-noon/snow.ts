@@ -7,10 +7,10 @@ const EDGE_COLOUR = 0x557a9c;
 const LIT_COLOUR = 0xffffff;
 const SHADED_COLOUR = 0xb9d0e6;
 const LUMP_COLOUR = 0xa9c4de;
-const NEEDLE_COLOUR = 0x2f5a45;
+const HEAP_COLOURS = { edge: 0x557a9c, shade: 0xc6d9ea, lit: 0xffffff, twig: 0x6b4a2f };
 const PUDDLE_COLOUR = 0x86b3d8;
-const HEAP = { key: 'noon-heap', width: 100, height: 136 };
-const STEAM = { ms: 700, most: 36, rise: 70 };
+const HEAP = { key: 'noon-heap', width: 76, height: 68 };
+const STEAM = { ms: 700, most: 18, rise: 70, grows: 20, densest: 0.4 };
 const CLUMP = { ms: 380, count: 16 };
 const END_MS = 900;
 const SMALL = 0.72;
@@ -70,12 +70,19 @@ const mix = (from: number, to: number, share: number) => {
 };
 
 function paintHeap(brush: GameObjects.Graphics) {
-  const { width, height } = HEAP;
-  const places = CELLS.filter(({ x, y }) => Math.hypot(x / 36, y / 54 + x / 190) <= 1);
-  brush.save().translateCanvas(width / 2, height / 2);
-  paintLumps(brush, places, 62);
-  brush.lineStyle(3, NEEDLE_COLOUR);
-  brush.lineBetween(-20, 26, -8, 34).lineBetween(-10, 24, -16, 38).lineBetween(14, -30, 24, -22);
+  const { edge, shade, lit, twig } = HEAP_COLOURS;
+  const mound = (colour: number, grown: number) => {
+    const wide = 2 * grown;
+    brush.fillStyle(colour).fillEllipse(0, 15, 62 + wide, 26 + wide);
+    brush.fillEllipse(-1, 5, 56 + wide, 38 + wide).fillEllipse(-5, -8, 36 + wide, 32 + wide);
+  };
+  brush.save().translateCanvas(HEAP.width / 2, HEAP.height / 2);
+  mound(edge, 3);
+  mound(shade, 0);
+  brush.fillStyle(lit).fillEllipse(-8, -8, 28, 24).fillEllipse(-9, 5, 38, 24);
+  brush.fillEllipse(-10, 15, 40, 15);
+  brush.lineStyle(4, twig).lineBetween(10, 12, 27, -18);
+  brush.lineStyle(3, twig).lineBetween(18, -2, 14, -17).lineBetween(21, -8, 33, -8);
   brush.restore();
 }
 
@@ -119,12 +126,12 @@ export function createSnow(scene: Scene): SnowInPlay {
       const each = Math.ceil(lost.length / STEAM.most);
       steam = lost
         .filter((_, nth) => nth % each === 0)
-        .map(({ x, y }, nth) => ({ x: ballX + x, y: BALL_Y + y, size: 9 + (nth % 4) * 3, ms: 0 }));
+        .map(({ x, y }, nth) => ({ x: ballX + x, y: BALL_Y + y, size: 5 + (nth % 4) * 2, ms: 0 }));
     },
     gatherHeap() {
       clumps = Array.from({ length: CLUMP.count }, (_, nth) => ({
-        x: heap.x + 38 * Math.sin(nth * 5.3),
-        y: BALL_Y + 54 * Math.cos(nth * 2.9),
+        x: heap.x + 28 * Math.sin(nth * 5.3),
+        y: BALL_Y + 20 * Math.cos(nth * 2.9),
         size: 6 + (nth % 4) * 3,
         ms: -nth * 12,
       }));
@@ -154,8 +161,11 @@ export function createSnow(scene: Scene): SnowInPlay {
         const gone = puff.ms / STEAM.ms;
         const sway = 20 * Math.sin(puff.x + 5 * gone) * gone;
         const at = { x: puff.x + sway, y: puff.y - STEAM.rise * gone };
-        air.fillStyle(EDGE_COLOUR, 0.3 * (1 - gone)).fillCircle(at.x, at.y, puff.size + 8 * gone);
-        air.fillStyle(LIT_COLOUR, 1 - gone).fillCircle(at.x, at.y, puff.size + 8 * gone - 2);
+        air.fillStyle(
+          LIT_COLOUR,
+          STEAM.densest * Math.sin(Math.PI * Math.sqrt(0.06 + 0.94 * gone)),
+        );
+        air.fillCircle(at.x, at.y, puff.size + STEAM.grows * gone);
       }
       for (const clump of clumps) {
         const way = PhaserMath.Clamp(clump.ms / CLUMP.ms, 0, 1) ** 2;

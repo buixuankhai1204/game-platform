@@ -183,7 +183,7 @@ export class PlayScene extends Scene {
       paused: 'Paused\n\nTap or press Space\nto go on',
       over: `Too little snow left\n${best}\n\nTap or press Space\nfor the start screen`,
     }[phase];
-    this.title.setText(phase === 'ready' ? document.title : '');
+    this.title.setText(phase === 'ready' ? document.title.replace(' Before', '\nBefore') : '');
     this.score.setText(phase === 'ready' ? '' : `${Math.floor(metres)} m`);
     this.message.setText(message);
     this.pauseButton.setVisible(phase === 'playing');

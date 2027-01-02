@@ -162,10 +162,10 @@ In between every value changes evenly with time; the most beams at once is 1 up 
 top speed is always 1100 units a second. 100 units are one metre. A patch comes with the third announcement and every third
 one after it.
 
-A simulation of 200 rounds each with these values: somebody who never moves lasts 18 s in the middle case, a newcomer who
-decides after a second and misjudges by up to one and a half times the radius of the ball 41 s, a practised player who decides
-after 550 ms and is up to 45 units off 115 s, and one who always takes the way out never ends. With noon after 90 s, as first
-planned, these were 19, 54 and 162 s.
+The simulation in `tests/unit/before-noon/players.test.ts`, 30 rounds each at 30 steps a second: a newcomer who decides after a
+second and is up to 110 units off lasts 44 s in the middle case, a practised player who decides after 550 ms and is up to 45 units
+off 112 s. With noon after 90 s, as first planned, these were 54 and 162 s. Somebody who never moves lasts 18 s, and one who
+always takes the way out never ends.
 
 ## Screens and input
 
@@ -184,8 +184,8 @@ All drawn in code with Phaser graphics: pale blue snow with soft tracks that str
 both edges and their long shadows, the ball white with a blue shade, rough edges where snow is gone and small lumps that roll over it
 so that it is seen to turn. An announced beam is a strip with a thin golden rim and a faint dapple that fills from the rim to
 the middle as its time runs out, so the moment can be read from the shape alone; a striking beam is bright white-gold over
-its whole width for 150 ms, and the snow it takes leaves as steam. Old snow is a small white heap with a
-few needles on it, of the same snow as the ball. The sun climbs an arc at the top. Sounds: a soft rising shimmer for a sign, a warm short
+its whole width for 150 ms, and the snow it takes leaves as steam. Old snow is a low white heap with a
+spread foot and a twig in it. The sun climbs an arc at the top. Sounds: a soft rising shimmer for a sign, a warm short
 hiss for a strike, a drip when snow is lost, a crunch for a patch, a falling tone and a trickle at the end.
 
 ## Assets

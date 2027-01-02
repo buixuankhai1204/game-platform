@@ -38,7 +38,9 @@ async function dodgeUntil(page: Page, finger: Finger, share: number) {
   }
 }
 
-test('every state of a round is drawn without a problem', async ({ page }) => {
+test('every state of a round is reached without a problem and keeps its words on screen', async ({
+  page,
+}) => {
   test.slow(!!process.env.EVIDENCE_DIR, 'really draws');
   const problems = watchForProblems(page);
   await open(page);

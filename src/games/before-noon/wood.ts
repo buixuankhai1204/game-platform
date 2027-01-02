@@ -2,8 +2,7 @@ import { Math as PhaserMath, type GameObjects, type Scene } from 'phaser';
 import { BALL_RADIUS } from '../../logic/before-noon/ball';
 import { LEFTMOST, RIGHTMOST } from '../../logic/before-noon/beams';
 
-export const WOOD_COLOUR = 0x2c4438;
-export const SNOW_COLOUR = 0xbfd4e8;
+const SNOW_COLOUR = 0xbfd4e8;
 export const FAR = 5000;
 export const MIDDLE_Y = 667;
 export const DEPTHS = { ground: -6, pale: -5, firs: -4, snow: -3, light: -2, flying: -1 };
@@ -64,7 +63,7 @@ function paintSnow(brush: Brush) {
   }
   brush.fillStyle(TRACK_COLOUR, 0.8);
   for (let hop = 0; hop < 5; hop++) {
-    const y = 50 + hop * 124;
+    const y = 40 + hop * 124;
     const x = 175 + 26 * Math.sin(hop * TURN_OF_A_HOP);
     brush.fillEllipse(x, y, 9, 22).fillEllipse(x + 22, y, 9, 22);
     brush.fillEllipse(x + 8, y + 32, 9, 12).fillEllipse(x + 15, y + 48, 9, 12);
