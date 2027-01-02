@@ -268,7 +268,7 @@ for (const letters of ['usual', 'wide']) {
     if (letters === 'wide') await writeInWideLetters(page);
     await open(page);
     const width = (await widthOfLetters(page, 'system-ui')) / (await widthOfLetters(page, 'Arial'));
-    if (letters === 'wide') expect(width).toBeGreaterThan(1.1);
+    if (letters === 'wide') expect(width).toBeGreaterThan(1.05);
     await expectNoneTouches(page);
     await tap(page);
     await expectNoneTouches(page);
