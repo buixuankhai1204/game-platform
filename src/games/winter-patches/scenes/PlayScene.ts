@@ -274,8 +274,8 @@ export class PlayScene extends Scene {
   }
 
   private publishDrawn() {
-    const { picture, strips, offers, held, ...rest } = this.view.drawn();
-    const boxes = Object.entries({ picture, strips, offers, held }).map(([name, box]) => [
+    const { picture, patches, strips, offers, held, ...rest } = this.view.drawn();
+    const boxes = Object.entries({ picture, patches, strips, offers, held }).map(([name, box]) => [
       name,
       box && this.onScreen(box),
     ]);

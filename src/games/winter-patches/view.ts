@@ -82,11 +82,14 @@ export interface Held {
 
 export interface Drawn {
   readonly picture: Box | null;
+  readonly patches: Box | null;
   readonly strips: Box | null;
   readonly offers: Box | null;
   readonly held: Box | null;
   readonly offersAlpha: number;
   readonly veil: number;
+  readonly woolOnQuilt: number;
+  readonly woolPulled: number;
   readonly moving: readonly string[];
 }
 
@@ -182,6 +185,9 @@ export function createView(scene: Scene): View {
       happened.some((happening) => happening.type === type && matches(happening)),
     );
 
+  const refusalOf = ({ id }: Piece) =>
+    latest('refused', (happening) => 'piece' in happening && happening.piece.id === id);
+
   const paintQuilt = () => {
     const { table, phase } = round;
     table.quilt.forEach((row, y) =>
@@ -248,7 +254,7 @@ export function createView(scene: Scene): View {
       paintPiece(offers, piece, between(from, settled, shareOf(ending, ENDING)));
       return;
     }
-    const back = latest('refused', (happening) => isOf(happening, offer));
+    const back = refusalOf(piece);
     if (back?.from && shareOf(back, GOING_BACK) < 1) {
       const from = { corner: back.from.corner, square: SQUARE };
       paintPiece(lifted, piece, between(from, settled, shareOf(back, GOING_BACK)));
@@ -266,7 +272,7 @@ export function createView(scene: Scene): View {
   };
 
   const paintHeld = ({ offer, corner }: Held) => {
-    const refused = latest('refused', (happening) => isOf(happening, offer));
+    const refused = refusalOf(round.table.offers[offer]);
     const left = refused && !refused.from ? 1 - shareOf(refused, GOING_BACK) : 0;
     const shaken = { x: corner.x + 16 * left * Math.sin(left * 6 * Math.PI), y: corner.y };
     const isMisfit = round.markShown && !marks;
@@ -319,11 +325,14 @@ export function createView(scene: Scene): View {
     },
     drawn: () => ({
       picture: picture.drawn(),
+      patches: quilt.drawn(),
       strips: strips.drawn(),
       offers: offers.drawn(),
       held: lifted.drawn(),
       offersAlpha: offers.root.alpha,
       veil: veil.visible ? veil.fillAlpha : 0,
+      woolOnQuilt: quilt.pen.commandBuffer.length,
+      woolPulled: strips.pen.commandBuffer.length,
       moving: movements.flatMap(({ happened }) => happened.map(({ type }) => type)),
     }),
   };

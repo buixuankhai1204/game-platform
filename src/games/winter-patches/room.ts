@@ -2,10 +2,12 @@ import type { GameObjects, Scene } from 'phaser';
 import { drawDashes, strokeAlong, type Box } from './cloth';
 
 export const ROOM = 0x3a2115;
-export const AROUND = { left: -900, top: -300, width: 2550, height: 1950 };
+export const AROUND = { left: -1700, top: -460, width: 4150, height: 2260 };
 
 const PLANK = { height: 148, colours: [0x46291a, 0x3f2417, 0x4b2d1c, 0x422618] };
 const GAP = 0x1f100a;
+const GRAIN_STEP = 52;
+const GRAIN_STEPS = Math.ceil(AROUND.width / GRAIN_STEP) + 1;
 const GRAIN = 0x2c180e;
 const FIRELIGHT = 0xe8833a;
 const FIRE = { x: -60, y: 1420, reach: 1500 };
@@ -23,8 +25,8 @@ export function drawTable(scene: Scene) {
     pen.lineStyle(3, GRAIN, 0.55);
     for (let line = 1; line <= 4; line++) {
       const start = left + ((plank * 0.618 + line * 0.37) % 1) * 500;
-      const grain = Array.from({ length: 40 }, (_, step) => ({
-        x: start + step * 52,
+      const grain = Array.from({ length: GRAIN_STEPS }, (_, step) => ({
+        x: start + step * GRAIN_STEP,
         y: y + line * 29 + 7 * Math.sin(step * 0.45 + plank * 2 + line),
       }));
       strokeAlong(pen, grain);

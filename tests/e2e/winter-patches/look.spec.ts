@@ -75,6 +75,21 @@ test('every screen is drawn without a warning', async ({ page }) => {
 const isOver = ({ phase }: State) => phase === 'over';
 const ONE_FRAME = 20;
 
+async function greysOf(png: string) {
+  const image = new Image();
+  image.src = `data:image/png;base64,${png}`;
+  await image.decode();
+  const canvas = new OffscreenCanvas(image.width, image.height);
+  const pen = canvas.getContext('2d')!;
+  pen.drawImage(image, 0, 0);
+  const { data } = pen.getImageData(0, 0, image.width, image.height);
+  const greys = [];
+  for (let at = 0; at < data.length; at += 4)
+    greys.push(Math.round((data[at]! + data[at + 1]! + data[at + 2]!) / 3));
+  const mean = greys.reduce((sum, grey) => sum + grey, 0) / greys.length;
+  return { mean, greys: new Set(greys).size };
+}
+
 async function expectStillWhilePaused(page: Page) {
   await press(page, 'p');
   const { veil, ...still } = await drawn(page);
@@ -138,21 +153,90 @@ test('a refused piece slides back to its place, one laid by keys is shaken', asy
   expect(still.left).toBeCloseTo((await state(page)).squares[2]![2]!.left);
 });
 
-test('a knot is tied, and later loosened, before the eyes of the player', async ({ page }) => {
+test('a laid patch settles into its squares and the next piece grows in its place', async ({
+  page,
+}) => {
+  await open(page);
+  await tap(page);
+  const finger = await createFinger(page);
+  const { squares } = await layAt(page, finger, { offer: 0, at: { x: 2, y: 2 } });
+  const pressed = await drawn(page);
+  await page.clock.runFor(80);
+  await expectStillWhilePaused(page);
+  expect((await drawn(page)).patches!.left).toBeGreaterThan(pressed.patches!.left);
+  await page.clock.runFor(100);
+  const growing = await drawn(page);
+  await settle(page);
+  const { patches, offers } = await drawn(page);
+  expect(patches!.left).toBeCloseTo(squares[2]![2]!.left);
+  expect(patches!.top).toBeCloseTo(squares[2]![2]!.top);
+  expect(growing.offers!.left).toBeLessThan(pressed.offers!.left);
+  expect(offers!.left).toBeLessThan(growing.offers!.left);
+});
+
+test('a piece laid right after it was refused does not come back from there', async ({ page }) => {
+  await open(page);
+  await tap(page);
+  const finger = await createFinger(page);
+  await layAt(page, finger, { offer: 0, at: { x: 2, y: 7 } });
+  await page.clock.runFor(ONE_FRAME);
+  expect((await drawn(page)).held).not.toBeNull();
+  const { table } = await layAt(page, finger, { offer: 0, at: { x: 2, y: 2 } });
+  expect(table.laid).toBe(1);
+  expect((await drawn(page)).held).toBeNull();
+});
+
+test('a knot is wound, and later unwound, before the eyes of the player', async ({ page }) => {
   await open(page, 5);
   await tap(page);
   const finger = await createFinger(page);
-  const expectMoving = async (type: string) => {
-    expect((await drawn(page)).moving).toContain(type);
-    await expectStillWhilePaused(page);
-    await settle(page);
-    expect((await drawn(page)).moving).toEqual([]);
-  };
   await playUntil(page, finger, sorting, (now) => knotsIn(now).length > 0);
-  await expectMoving('knot');
+  await page.clock.runFor(110);
+  const begun = await drawn(page);
+  await page.clock.runFor(60);
+  expect((await drawn(page)).woolOnQuilt).toBeGreaterThan(begun.woolOnQuilt);
+  await expectStillWhilePaused(page);
+
   const loosens = (now: State) => sewnBy(now, sorting(now)).loosened.length > 0;
-  await layAt(page, finger, sorting(await playUntil(page, finger, sorting, loosens)));
-  await expectMoving('loosened');
+  const before = await playUntil(page, finger, sorting, loosens);
+  await settle(page);
+  expect((await drawn(page)).woolPulled).toBe(0);
+  await layAt(page, finger, sorting(before));
+  const whole = await drawn(page);
+  await page.clock.runFor(220);
+  const pulled = await drawn(page);
+  expect(pulled.woolPulled).toBeLessThan(whole.woolPulled);
+  await expectStillWhilePaused(page);
+  await page.clock.runFor(80);
+  expect((await drawn(page)).woolPulled).toBeLessThan(pulled.woolPulled);
+  await settle(page);
+  expect(await drawn(page)).toMatchObject({ woolPulled: 0, moving: [] });
+});
+
+test('the table and the veil reach both edges of a long phone on its side', async ({ page }) => {
+  await open(page);
+  await tap(page);
+  const long = { width: 844, height: 390 };
+  await page.setViewportSize(long);
+  await page.clock.runFor(1000);
+  const edges = async () => {
+    await page.evaluate(() => (document.body.dataset.draws = 'yes'));
+    await nextFrame(page);
+    const seen = [];
+    for (const x of [0, long.width - 10]) {
+      const clip = { x, y: 0, width: 10, height: long.height };
+      const png = (await page.screenshot({ clip })).toString('base64');
+      seen.push(await page.evaluate(greysOf, png));
+    }
+    return seen;
+  };
+  const playing = await edges();
+  await press(page, 'p');
+  const paused = await edges();
+  playing.forEach(({ mean, greys }, side) => {
+    expect(greys).toBeGreaterThan(8);
+    expect(paused[side]!.mean).toBeLessThan(0.7 * mean);
+  });
 });
 
 test('at the end the last pieces shrink, move up to the quilt and grow dim', async ({ page }) => {
