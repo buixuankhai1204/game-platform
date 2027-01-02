@@ -16,6 +16,9 @@ const search = (page: Page) => page.getByLabel('Search');
 const inNav = (page: Page, nav: string, name: string) =>
   page.getByRole('navigation', { name: nav }).getByRole('link', { name, exact: true });
 
+const openWithoutStarting = (page: Page) =>
+  page.route('**/*.js', (route) => route.fulfill({ contentType: 'text/javascript', body: '' }));
+
 let problems: string[];
 test.beforeEach(({ page }) => {
   problems = watchForProblems(page);
@@ -47,6 +50,7 @@ test('each game shows its category and sentence and opens', async ({ page }) => 
   const ticket = page.getByRole('link', { name: moth.name });
   await expect(ticket).toContainText(moth.category);
   await expect(ticket).toContainText(moth.sentence);
+  await openWithoutStarting(page);
   await ticket.click();
   await expect(page).toHaveURL(/\/lantern-moth\.html$/);
   await expect(page).toHaveTitle(moth.name);
@@ -119,6 +123,7 @@ test('the keyboard alone searches, chooses a category and a page, and opens a ga
   await inNav(page, 'Pages', '2').press('Enter');
   await expect(page.getByRole('status')).toBeFocused();
   await expect(page.getByRole('status')).toBeInViewport();
+  await openWithoutStarting(page);
   await page.keyboard.press('Tab');
   await page.keyboard.press('Enter');
   await expect(page).toHaveTitle(names[GAMES_PER_PAGE]!);
