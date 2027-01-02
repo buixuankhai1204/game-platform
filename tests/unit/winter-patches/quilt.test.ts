@@ -106,22 +106,22 @@ describe('knots beside a finished row', () => {
     expect(sewn.loosened).toEqual([]);
   });
 
-  it('come loose beside a column at the edge, and a cleared one is not loosened', () => {
-    const quilt = quiltOf(
-      '.k.....',
-      '2......',
-      'k......',
-      '2......',
-      '2k.....',
-      '2.k....',
-      '2.....k',
-    );
-    const sewn = sew(quilt, [{ x: 0, y: 0 }], 2);
+  it('come loose beside a column at the edge, and other cloth stays', () => {
+    const rows = ['.k.....', '21.....', 'k......', '2......', '2k.....', '2.k....', '2.....k'];
+    const sewn = sew(quiltOf(...rows), [{ x: 0, y: 0 }], 2);
     expect(sewn.loosened).toEqual([
       { x: 1, y: 0 },
       { x: 1, y: 4 },
     ]);
-    expect(sewn.quilt).toEqual(quiltOf(EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, '..k....', '......k'));
+    const left = ['.......', '.1.....', '.......', '.......', '.......', '..k....', '......k'];
+    expect(sewn.quilt).toEqual(quiltOf(...left));
+  });
+
+  it('are cleared, not loosened, when their own row is finished too', () => {
+    const places = [0, 1].map((y) => ({ x: 6, y }));
+    const sewn = sew(quiltOf('000000.', '00k000.'), places, 0);
+    expect(sewn.cleared).toHaveLength(14);
+    expect(sewn.loosened).toEqual([]);
   });
 });
 
