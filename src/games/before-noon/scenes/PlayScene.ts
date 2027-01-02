@@ -1,4 +1,4 @@
-import { Core, GameObjects, Input, Scale, Scene, Scenes, Sound, type Types } from 'phaser';
+import { Core, GameObjects, Input, Scale, Scene, Scenes, type Types } from 'phaser';
 import {
   act,
   createRound,
@@ -15,12 +15,13 @@ import {
 } from '../../../logic/before-noon/round';
 import { shareLeft } from '../../../logic/before-noon/ball';
 import { sunAt } from '../../../logic/before-noon/morning';
+import { createSounds, type Sounds } from '../sounds';
 import { createBoard, HEIGHT, INK, WIDTH, type Board, type Place } from '../view';
 
-const HOW_TO_PLAY = 'Drag, or hold the left or right arrow key, to roll clear of the sunbeams';
+const HOW_TO_PLAY =
+  'Drag, or hold the left or right arrow key: dodge sunbeams, roll over snow heaps to grow back';
 const BEST_KEY = 'before-noon-best';
 const FONT = { fontFamily: 'system-ui, sans-serif', color: INK, align: 'center' };
-const END_SOUND = { from: 220, to: 90, seconds: 0.4 };
 
 export class PlayScene extends Scene {
   private best = 0;
@@ -29,6 +30,7 @@ export class PlayScene extends Scene {
   private held: readonly Side[] = [];
   private round!: Round;
   private board!: Board;
+  private sounds!: Sounds;
   private title!: GameObjects.Text;
   private score!: GameObjects.Text;
   private message!: GameObjects.Text;
@@ -44,6 +46,7 @@ export class PlayScene extends Scene {
     this.finger = null;
     this.round = createRound();
     this.board = createBoard(this);
+    this.sounds = createSounds(this);
     this.title = this.addText(190, 76).setFontStyle('bold');
     this.score = this.addText(80, 72).setFontStyle('bold');
     this.message = this.addText(590, 42).setLineSpacing(10);
@@ -58,7 +61,8 @@ export class PlayScene extends Scene {
   update(_time: number, elapsedMs: number) {
     this.actedThisFrame = false;
     const { round, happened } = step(this.round, elapsedMs, Math.random);
-    this.board.react(happened);
+    this.board.react(happened, round);
+    this.sounds.react(happened);
     this.become(round, elapsedMs);
   }
 
@@ -66,7 +70,7 @@ export class PlayScene extends Scene {
     return this.add
       .text(WIDTH / 2, y, '', { ...FONT, fontSize })
       .setOrigin(0.5)
-      .setWordWrapWidth(WIDTH - 80, true);
+      .setWordWrapWidth(WIDTH - 130, true);
   }
 
   private listen() {
@@ -112,13 +116,20 @@ export class PlayScene extends Scene {
     const oncePerPress = (then: () => void) => (event: KeyboardEvent) => {
       if (!event.repeat) then();
     };
-    const { KEY_DOWN, KEY_UP } = Input.Keyboard.Events;
+    const letGoWithMeta = ({ key }: KeyboardEvent) => {
+      if (key === 'Meta') letAllKeysGo();
+    };
+    const { ANY_KEY_DOWN, ANY_KEY_UP, KEY_DOWN, KEY_UP } = Input.Keyboard.Events;
+    this.input.keyboard?.on(ANY_KEY_DOWN, letGoWithMeta);
+    this.input.keyboard?.on(ANY_KEY_UP, letGoWithMeta);
     this.input.keyboard?.addCapture('SPACE,LEFT,RIGHT');
     this.input.keyboard?.on(`${KEY_DOWN}SPACE`, oncePerPress(pressSpace));
     this.input.keyboard?.on(`${KEY_DOWN}P`, oncePerPress(togglePause));
     for (const side of ['left', 'right'] as const) {
       const key = side.toUpperCase();
-      this.input.keyboard?.on(`${KEY_DOWN}${key}`, () => holdKeys(hold(this.held, side)));
+      this.input.keyboard?.on(`${KEY_DOWN}${key}`, ({ metaKey }: KeyboardEvent) => {
+        if (!metaKey) holdKeys(hold(this.held, side));
+      });
       this.input.keyboard?.on(`${KEY_UP}${key}`, () => holdKeys(letGo(this.held, side)));
     }
     this.input.on(Input.Events.POINTER_DOWN, touch);
@@ -155,7 +166,7 @@ export class PlayScene extends Scene {
     this.round = goesOn ? steerByKeys(next, this.held) : next;
     if (next.phase !== 'playing') this.finger = null;
     if (next.phase === 'over' && before.phase !== 'over') {
-      this.playSound(END_SOUND);
+      this.sounds.end();
       this.best = Math.max(this.best, Math.floor(next.metres));
       writeBest(this.best);
     }
@@ -196,30 +207,27 @@ export class PlayScene extends Scene {
       .filter((text) => text.visible && text.text !== '')
       .map((text) => ({ text: text.text, ...placeOf(text.getBounds()) }));
     const { phase, x: ballX, snow, strikes, playedMs, metres, announced } = this.round;
-    const { ball, slope, patch, plate, dial, announced: signs, striking } = this.board.parts();
+    const {
+      ball,
+      slope,
+      patch,
+      plate,
+      dial,
+      picture,
+      announced: signs,
+      striking,
+      moving,
+    } = this.board.parts();
     document.body.dataset.state = JSON.stringify({
       ...{ phase, x: ballX, strikes, metres, best: this.best, texts },
       ...{ snowLeft: shareLeft(snow), sun: sunAt(playedMs), waysOut: announced?.waysOut ?? [] },
       leftMs: announced?.leftMs ?? null,
       ...{ ball: placeOf(ball), slope: placeOf(slope), patch: patch && placeOf(patch) },
       ...{ plate: plate && placeOf(plate), dial: dial && placeOf(dial) },
+      picture: picture && placeOf(picture),
+      ...moving,
       ...{ announced: signs.map(placeOf), striking: striking.map(placeOf) },
     });
-  }
-
-  private playSound({ from, to, seconds }: typeof END_SOUND) {
-    if (!(this.sound instanceof Sound.WebAudioSoundManager)) return;
-    const { context, destination } = this.sound;
-    const tone = context.createOscillator();
-    const volume = context.createGain();
-    const end = context.currentTime + seconds;
-    tone.frequency.setValueAtTime(from, context.currentTime);
-    tone.frequency.exponentialRampToValueAtTime(to, end);
-    volume.gain.setValueAtTime(0.2, context.currentTime);
-    volume.gain.exponentialRampToValueAtTime(0.001, end);
-    tone.connect(volume).connect(destination);
-    tone.start();
-    tone.stop(end);
   }
 }
 

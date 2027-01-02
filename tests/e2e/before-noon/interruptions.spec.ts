@@ -36,8 +36,10 @@ const isAnnounced = ({ leftMs }: State) => leftMs !== null;
 async function expectNoneTouches(page: Page) {
   await nextFrame(page);
   await expectAllOnScreen(page);
-  const { phase, texts, ball, dial, plate } = await state(page);
-  const board = { ready: [ball], playing: [ball], paused: [], over: [ball, dial!] }[phase];
+  const { phase, texts, ball, dial, picture, plate } = await state(page);
+  const board = { ready: [ball, picture!], playing: [ball], paused: [], over: [ball, dial!] }[
+    phase
+  ];
   const parts: Place[] = [...texts, ...board];
   texts.forEach((one, nth) => {
     for (const other of parts.slice(nth + 1)) {
