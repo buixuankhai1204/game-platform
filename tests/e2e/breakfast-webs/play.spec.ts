@@ -136,3 +136,21 @@ test('no finger takes a knot of a mended web, nor of the next one while still do
   await nextFrame(page);
   expect((await state(page)).web.knots[knot]!.x).toBeCloseTo(to.x, 0);
 });
+
+test('a mouse drags a knot without lifting it', async ({ page }) => {
+  await open(page);
+  await tap(page);
+  const { web, wayBack } = await state(page);
+  const { knot, to } = wayBack[0]!;
+  const { x, y } = web.knots[knot]!;
+  await page.mouse.move(x / 2, y / 2 + 10);
+  await page.mouse.down();
+  await page.mouse.move(to.x / 2, to.y / 2 + 10, { steps: 3 });
+  await nextFrame(page);
+  const held = (await state(page)).web.knots[knot]!;
+  const wholePixels = 3;
+  expect(Math.abs(held.x - to.x)).toBeLessThan(wholePixels);
+  expect(Math.abs(held.y - to.y)).toBeLessThan(wholePixels);
+  await page.mouse.up();
+  expect((await state(page)).hold).toBeNull();
+});
