@@ -18,6 +18,8 @@ import {
 
 test.use({ viewport: PHONE, hasTouch: true });
 
+const GAP = 0.02;
+
 type Finger = { x: number; y: number; id: number };
 
 async function fingers(page: Page) {
@@ -39,7 +41,7 @@ async function expectNoneTouches(page: Page) {
   texts.forEach((one, nth) => {
     for (const other of parts.slice(nth + 1)) {
       const beside = one.right < other.left || other.right < one.left;
-      const above = one.bottom < other.top || other.bottom < one.top;
+      const above = one.bottom + GAP < other.top || other.bottom + GAP < one.top;
       expect(beside || above, `"${one.text}" touches ${JSON.stringify(other)}`).toBe(true);
     }
   });
