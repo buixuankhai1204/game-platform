@@ -24,3 +24,22 @@ export function morningAt(playedMs: number): Morning {
     speed: 500 + 300 * toNoon,
   };
 }
+
+const MS_IN_SECOND = 1000;
+const FIRST_SPEED = morningAt(0).speed / MS_IN_SECOND;
+const NOON_SPEED = morningAt(NOON_MS).speed / MS_IN_SECOND;
+const FASTER_EACH_MS = (NOON_SPEED - FIRST_SPEED) / NOON_MS;
+
+export const sunAt = (playedMs: number): number => Math.min(1, playedMs / NOON_MS);
+
+export function rolledAt(playedMs: number): number {
+  const climbing = Math.min(playedMs, NOON_MS);
+  const untilNoon = FIRST_SPEED * climbing + (FASTER_EACH_MS * climbing ** 2) / 2;
+  return untilNoon + NOON_SPEED * (playedMs - climbing);
+}
+
+export function msWhenRolled(units: number): number {
+  const pastNoon = units - rolledAt(NOON_MS);
+  if (pastNoon >= 0) return NOON_MS + pastNoon / NOON_SPEED;
+  return (Math.sqrt(FIRST_SPEED ** 2 + 2 * FASTER_EACH_MS * units) - FIRST_SPEED) / FASTER_EACH_MS;
+}
