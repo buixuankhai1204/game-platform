@@ -32,6 +32,17 @@ async function framesOfShowing(page: Page) {
   return frames;
 }
 
+async function turnTo(page: Page, screen: typeof PHONE) {
+  await page.setViewportSize(screen);
+  await expect
+    .poll(async () => {
+      await nextFrame(page);
+      return page.locator('canvas').boundingBox();
+    })
+    .toMatchObject(screen);
+  await nextFrame(page);
+}
+
 const look = async (page: Page, name: string) => {
   await picture(page, `meadow-gate-${name}`);
   await expectAllOnScreen(page);
@@ -52,16 +63,14 @@ test('every screen is drawn whole and without a warning', async ({ page }) => {
   const { veil } = await state(page);
   for (const text of (await state(page)).texts) expect(isWithin(text, veil!)).toBe(true);
   await pressKey(page, 'p');
-  await page.setViewportSize({ width: PHONE.height, height: PHONE.width });
-  await nextFrame(page);
+  await turnTo(page, { width: PHONE.height, height: PHONE.width });
   await look(page, 'turned');
   await pressKey(page, 'p');
   const turned = (await state(page)).veil!;
   expect(Math.max(turned.left, turned.top)).toBeLessThanOrEqual(0);
   expect(Math.min(turned.right, turned.bottom)).toBeGreaterThanOrEqual(1);
   await pressKey(page, 'p');
-  await page.setViewportSize(PHONE);
-  await nextFrame(page);
+  await turnTo(page, PHONE);
   await playToEnd(page);
   await page.clock.runFor(500);
   await look(page, 'over');
