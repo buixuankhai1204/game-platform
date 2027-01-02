@@ -4,10 +4,10 @@
 
 | ID | Title | Area | Kind | Depends on | Wave | Size | Reviewers | Issue |
 |---|---|---|---|---|---|---|---|---|
-| T1 | Decide tangles, reach and how a web is made | gameplay | logic | — | 1 | M | — | |
-| T2 | Mend webs by touch until the dew is dry | gameplay | scene | T1 | 2 | M | game-reviewer | |
-| T3 | Play it by keyboard and through every interruption | gameplay | scene | T2 | 3 | M | game-reviewer | |
-| T4 | Draw the hedge and let it sound | gameplay | scene | T3 | 4 | M | game-reviewer | |
+| T1 | Decide tangles, reach and how a web is made | gameplay | logic | — | 1 | M | — | #235 |
+| T2 | Mend webs by touch until the dew is dry | gameplay | scene | T1 | 2 | M | game-reviewer | #236 |
+| T3 | Play it by keyboard and through every interruption | gameplay | scene | T2 | 3 | M | game-reviewer | #237 |
+| T4 | Draw the hedge and let it sound | gameplay | scene | T3 | 4 | M | game-reviewer | #238 |
 
 Kinds: `logic`, `scene`, `level`, `asset`, `tooling`, `docs`. `verifier` and `code-reviewer` always run.
 
