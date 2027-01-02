@@ -2,7 +2,7 @@
 id: 195-patches-for-a-long-winter
 title: Patches for a Long Winter
 issue: 195
-status: integrating
+status: done
 merge_policy: auto
 approved_by: buixuankhai1204
 approved_at: 2027-01-02T05:35:51Z
