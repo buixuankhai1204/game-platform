@@ -5,6 +5,7 @@ import {
   shareLeft,
   strike,
   wholeBall,
+  type Beam,
   type Snow,
 } from '../../../src/logic/before-noon/ball';
 import {
@@ -62,6 +63,9 @@ function faultsOfWay(way: number, from: number, reach: number, { beams }: Announ
   if (Math.abs(way - from) > reach + 1e-9) faults.push('out of reach');
   if (way < LEFTMOST || way > RIGHTMOST) faults.push('off the slope');
   if (shareLeft(strike(wholeBall(), way, beams)) < 1) faults.push('hit');
+  const isClose = ({ x, angle, halfWidth }: Beam) =>
+    Math.abs((way - x) * Math.cos(angle)) < 75 + halfWidth + 6 - 1e-9;
+  if (beams.some(isClose)) faults.push('too close');
   return faults;
 }
 

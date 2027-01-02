@@ -1,154 +1,239 @@
 import { describe, expect, it } from 'vitest';
+import { CELLS, shareLeft, strike, wholeBall } from '../../../src/logic/before-noon/ball';
+import type { Beam } from '../../../src/logic/before-noon/ball';
 import {
   act,
+  BALL_Y,
   createRound,
   pause,
-  RESTART_AFTER_MS,
   resume,
+  stay,
+  steerBy,
   step,
+  type Happening,
   type Round,
 } from '../../../src/logic/before-noon/round';
 
-const LOWEST = () => 0;
-const MIDDLE = () => 0.5;
-const HIGHEST = () => 1 - Number.EPSILON;
 const FRAME_MS = 1000 / 60;
-const ONE_SWEEP_MS = 4000;
 
-const playing = (random = MIDDLE) => act(createRound(random), random);
-
-const isInside = ({ marker, zone }: Round) =>
-  marker >= zone.start && marker <= zone.start + zone.width;
-
-function untilInside(round: Round): Round {
-  let next = round;
-  for (let ms = 0; ms < ONE_SWEEP_MS && !isInside(next); ms += FRAME_MS)
-    next = step(next, FRAME_MS);
-  return next;
+function seeded(seed: number): () => number {
+  let state = seed * 7_919_317;
+  return () => (state = (state * 48271) % 2147483647) / 2147483647;
 }
 
-function afterHits(hits: number, random: () => number): Round {
-  let round = playing(random);
-  for (let i = 0; i < hits; i++) round = act(untilInside(round), random);
-  return round;
+const playing = () => act(createRound());
+const withCells = (count: number) => CELLS.map((_, index) => index < count);
+const overCell = (index: number): Beam => ({ x: 375 + CELLS[index]!.x, angle: 0, halfWidth: 1 });
+const struckBy = (round: Round, beams: Beam[]) =>
+  step({ ...round, announced: { beams, waysOut: [], totalMs: 100, leftMs: 100 } }, 100, seeded(1));
+
+const over = (): Round => struckBy({ ...playing(), snow: withCells(10) }, [overCell(0)]).round;
+
+interface Seen {
+  before: Round;
+  after: Round;
+  happening: Happening;
 }
 
-const missed = () => act(playing(), MIDDLE);
+function play(seed: number, ms: number, steer: (round: Round) => Round): Seen[] {
+  const random = seeded(seed);
+  const seen: Seen[] = [];
+  let round = playing();
+  for (let played = 0; played < ms; played += FRAME_MS) {
+    const before = round;
+    const stepped = step(steer(round), FRAME_MS, random);
+    round = stepped.round;
+    for (const happening of stepped.happened) seen.push({ before, after: round, happening });
+  }
+  return seen;
+}
+
+const toTheWayOut = (round: Round) =>
+  round.announced ? steerBy(round, round.announced.waysOut[0]! - round.target) : round;
 
 describe('phases', () => {
-  it('waits when ready, and the first act starts without scoring or missing', () => {
-    const ready = createRound(MIDDLE);
-    expect(step(ready, 1000)).toEqual(ready);
-    expect(act(ready, MIDDLE)).toEqual({ ...ready, phase: 'playing' });
+  it('waits when ready, plays at an act, and a further act changes nothing', () => {
+    const ready = createRound();
+    expect(step(ready, 1000, seeded(1))).toEqual({ round: ready, happened: [] });
+    expect(act(ready)).toEqual({ ...ready, phase: 'playing' });
+    expect(act(playing())).toEqual(playing());
   });
 
-  it('stands still while paused, and both ways back go on from the same place', () => {
-    const before = untilInside(playing());
-    const paused = pause(before);
-    expect(paused.phase).toBe('paused');
-    expect(step(paused, 5000)).toEqual(paused);
-    expect(resume(paused)).toEqual(before);
-    expect(act(paused, MIDDLE)).toEqual(before);
+  it('stands still while paused, goes on with the same round, and forgets where it was steered', () => {
+    const { round } = step(steerBy(playing(), 200), 900, seeded(1));
+    const moving = steerBy(round, -200);
+    const paused = pause(moving);
+    expect(paused).toEqual({ ...moving, phase: 'paused', target: moving.x });
+    expect(step(steerBy(paused, 50), 5000, seeded(1))).toEqual({ round: paused, happened: [] });
+    expect(resume(paused)).toEqual(stay(moving));
+    expect(act(paused)).toEqual(stay(moving));
   });
 
   it('pauses only a round being played, and resumes only a paused one', () => {
-    for (const round of [createRound(MIDDLE), missed(), pause(playing())]) {
+    for (const round of [createRound(), over(), pause(playing())])
       expect(pause(round)).toEqual(round);
-    }
-    for (const round of [createRound(MIDDLE), missed(), playing()]) {
-      expect(resume(round)).toEqual(round);
-    }
+    for (const round of [createRound(), over(), playing()]) expect(resume(round)).toEqual(round);
   });
 
-  it('ends on a miss, keeps the score, and starts afresh only half a second later', () => {
-    const over = act(afterHits(3, MIDDLE), MIDDLE);
-    expect(over).toMatchObject({ phase: 'over', score: 3 });
-    expect(act(over, MIDDLE)).toEqual(over);
-    const hurried = step(over, RESTART_AFTER_MS - 1);
-    expect(act(hurried, MIDDLE)).toEqual(hurried);
-    expect(hurried.marker).toBe(over.marker);
-    expect(act(step(hurried, 1), MIDDLE)).toEqual(createRound(MIDDLE));
-    expect(RESTART_AFTER_MS).toBe(500);
+  it('starts afresh half a second after the end and no sooner', () => {
+    const hurried = step(over(), 499, seeded(1)).round;
+    expect(hurried.phase).toBe('over');
+    expect(act(hurried)).toEqual(hurried);
+    expect(act(step(hurried, 1, seeded(1)).round)).toEqual(createRound());
   });
 });
 
-describe('the marker', () => {
-  it.each([400, 1700, 2500, 61_000])(
-    'is at the same place after one step of %i ms as after many short ones',
-    (ms) => {
-      const long = step(playing(), ms);
-      let short = playing();
-      for (let i = 0; i < ms / 4; i++) short = step(short, 4);
-      expect(short.marker).toBeCloseTo(long.marker, 6);
-      expect(short.heading).toBe(long.heading);
+describe('steering', () => {
+  it('goes as far as it is steered, at 1100 units a second at most', () => {
+    const steered = steerBy(playing(), -220);
+    expect(step(steered, 100, seeded(1)).round.x).toBeCloseTo(265);
+    expect(step(steered, 200, seeded(1)).round.x).toBeCloseTo(155);
+    expect(step(steered, 600, seeded(1)).round.x).toBe(155);
+  });
+
+  it.each([
+    [-900, 105],
+    [900, 645],
+  ])('steered by %i stops at the edge, %i, and turns back at once', (units, edge) => {
+    const atEdge = step(steerBy(playing(), units), 600, seeded(1)).round;
+    expect(atEdge.x).toBe(edge);
+    const back = -Math.sign(units) * 50;
+    expect(steerBy(atEdge, back).target).toBe(edge + back);
+  });
+
+  it('stays where the ball is when it is let go', () => {
+    const moved = step(steerBy(playing(), 270), 100, seeded(1)).round;
+    expect(step(stay(moved), 300, seeded(1)).round.x).toBe(moved.x);
+  });
+});
+
+describe('the order of things', () => {
+  it.each([1, 2, 3, 4, 5])(
+    'is the same in one long step and in many short ones, seed %i',
+    (seed) => {
+      const ms = 14_400;
+      const start = steerBy(playing(), seed * 60 - 180);
+      const long = step(start, ms, seeded(seed));
+      const random = seeded(seed);
+      const happened: Happening[] = [];
+      let short = start;
+      for (let played = 0; played < ms; played += 4) {
+        const stepped = step(short, 4, random);
+        short = stepped.round;
+        happened.push(...stepped.happened);
+      }
+      expect(happened.length).toBeGreaterThan(6);
+      expect(JSON.stringify(happened, rounded)).toBe(JSON.stringify(long.happened, rounded));
+      expect(JSON.stringify(short, rounded)).toBe(JSON.stringify(long.round, rounded));
+      expect(long.round.metres).toBeGreaterThan(0);
     },
   );
 
-  it('turns at both ends and never leaves the bar', () => {
-    let round = playing();
-    const headings = [round.heading];
-    for (let ms = 0; ms < ONE_SWEEP_MS; ms += FRAME_MS) {
-      round = step(round, FRAME_MS);
-      expect(round.marker).toBeGreaterThanOrEqual(0);
-      expect(round.marker).toBeLessThanOrEqual(1);
-      if (round.heading !== headings.at(-1)) headings.push(round.heading);
+  it('strikes with the announced beams, and takes the snow that lies in them', () => {
+    const strikes = play(3, 30_000, toTheWayOut).filter(
+      ({ happening }) => happening.kind === 'struck',
+    );
+    expect(strikes.length).toBeGreaterThan(8);
+    for (const { before, after, happening } of strikes) {
+      if (happening.kind !== 'struck') continue;
+      expect(happening.beams).toBe(before.announced!.beams);
+      expect(after.announced).toBeNull();
+      expect(after.snow).toEqual(strike(before.snow, after.x, happening.beams));
     }
-    expect(headings).toEqual([1, -1, 1]);
+  });
+
+  it('lets a ball that takes every way out roll on whole, long past noon', () => {
+    const seen = play(5, 200_000, toTheWayOut);
+    const { after } = seen.at(-1)!;
+    expect(after.phase).toBe('playing');
+    expect(after.snow).toEqual(wholeBall());
+  });
+
+  it('ends the round of a ball that never moves', () => {
+    for (const seed of [1, 2, 3])
+      expect(step(playing(), 60_000, seeded(seed)).round.phase).toBe('over');
   });
 });
 
-describe('a hit', () => {
+describe('a patch', () => {
+  it('comes with the third announcement and every third one after it, 380 ms before the strike', () => {
+    let announcements = 0;
+    const withPatch: number[] = [];
+    for (const { after, happening } of play(7, 40_000, toTheWayOut)) {
+      if (happening.kind !== 'announced') continue;
+      announcements++;
+      const passesInMs = after.patch?.passesInMs ?? null;
+      if (passesInMs === null) continue;
+      withPatch.push(announcements);
+      expect(after.announced!.waysOut).toHaveLength(2);
+      expect(Math.abs(after.announced!.leftMs - passesInMs - 380)).toBeLessThan(1);
+    }
+    expect(withPatch.slice(0, 4)).toEqual([3, 6, 9, 12]);
+  });
+
   it.each([
-    ['lowest', LOWEST],
-    ['middle', MIDDLE],
-    ['highest', HIGHEST],
-  ])('scores one, narrows the zone and moves it off the marker, %s random', (_, random) => {
-    let round = playing(random);
-    for (let score = 1; score <= 60; score++) {
-      const before = untilInside(round);
-      round = act(before, random);
-      expect(round).toMatchObject({ phase: 'playing', score, marker: before.marker });
-      expect(round.zone.width).toBeLessThanOrEqual(before.zone.width);
-      expect(round.zone.start).toBeGreaterThanOrEqual(0);
-      expect(round.zone.start + round.zone.width).toBeLessThanOrEqual(1);
-      expect(isInside(round)).toBe(false);
-    }
-    expect(round.zone.width).toBeLessThan(playing(random).zone.width);
-  });
+    [90, 140, ['patch']],
+    [91, 100, []],
+  ])(
+    '%i units beside the ball leaves %i cells, at the moment it passes the line',
+    (beside, cells, kinds) => {
+      const patch = { x: 375 + beside, y: BALL_Y - 50, passesInMs: 100 };
+      const round = { ...playing(), snow: withCells(100), patch };
+      expect(step(round, 99, seeded(1)).round.snow).toEqual(round.snow);
+      const passed = step(round, 100, seeded(1));
+      expect(passed.round.snow.filter(Boolean)).toHaveLength(cells);
+      expect(passed.happened.map(({ kind }) => kind)).toEqual(kinds);
+      expect(passed.round.patch === null).toBe(kinds.length === 1);
+      expect(step(passed.round, 100, seeded(1)).happened).toEqual([]);
+    },
+  );
 
-  it('leaves at least a tenth of a second to hit the narrowest zone', () => {
-    const late = afterHits(200, MIDDLE);
-    expect(late.zone.width).toBe(afterHits(199, MIDDLE).zone.width);
-    let inside = untilInside(late);
-    let ms = 0;
-    for (; isInside(inside); ms++) inside = step(inside, 1);
-    expect(ms).toBeGreaterThanOrEqual(100);
-  });
-
-  it('needs the marker inside the zone: just before it and just past it both miss', () => {
+  it('lies on the line of the ball when it passes', () => {
+    const passed = play(7, 30_000, toTheWayOut).length;
+    expect(passed).toBeGreaterThan(0);
+    const random = seeded(7);
     let round = playing();
-    const seen = [isInside(round)];
-    for (let ms = 0; ms < ONE_SWEEP_MS && round.heading === 1; ms++) {
-      const last = round;
-      round = step(round, 1);
-      if (isInside(round) === seen.at(-1)) continue;
-      seen.push(isInside(round));
-      expect(act(isInside(round) ? last : round, MIDDLE).phase).toBe('over');
-      expect(act(isInside(round) ? round : last, MIDDLE).score).toBe(1);
-    }
-    expect(seen).toEqual([false, true, false]);
-  });
-
-  it('makes the marker faster', () => {
-    const travelled = (hits: number) => {
-      const round = { ...afterHits(hits, MIDDLE), marker: 0, heading: 1 as const };
-      return step(round, 100).marker;
-    };
-    expect(travelled(5)).toBeGreaterThan(travelled(0));
-  });
-
-  it('counts one of two acts in the same frame: the second finds the zone gone', () => {
-    const twice = act(act(untilInside(playing()), MIDDLE), MIDDLE);
-    expect(twice).toMatchObject({ phase: 'over', score: 1 });
+    while (!round.patch) round = step(toTheWayOut(round), FRAME_MS, random).round;
+    expect(step(round, round.patch!.passesInMs! - 1e-6, random).round.patch!.y).toBeCloseTo(
+      BALL_Y,
+      3,
+    );
   });
 });
+
+it.each([
+  [10_000, 51.667],
+  [90_000, 585],
+  [100_000, 665],
+])('after %i ms it has rolled %f metres', (ms, metres) => {
+  let round = playing();
+  const random = seeded(2);
+  for (let played = 0; played < ms; played += 50)
+    round = step(toTheWayOut(round), 50, random).round;
+  expect(round.metres).toBeCloseTo(metres, 2);
+});
+
+describe('the end', () => {
+  it('comes when less than a fifth is left, and counts the rest of the step', () => {
+    const enough = struckBy({ ...playing(), snow: withCells(36) }, []);
+    expect(enough.round.phase).toBe('playing');
+    const lone = {
+      ...playing(),
+      snow: withCells(36).map((_, index) => index < 35 || index === 176),
+    };
+    const few = struckBy(lone, [overCell(176)]);
+    expect(few.round).toMatchObject({ phase: 'over', overForMs: 0, announced: null, strikes: 1 });
+    expect(shareLeft(few.round.snow)).toBeLessThan(0.2);
+    expect(step(few.round, 30, seeded(1)).round).toEqual({ ...few.round, overForMs: 30 });
+    const inOneStep = step(
+      { ...lone, announced: { beams: [overCell(176)], waysOut: [], totalMs: 100, leftMs: 100 } },
+      130,
+      seeded(1),
+    );
+    expect(inOneStep.round.overForMs).toBe(30);
+  });
+});
+
+function rounded(_key: string, value: unknown) {
+  return typeof value === 'number' ? Number(value.toFixed(5)) + 0 : value;
+}

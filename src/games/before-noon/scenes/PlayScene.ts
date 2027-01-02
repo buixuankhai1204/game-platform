@@ -4,25 +4,28 @@ import {
   createRound,
   pause,
   resume,
+  stay,
+  steerBy,
   step,
   type Round,
 } from '../../../logic/before-noon/round';
+import { shareLeft } from '../../../logic/before-noon/ball';
+import { sunAt } from '../../../logic/before-noon/morning';
+import { createBoard, HEIGHT, INK, WIDTH, type Board, type Place } from '../view';
 
-export const WIDTH = 750;
-export const HEIGHT = 1334;
-
-const HOW_TO_PLAY = 'Tap while the marker is in the light';
+const HOW_TO_PLAY = 'Drag, or hold the left or right arrow key, to roll clear of the sunbeams';
 const BEST_KEY = 'before-noon-best';
-const FONT = { fontFamily: 'system-ui, sans-serif', color: '#f4f1e8', align: 'center' };
-const POINT_SOUND = { from: 660, to: 990, seconds: 0.12 };
+const FONT = { fontFamily: 'system-ui, sans-serif', color: INK, align: 'center' };
 const END_SOUND = { from: 220, to: 90, seconds: 0.4 };
 
 export class PlayScene extends Scene {
   private best = 0;
   private actedThisFrame = false;
+  private finger: { readonly id: number; x: number | null } | null = null;
   private round!: Round;
   private board!: Board;
-  private headline!: GameObjects.Text;
+  private title!: GameObjects.Text;
+  private score!: GameObjects.Text;
   private message!: GameObjects.Text;
   private pauseButton!: GameObjects.Text;
 
@@ -33,10 +36,12 @@ export class PlayScene extends Scene {
   create() {
     this.best = Math.max(this.best, readBest());
     this.actedThisFrame = false;
-    this.round = createRound(Math.random);
+    this.finger = null;
+    this.round = createRound();
     this.board = createBoard(this);
-    this.headline = this.addText(280, 112);
-    this.message = this.addText(1040, 44).setLineSpacing(16);
+    this.title = this.addText(190, 100).setFontStyle('bold');
+    this.score = this.addText(80, 72).setFontStyle('bold');
+    this.message = this.addText(590, 42).setLineSpacing(10);
     this.pauseButton = this.add
       .text(WIDTH, 0, 'II', { ...FONT, fontSize: 60, fontStyle: 'bold', padding: { x: 60, y: 45 } })
       .setOrigin(1, 0)
@@ -47,7 +52,9 @@ export class PlayScene extends Scene {
 
   update(_time: number, elapsedMs: number) {
     this.actedThisFrame = false;
-    this.become(step(this.round, elapsedMs));
+    const { round, happened } = step(this.round, elapsedMs, Math.random);
+    this.board.react(happened);
+    this.become(round, elapsedMs);
   }
 
   private addText(y: number, fontSize: number) {
@@ -63,7 +70,26 @@ export class PlayScene extends Scene {
       this.actedThisFrame = true;
       then();
     };
-    const actNow = oncePerFrame(() => this.become(act(this.round, Math.random)));
+    const actNow = oncePerFrame(() => this.become(act(this.round)));
+    const pressSpace = () => {
+      if (this.round.phase !== 'playing') actNow();
+    };
+    const touch = ({ id, x }: Input.Pointer) => {
+      if (this.round.phase !== 'playing') actNow();
+      if (this.round.phase !== 'playing' || this.finger) return;
+      this.finger = { id, x };
+      this.become(stay(this.round));
+    };
+    const drag = ({ id, x }: Input.Pointer) => {
+      if (this.finger?.id !== id) return;
+      this.become(steerBy(this.round, x - (this.finger.x ?? x)));
+      if (this.finger) this.finger.x = x;
+    };
+    const lift = ({ id }: Input.Pointer) => {
+      if (this.finger?.id !== id) return;
+      this.finger = null;
+      this.become(stay(this.round));
+    };
     const pauseNow = () => this.become(pause(this.round));
     const pauseByMark = oncePerFrame(pauseNow);
     const togglePause = oncePerFrame(() =>
@@ -74,9 +100,12 @@ export class PlayScene extends Scene {
     };
     const { KEY_DOWN } = Input.Keyboard.Events;
     this.input.keyboard?.addCapture('SPACE');
-    this.input.keyboard?.on(`${KEY_DOWN}SPACE`, oncePerPress(actNow));
+    this.input.keyboard?.on(`${KEY_DOWN}SPACE`, oncePerPress(pressSpace));
     this.input.keyboard?.on(`${KEY_DOWN}P`, oncePerPress(togglePause));
-    this.input.on(Input.Events.POINTER_DOWN, actNow);
+    this.input.on(Input.Events.POINTER_DOWN, touch);
+    this.input.on(Input.Events.POINTER_MOVE, drag);
+    this.input.on(Input.Events.POINTER_UP, lift);
+    this.input.on(Input.Events.POINTER_UP_OUTSIDE, lift);
 
     this.pauseButton.on(
       Input.Events.GAMEOBJECT_POINTER_DOWN,
@@ -86,7 +115,10 @@ export class PlayScene extends Scene {
       },
     );
 
-    const centre = () => this.cameras.main.centerOn(WIDTH / 2, HEIGHT / 2);
+    const centre = () => {
+      if (this.finger) this.finger.x = null;
+      this.cameras.main.centerOn(WIDTH / 2, HEIGHT / 2);
+    };
     centre();
     this.scale.on(Scale.Events.RESIZE, centre);
     this.game.events.on(Core.Events.HIDDEN, pauseNow);
@@ -96,59 +128,61 @@ export class PlayScene extends Scene {
     });
   }
 
-  private become(next: Round) {
+  private become(next: Round, elapsedMs = 0) {
     const before = this.round;
     this.round = next;
-    if (next.score > before.score) this.playSound(POINT_SOUND);
+    if (next.phase !== 'playing') this.finger = null;
     if (next.phase === 'over' && before.phase !== 'over') {
       this.playSound(END_SOUND);
-      this.best = Math.max(this.best, next.score);
+      this.best = Math.max(this.best, Math.floor(next.metres));
       writeBest(this.best);
     }
     if (next.phase === 'ready' && before.phase === 'over') this.scene.restart();
-    this.show();
+    this.show(elapsedMs);
   }
 
-  private show() {
-    const { phase, score } = this.round;
-    const best = `Best ${this.best}`;
-    const words = {
-      ready: [
-        document.title,
-        `${HOW_TO_PLAY}\n\nTap or press Space to start\nPress P to pause\n${best}`,
-      ],
-      playing: [`${score}`, ''],
-      paused: ['Paused', 'Tap or press Space to go on'],
-      over: [`${score}`, `Round over\n${best}\n\nTap or press Space\nfor the start screen`],
+  private show(elapsedMs = 0) {
+    const { phase, metres } = this.round;
+    const best = `Best ${this.best} m`;
+    const message = {
+      ready: `${HOW_TO_PLAY}\n\nTap or press Space to start\nPress P to pause\n${best}`,
+      playing: '',
+      paused: 'Paused\n\nTap or press Space to go on',
+      over: `Too little snow left\n${best}\n\nTap or press Space\nfor the start screen`,
     }[phase];
-    this.headline.setText(words[0]!);
-    this.message.setText(words[1]!);
+    this.title.setText(phase === 'ready' ? document.title : '');
+    this.score.setText(phase === 'ready' ? '' : `${Math.floor(metres)} m`);
+    this.message.setText(message);
     this.pauseButton.setVisible(phase === 'playing');
-    this.board.draw(this.round);
+    this.board.draw(this.round, elapsedMs);
     if (import.meta.env.MODE !== 'production') this.publish();
   }
 
   private publish() {
     const { scrollX: x, scrollY: y } = this.cameras.main;
     const { width, height } = this.scale;
+    const placeOf = ({ left, right, top, bottom }: Place) => ({
+      left: (left - x) / width,
+      right: (right - x) / width,
+      top: (top - y) / height,
+      bottom: (bottom - y) / height,
+    });
     const texts = this.children
       .getAll()
       .filter((child) => child instanceof GameObjects.Text)
       .filter((text) => text.visible && text.text !== '')
-      .map((text) => {
-        const bounds = text.getBounds();
-        return {
-          text: text.text,
-          left: (bounds.left - x) / width,
-          right: (bounds.right - x) / width,
-          top: (bounds.top - y) / height,
-          bottom: (bounds.bottom - y) / height,
-        };
-      });
-    document.body.dataset.state = JSON.stringify({ ...this.round, best: this.best, texts });
+      .map((text) => ({ text: text.text, ...placeOf(text.getBounds()) }));
+    const { phase, x: ballX, snow, strikes, playedMs, metres, announced } = this.round;
+    const { ball, slope, patch, announced: signs, striking } = this.board.parts();
+    document.body.dataset.state = JSON.stringify({
+      ...{ phase, x: ballX, strikes, metres, best: this.best, texts },
+      ...{ snowLeft: shareLeft(snow), sun: sunAt(playedMs), waysOut: announced?.waysOut ?? [] },
+      ...{ ball: placeOf(ball), slope: placeOf(slope), patch: patch && placeOf(patch) },
+      ...{ announced: signs.map(placeOf), striking: striking.map(placeOf) },
+    });
   }
 
-  private playSound({ from, to, seconds }: typeof POINT_SOUND) {
+  private playSound({ from, to, seconds }: typeof END_SOUND) {
     if (!(this.sound instanceof Sound.WebAudioSoundManager)) return;
     const { context, destination } = this.sound;
     const tone = context.createOscillator();
@@ -178,31 +212,4 @@ function writeBest(best: number) {
   } catch {
     return;
   }
-}
-
-interface Board {
-  draw(round: Round): void;
-}
-
-const BAR = { x: 55, y: HEIGHT / 2, width: WIDTH - 110, height: 90 };
-const BAR_COLOUR = 0x33425a;
-const ZONE_COLOUR = 0xffc857;
-const MARKER_COLOUR = 0xf4f1e8;
-const MISSED_COLOUR = 0xff5d5d;
-
-function createBoard(scene: Scene): Board {
-  const bar = scene.add.rectangle(BAR.x, BAR.y, BAR.width, BAR.height, BAR_COLOUR);
-  const zone = scene.add.rectangle(BAR.x, BAR.y, BAR.width, BAR.height, ZONE_COLOUR);
-  const marker = scene.add.rectangle(BAR.x, BAR.y, 12, BAR.height + 60, MARKER_COLOUR);
-  bar.setOrigin(0, 0.5);
-  zone.setOrigin(0, 0.5);
-  return {
-    draw(round) {
-      zone.setX(BAR.x + round.zone.start * BAR.width);
-      zone.setSize(round.zone.width * BAR.width, BAR.height);
-      marker.setX(BAR.x + round.marker * BAR.width);
-      marker.setFillStyle(round.phase === 'over' ? MISSED_COLOUR : MARKER_COLOUR);
-      for (const shape of [bar, zone, marker]) shape.setAlpha(round.phase === 'paused' ? 0.35 : 1);
-    },
-  };
 }
