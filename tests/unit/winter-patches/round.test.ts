@@ -2,153 +2,98 @@ import { describe, expect, it } from 'vitest';
 import {
   act,
   createRound,
+  lay,
+  marksAt,
   pause,
-  RESTART_AFTER_MS,
   resume,
   step,
   type Round,
 } from '../../../src/logic/winter-patches/round';
+import { quiltOf, rowPiece, seeded } from './support';
 
-const LOWEST = () => 0;
-const MIDDLE = () => 0.5;
-const HIGHEST = () => 1 - Number.EPSILON;
-const FRAME_MS = 1000 / 60;
-const ONE_SWEEP_MS = 4000;
+const playing = (...rows: string[]): Round => {
+  const round = act(createRound(seeded(1)), seeded(1));
+  const offers = [rowPiece(2, 0, 0), rowPiece(3, 1, 1), rowPiece(1, 2, 2)] as const;
+  return { ...round, table: { ...round.table, quilt: quiltOf(...rows), offers } };
+};
 
-const playing = (random = MIDDLE) => act(createRound(random), random);
+const CHEQUERED = ['.0.0.0.', '0.0.0.0', '.0.0.0.', '0.0.0.0', '.0.0.0.', '0.0.0.0'];
 
-const isInside = ({ marker, zone }: Round) =>
-  marker >= zone.start && marker <= zone.start + zone.width;
-
-function untilInside(round: Round): Round {
-  let next = round;
-  for (let ms = 0; ms < ONE_SWEEP_MS && !isInside(next); ms += FRAME_MS)
-    next = step(next, FRAME_MS);
-  return next;
-}
-
-function afterHits(hits: number, random: () => number): Round {
-  let round = playing(random);
-  for (let i = 0; i < hits; i++) round = act(untilInside(round), random);
-  return round;
-}
-
-const missed = () => act(playing(), MIDDLE);
+const ended = () => {
+  const nearlyFull = playing('..0.0.0', ...CHEQUERED);
+  const threes = [rowPiece(3), rowPiece(3), rowPiece(2)] as const;
+  const round = { ...nearlyFull, table: { ...nearlyFull.table, offers: threes } };
+  return lay(round, 2, { x: 0, y: 0 }, () => 0.99).round;
+};
 
 describe('phases', () => {
-  it('waits when ready, and the first act starts without scoring or missing', () => {
-    const ready = createRound(MIDDLE);
-    expect(step(ready, 1000)).toEqual(ready);
-    expect(act(ready, MIDDLE)).toEqual({ ...ready, phase: 'playing' });
+  it('start with the first act, which lays nothing, and an act while playing changes nothing', () => {
+    const ready = createRound(seeded(1));
+    const started = act(ready, seeded(2));
+    expect(started).toEqual({ ...ready, phase: 'playing' });
+    expect(act(started, seeded(2))).toBe(started);
+    expect(step(started, 1000)).toBe(started);
   });
 
-  it('stands still while paused, and both ways back go on from the same place', () => {
-    const before = untilInside(playing());
+  it('change nothing of a paused round, and both ways back go on with the same one', () => {
+    const before = playing();
     const paused = pause(before);
     expect(paused.phase).toBe('paused');
-    expect(step(paused, 5000)).toEqual(paused);
+    expect(step(paused, 5000)).toBe(paused);
+    expect(lay(paused, 0, { x: 0, y: 0 }, seeded(1))).toEqual({ round: paused, happened: [] });
     expect(resume(paused)).toEqual(before);
-    expect(act(paused, MIDDLE)).toEqual(before);
+    expect(act(paused, seeded(1))).toEqual(before);
   });
 
-  it('pauses only a round being played, and resumes only a paused one', () => {
-    for (const round of [createRound(MIDDLE), missed(), pause(playing())]) {
-      expect(pause(round)).toEqual(round);
-    }
-    for (const round of [createRound(MIDDLE), missed(), playing()]) {
-      expect(resume(round)).toEqual(round);
-    }
+  it('pause only a round being played, and resume only a paused one', () => {
+    for (const round of [createRound(seeded(1)), ended(), pause(playing())])
+      expect(pause(round)).toBe(round);
+    for (const round of [createRound(seeded(1)), ended(), playing()])
+      expect(resume(round)).toBe(round);
   });
 
-  it('ends on a miss, keeps the score, and starts afresh only half a second later', () => {
-    const over = act(afterHits(3, MIDDLE), MIDDLE);
-    expect(over).toMatchObject({ phase: 'over', score: 3 });
-    expect(act(over, MIDDLE)).toEqual(over);
-    const hurried = step(over, RESTART_AFTER_MS - 1);
-    expect(act(hurried, MIDDLE)).toEqual(hurried);
-    expect(hurried.marker).toBe(over.marker);
-    expect(act(step(hurried, 1), MIDDLE)).toEqual(createRound(MIDDLE));
-    expect(RESTART_AFTER_MS).toBe(500);
+  it('end when no piece fits, and start afresh only half a second later', () => {
+    const over = ended();
+    expect(over.phase).toBe('over');
+    const hurried = step(over, 499);
+    expect(act(hurried, seeded(3))).toBe(hurried);
+    expect(act(step(hurried, 1), seeded(3))).toEqual(createRound(seeded(3)));
   });
 });
 
-describe('the marker', () => {
-  it.each([400, 1700, 2500, 61_000])(
-    'is at the same place after one step of %i ms as after many short ones',
-    (ms) => {
-      const long = step(playing(), ms);
-      let short = playing();
-      for (let i = 0; i < ms / 4; i++) short = step(short, 4);
-      expect(short.marker).toBeCloseTo(long.marker, 6);
-      expect(short.heading).toBe(long.heading);
-    },
-  );
+describe('laying', () => {
+  it('goes on with the next table and tells what happened', () => {
+    const { round, happened } = lay(playing(), 1, { x: 4, y: 6 }, seeded(1));
+    expect(round).toMatchObject({ phase: 'playing', table: { laid: 1 } });
+    expect(happened[0]).toMatchObject({ type: 'laid', offer: 1 });
+  });
 
-  it('turns at both ends and never leaves the bar', () => {
-    let round = playing();
-    const headings = [round.heading];
-    for (let ms = 0; ms < ONE_SWEEP_MS; ms += FRAME_MS) {
-      round = step(round, FRAME_MS);
-      expect(round.marker).toBeGreaterThanOrEqual(0);
-      expect(round.marker).toBeLessThanOrEqual(1);
-      if (round.heading !== headings.at(-1)) headings.push(round.heading);
-    }
-    expect(headings).toEqual([1, -1, 1]);
+  it('keeps the round when the piece is refused', () => {
+    const before = playing('0......');
+    const { round, happened } = lay(before, 0, { x: 0, y: 0 }, seeded(1));
+    expect(round).toBe(before);
+    expect(happened).toMatchObject([{ type: 'refused', offer: 0 }]);
   });
 });
 
-describe('a hit', () => {
+describe('the marks', () => {
+  const { table } = playing('00000..', '000000.');
+
+  it('name the squares under a piece that fits and the lines it would finish', () => {
+    expect(marksAt(table, 0, { x: 5, y: 0 })).toEqual({
+      squares: [
+        { x: 5, y: 0 },
+        { x: 6, y: 0 },
+      ],
+      lines: [{ along: 'row', index: 0, singlePattern: true }],
+    });
+    expect(marksAt(table, 0, { x: 5, y: 2 })).toMatchObject({ lines: [] });
+  });
+
   it.each([
-    ['lowest', LOWEST],
-    ['middle', MIDDLE],
-    ['highest', HIGHEST],
-  ])('scores one, narrows the zone and moves it off the marker, %s random', (_, random) => {
-    let round = playing(random);
-    for (let score = 1; score <= 60; score++) {
-      const before = untilInside(round);
-      round = act(before, random);
-      expect(round).toMatchObject({ phase: 'playing', score, marker: before.marker });
-      expect(round.zone.width).toBeLessThanOrEqual(before.zone.width);
-      expect(round.zone.start).toBeGreaterThanOrEqual(0);
-      expect(round.zone.start + round.zone.width).toBeLessThanOrEqual(1);
-      expect(isInside(round)).toBe(false);
-    }
-    expect(round.zone.width).toBeLessThan(playing(random).zone.width);
-  });
-
-  it('leaves at least a tenth of a second to hit the narrowest zone', () => {
-    const late = afterHits(200, MIDDLE);
-    expect(late.zone.width).toBe(afterHits(199, MIDDLE).zone.width);
-    let inside = untilInside(late);
-    let ms = 0;
-    for (; isInside(inside); ms++) inside = step(inside, 1);
-    expect(ms).toBeGreaterThanOrEqual(100);
-  });
-
-  it('needs the marker inside the zone: just before it and just past it both miss', () => {
-    let round = playing();
-    const seen = [isInside(round)];
-    for (let ms = 0; ms < ONE_SWEEP_MS && round.heading === 1; ms++) {
-      const last = round;
-      round = step(round, 1);
-      if (isInside(round) === seen.at(-1)) continue;
-      seen.push(isInside(round));
-      expect(act(isInside(round) ? last : round, MIDDLE).phase).toBe('over');
-      expect(act(isInside(round) ? round : last, MIDDLE).score).toBe(1);
-    }
-    expect(seen).toEqual([false, true, false]);
-  });
-
-  it('makes the marker faster', () => {
-    const travelled = (hits: number) => {
-      const round = { ...afterHits(hits, MIDDLE), marker: 0, heading: 1 as const };
-      return step(round, 100).marker;
-    };
-    expect(travelled(5)).toBeGreaterThan(travelled(0));
-  });
-
-  it('counts one of two acts in the same frame: the second finds the zone gone', () => {
-    const twice = act(act(untilInside(playing()), MIDDLE), MIDDLE);
-    expect(twice).toMatchObject({ phase: 'over', score: 1 });
+    ['taken squares', { x: 4, y: 0 }],
+    ['the edge', { x: 6, y: 3 }],
+  ])('are none over %s', (_, at) => {
+    expect(marksAt(table, 0, at)).toBeNull();
   });
 });

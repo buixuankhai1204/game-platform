@@ -17,8 +17,26 @@ describe('the pieces', () => {
     expect(SMALL_SHAPES).toHaveLength(9);
     expect(LARGE_SHAPES).toHaveLength(17);
     expect(new Set(shapes.map((cells) => JSON.stringify(cells))).size).toBe(26);
-    expect(Math.max(...SMALL_SHAPES.map((cells) => cells.length))).toBe(3);
-    expect(Math.min(...LARGE_SHAPES.map((cells) => cells.length))).toBe(4);
+  });
+
+  it('have as many squares as the design lists', () => {
+    const sizesOf = (shapes: typeof SMALL_SHAPES) => shapes.map((cells) => cells.length).sort();
+    expect(sizesOf(SMALL_SHAPES)).toEqual([1, 2, 2, 3, 3, 3, 3, 3, 3]);
+    expect(sizesOf(LARGE_SHAPES)).toEqual([...Array(11).fill(4), ...Array(4).fill(5), 6, 6]);
+  });
+
+  it('each hang together and start at the left and the top', () => {
+    for (const cells of [...SMALL_SHAPES, ...LARGE_SHAPES]) {
+      expect(Math.min(...cells.map(({ x }) => x))).toBe(0);
+      expect(Math.min(...cells.map(({ y }) => y))).toBe(0);
+      const reached = new Set(cells.slice(0, 1));
+      for (const { x, y } of reached) {
+        cells
+          .filter((cell) => Math.abs(cell.x - x) + Math.abs(cell.y - y) === 1)
+          .forEach((cell) => reached.add(cell));
+      }
+      expect(reached.size, JSON.stringify(cells)).toBe(cells.length);
+    }
   });
 
   it('are large below the share of the winter and small from it on', () => {
