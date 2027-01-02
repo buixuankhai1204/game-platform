@@ -2,7 +2,7 @@
 id: 193-snowball-before-noon
 title: Snowball Before Noon
 issue: 193
-status: integrating
+status: done
 merge_policy: auto
 approved_by: buixuankhai1204
 approved_at: 2027-01-02T03:54:10Z
