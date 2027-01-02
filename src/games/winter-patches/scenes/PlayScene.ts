@@ -1,4 +1,4 @@
-import { Core, GameObjects, Input, Scale, Scene, Scenes, Sound, type Types } from 'phaser';
+import { Core, GameObjects, Input, Scale, Scene, Scenes, type Types } from 'phaser';
 import { nearestPlace } from '../../../logic/winter-patches/quilt';
 import {
   act,
@@ -12,9 +12,12 @@ import {
   pause,
   resume,
   step,
+  type Laid,
   type Round,
 } from '../../../logic/winter-patches/round';
 import type { OfferIndex } from '../../../logic/winter-patches/turn';
+import type { Box } from '../cloth';
+import { createSounds, type Sounds } from '../sounds';
 import {
   createView,
   heldAbove,
@@ -28,17 +31,16 @@ import {
   squareBox,
   standingOnQuilt,
   WIDTH,
-  type Box,
   type Held,
   type View,
 } from '../view';
 
 const HOW_TO_PLAY =
   'Drag patches onto the quilt to finish full rows and columns, or choose with 1 to 3, move with the arrow keys and lay with Space';
+const ABOUT_KNOTS =
+  'Knots tie themselves where the loops count down. Finish a knot’s row or column to undo it, or finish one beside it in a single cloth';
 const BEST_KEY = 'winter-patches-best';
-const FONT = { fontFamily: 'system-ui, sans-serif', color: '#f4f1e8', align: 'center' };
-const POINT_SOUND = { from: 660, to: 990, seconds: 0.12 };
-const END_SOUND = { from: 220, to: 90, seconds: 0.4 };
+const FONT = { fontFamily: 'system-ui, sans-serif', color: '#fbf3e0', align: 'center' };
 
 const CHOOSING_KEYS = [
   ['ONE', 0],
@@ -65,6 +67,7 @@ export class PlayScene extends Scene {
   private round!: Round;
   private drag: Drag | null = null;
   private view!: View;
+  private sounds!: Sounds;
   private title!: GameObjects.Text;
   private intro!: GameObjects.Text;
   private score!: GameObjects.Text;
@@ -82,8 +85,9 @@ export class PlayScene extends Scene {
     this.round = createRound(Math.random);
     this.drag = null;
     this.view = createView(this);
-    this.title = this.addText(250, 96);
-    this.intro = this.addText(710, 40).setLineSpacing(12);
+    this.sounds = createSounds(this);
+    this.title = this.addText(140, 84);
+    this.intro = this.addText(620, 36).setLineSpacing(6);
     this.score = this.addText(95, 80);
     this.pausedWords = this.addText(QUILT.y + QUILT.size / 2, 48).setLineSpacing(16);
     this.ending = this.addText(1127, 44).setLineSpacing(8);
@@ -97,6 +101,10 @@ export class PlayScene extends Scene {
   update(_time: number, elapsedMs: number) {
     this.actedThisFrame = false;
     this.round = step(this.round, elapsedMs);
+    const wasEnding = this.view.isEnding();
+    if (!this.view.step(elapsedMs)) return;
+    if (wasEnding && !this.view.isEnding()) this.show();
+    else if (import.meta.env.MODE !== 'production') this.publishDrawn();
   }
 
   private addText(y: number, fontSize: number) {
@@ -119,7 +127,7 @@ export class PlayScene extends Scene {
     const togglePause = oncePerFrame(() =>
       this.become(this.round.phase === 'paused' ? resume(this.round) : pause(this.round)),
     );
-    const layNow = oncePerFrame(() => this.become(layChosen(this.round, Math.random).round));
+    const layNow = oncePerFrame(() => this.settle(layChosen(this.round, Math.random), null));
     const onPress = (key: string, then: () => void) =>
       this.input.keyboard?.on(
         `${Input.Keyboard.Events.KEY_DOWN}${key}`,
@@ -194,11 +202,17 @@ export class PlayScene extends Scene {
     this.show();
   }
 
-  private letGo({ pointer, offer, corner }: Drag) {
+  private letGo(drag: Drag) {
     this.drag = null;
-    const at = nearestPlace(inSquares(corner));
-    if (!pointer.wasCanceled) this.become(lay(this.round, offer, at, Math.random).round);
+    const at = nearestPlace(inSquares(drag.corner));
+    if (!drag.pointer.wasCanceled) this.settle(lay(this.round, drag.offer, at, Math.random), drag);
     this.show();
+  }
+
+  private settle(laid: Laid, from: Held | null) {
+    this.view.follow(this.round, laid, from);
+    for (const type of new Set(laid.happened.map(({ type }) => type))) this.sounds.happened(type);
+    this.become(laid.round);
   }
 
   private become(next: Round) {
@@ -206,9 +220,8 @@ export class PlayScene extends Scene {
     if (next === before) return;
     this.round = next;
     if (next.phase !== 'playing') this.drag = null;
-    if (next.table.score > before.table.score) this.playSound(POINT_SOUND);
     if (next.phase === 'over' && before.phase !== 'over') {
-      this.playSound(END_SOUND);
+      this.sounds.end();
       this.best = Math.max(this.best, next.table.score);
       writeBest(this.best);
     }
@@ -224,17 +237,19 @@ export class PlayScene extends Scene {
     this.intro.setText(
       wordsIn(
         'ready',
-        `${HOW_TO_PLAY}\n\nTap or press Space to start\nPress P or tap II to pause\n${best}`,
+        `${HOW_TO_PLAY}\n\n${ABOUT_KNOTS}\n\nTap or press Space to start\nPress P or tap II to pause\n${best}`,
       ),
     );
     this.score.setText(phase === 'playing' || phase === 'paused' ? `${table.score}` : '');
     this.pausedWords.setText(wordsIn('paused', 'Paused\nTap or press Space\nto go on'));
-    this.ending.setText(
-      wordsIn(
-        'over',
-        `No patch fits any more\nRows and columns ${table.score}\n${best}\n\nTap or press Space\nfor the start screen`,
-      ),
-    );
+    this.ending
+      .setVisible(!this.view.isEnding())
+      .setText(
+        wordsIn(
+          'over',
+          `No patch fits any more\nRows and columns ${table.score}\n${best}\n\nTap or press Space\nfor the start screen`,
+        ),
+      );
     this.pauseButton.setVisible(phase === 'playing');
     this.view.draw(this.round, this.held(), this.marks());
     if (import.meta.env.MODE !== 'production') this.publish();
@@ -252,15 +267,29 @@ export class PlayScene extends Scene {
     return marksAt(this.round.table, held.offer, nearestPlace(inSquares(held.corner)));
   }
 
-  private publish() {
+  private onScreen({ left, right, top, bottom }: Box): Box {
     const { scrollX: x, scrollY: y } = this.cameras.main;
     const { width, height } = this.scale;
-    const onScreen = ({ left, right, top, bottom }: Box) => ({
+    return {
       left: (left - x) / width,
       right: (right - x) / width,
       top: (top - y) / height,
       bottom: (bottom - y) / height,
-    });
+    };
+  }
+
+  private publishDrawn() {
+    const { picture, patches, strips, offers, held, ...rest } = this.view.drawn();
+    const boxes = Object.entries({ picture, patches, strips, offers, held }).map(([name, box]) => [
+      name,
+      box && this.onScreen(box),
+    ]);
+    document.body.dataset.drawn = JSON.stringify({ ...Object.fromEntries(boxes), ...rest });
+  }
+
+  private publish() {
+    this.publishDrawn();
+    const onScreen = (box: Box) => this.onScreen(box);
     const texts = this.children
       .getAll()
       .filter((child) => child instanceof GameObjects.Text)
@@ -297,21 +326,6 @@ export class PlayScene extends Scene {
       plate: phase === 'paused' ? onScreen(PLATE_BOX) : null,
       texts,
     });
-  }
-
-  private playSound({ from, to, seconds }: typeof POINT_SOUND) {
-    if (!(this.sound instanceof Sound.WebAudioSoundManager)) return;
-    const { context, destination } = this.sound;
-    const tone = context.createOscillator();
-    const volume = context.createGain();
-    const end = context.currentTime + seconds;
-    tone.frequency.setValueAtTime(from, context.currentTime);
-    tone.frequency.exponentialRampToValueAtTime(to, end);
-    volume.gain.setValueAtTime(0.2, context.currentTime);
-    volume.gain.exponentialRampToValueAtTime(0.001, end);
-    tone.connect(volume).connect(destination);
-    tone.start();
-    tone.stop(end);
   }
 }
 

@@ -73,11 +73,11 @@ export function drawEmptyPlace(quilt: Quilt, random: Random): Place {
   );
 }
 
-function squareAt(quilt: Quilt, { x, y }: Place): Square | undefined {
+export function squareAt(quilt: Quilt, { x, y }: Place): Square | undefined {
   return quilt[y]?.[x];
 }
 
-function withSquares(quilt: Quilt, places: readonly Place[], square: Square): Quilt {
+export function withSquares(quilt: Quilt, places: readonly Place[], square: Square): Quilt {
   const isChanged = (x: number, y: number) =>
     places.some((place) => place.x === x && place.y === y);
   return quilt.map((row, y) => row.map((old, x) => (isChanged(x, y) ? square : old)));
@@ -99,6 +99,6 @@ function fullLines(quilt: Quilt): Line[] {
     }));
 }
 
-function distanceTo({ along, index }: Line, { x, y }: Place): number {
+export function distanceTo({ along, index }: Line, { x, y }: Place): number {
   return Math.abs((along === 'row' ? y : x) - index);
 }

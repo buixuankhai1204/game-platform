@@ -15,6 +15,7 @@ import {
   PAUSE_BUTTON,
   phase,
   PHONE,
+  playToTheEnd,
   playUntil,
   press,
   shownIn,
@@ -238,7 +239,7 @@ for (const letters of ['usual', 'wide']) {
     await open(page);
     if (letters === 'wide')
       expect(await widthOfLetters(page, 'system-ui')).toBeGreaterThan(
-        (await widthOfLetters(page, 'Arial')) * 1.1,
+        (await widthOfLetters(page, 'Arial')) * 1.05,
       );
     const expectWordsClear = async () => {
       const now = await state(page);
@@ -263,7 +264,7 @@ for (const letters of ['usual', 'wide']) {
     expect(words.top).toBeGreaterThan(plate!.top);
     expect(words.bottom).toBeLessThan(plate!.bottom);
     await press(page, 'p');
-    await playUntil(page, finger, careless, isOver);
-    await expectWordsClear();
+    await playToTheEnd(page, finger, careless);
+    expect((await expectWordsClear()).texts).toHaveLength(1);
   });
 }

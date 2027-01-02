@@ -17,6 +17,7 @@ import {
   PHONE,
   phase,
   PIECE_ABOVE_FINGER,
+  playToTheEnd,
   playUntil,
   sewnBy,
   shownIn,
@@ -38,7 +39,7 @@ const covers = ({ table }: State, { offer, at }: Move, { x, y }: { x: number; y:
 
 test('a round is played to its end and started again by touch', async ({ page }) => {
   const problems = watchForProblems(page);
-  await open(page, 7);
+  await open(page);
   expect(await words(page)).toContain('Patches for a Long Winter');
   expect(await words(page)).toMatch(
     /Drag patches .* Space to start\nPress P or tap II .*\nBest 0/s,
@@ -73,11 +74,11 @@ test('a round is played to its end and started again by touch', async ({ page })
   expect(score).toBeGreaterThan(0);
   expect(movesIn(over)).toEqual([]);
   expect(over).toMatchObject({ sign: null, best: score });
+  await page.clock.runFor(420);
   expect(await words(page)).toContain(
     `No patch fits any more\nRows and columns ${score}\nBest ${score}`,
   );
-  expectOnScreen(shownIn(over));
-  await page.clock.runFor(200);
+  expectOnScreen(shownIn(await state(page)));
   await tap(page);
   expect(await phase(page)).toBe('over');
   await page.clock.runFor(500);
@@ -97,7 +98,7 @@ for (const letters of ['usual', 'wide']) {
     await open(page);
     await tap(page);
     const finger = await createFinger(page);
-    const over = await playUntil(page, finger, careless, ({ phase }) => phase === 'over');
+    const over = await playToTheEnd(page, finger, careless);
     expectOnScreen(shownIn(over));
     const around = [...over.squares.flat(), ...over.texts];
     expect(over.offers).toHaveLength(3);
@@ -121,7 +122,7 @@ test('a round that is over is drawn once', async ({ page }) => {
   await open(page);
   await tap(page);
   const finger = await createFinger(page);
-  await playUntil(page, finger, careless, ({ phase }) => phase === 'over');
+  await playToTheEnd(page, finger, careless);
   await page.evaluate(() => delete document.body.dataset.state);
   await page.clock.runFor(700);
   expect(await state(page)).toEqual({});
@@ -283,7 +284,7 @@ test('the sign counts down, moves when it is covered and becomes a knot', async 
 });
 
 test('a row of one pattern loosens the knot beside it', async ({ page }) => {
-  await open(page, 11);
+  await open(page, 5);
   await tap(page);
   const finger = await createFinger(page);
   const loosening = (now: State) => sewnBy(now, sorting(now)).loosened;
