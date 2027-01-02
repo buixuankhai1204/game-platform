@@ -149,7 +149,7 @@ describe('a flock', () => {
 
 describe('the steady flyer', () => {
   it('sees 150 ms late, waits for 800 ms and keeps a button for 100 ms', () => {
-    for (const flock of flocksAfter(20, 40)) {
+    for (const flock of [...flocksAfter(5, 200), ...flocksAfter(20, 200)]) {
       const gap = gapForSteadyFlyer(flock) ?? NaN;
       expect(flySteadily(flock, gap)).toEqual(flownAsDesigned(flock, gap));
     }
