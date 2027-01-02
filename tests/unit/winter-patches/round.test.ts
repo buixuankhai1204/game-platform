@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   act,
+  choose,
   createRound,
+  hideMark,
   lay,
+  layChosen,
   marksAt,
+  moveMark,
   pause,
   resume,
   step,
@@ -95,5 +99,73 @@ describe('the marks', () => {
     ['the edge', { x: 6, y: 3 }],
   ])('are none over %s', (_, at) => {
     expect(marksAt(table, 0, at)).toBeNull();
+  });
+});
+
+describe('the mark of the keys', () => {
+  const LEFT = { x: -1, y: 0 };
+  const UP = { x: 0, y: -1 };
+  const ahead = (...rows: string[]) => choose(playing(...rows), 0);
+  const markedAt = (round: Round, x: number, y: number) => ({ ...round, mark: { x, y } });
+
+  it('waits hidden in the middle with the first piece', () => {
+    for (const seed of Array.from({ length: 30 }, (_, index) => index)) {
+      const { table, ...round } = createRound(seeded(seed));
+      expect(round).toMatchObject({ chosen: 0, markShown: false });
+      for (const axis of ['x', 'y'] as const) {
+        const before = round.mark[axis];
+        const after = 6 - Math.max(...table.offers[0].cells.map((cell) => before + cell[axis]));
+        expect(after - before).toBeOneOf([0, 1]);
+      }
+    }
+  });
+
+  it('is only shown by the first key, and a number also chooses', () => {
+    const hidden = playing();
+    const shown = { ...hidden, markShown: true };
+    expect(moveMark(hidden, LEFT)).toEqual(shown);
+    expect(layChosen(hidden, seeded(1))).toEqual({ round: shown, happened: [] });
+    expect(choose(hidden, 2)).toEqual({ ...shown, chosen: 2 });
+    expect(hideMark(shown)).toEqual(hidden);
+  });
+
+  it.each([
+    ['left', LEFT, { x: 0, y: 3 }],
+    ['right', { x: 1, y: 0 }, { x: 5, y: 3 }],
+    ['top', UP, { x: 3, y: 0 }],
+    ['bottom', { x: 0, y: 1 }, { x: 3, y: 6 }],
+  ])('moves by one square and stops at the %s edge', (_, by, edge) => {
+    const beside = markedAt(ahead(), edge.x - by.x, edge.y - by.y);
+    const atEdge = moveMark(beside, by);
+    expect(atEdge.mark).toEqual(edge);
+    expect(moveMark(atEdge, by).mark).toEqual(edge);
+  });
+
+  it('moves in from the edge when a wider piece is chosen', () => {
+    expect(choose(markedAt(ahead(), 5, 6), 1).mark).toEqual({ x: 4, y: 6 });
+  });
+
+  it('lays the chosen piece, and the new one stands there as far as it stays on the quilt', () => {
+    const { round, happened } = layChosen(markedAt(ahead(), 5, 6), () => 0.99);
+    expect(happened[0]).toMatchObject({ type: 'laid', offer: 0 });
+    expect(round).toMatchObject({ chosen: 0, markShown: true, table: { laid: 1 } });
+    const { cells } = round.table.offers[0];
+    expect(Math.max(...cells.map(({ x }) => x))).toBeGreaterThan(0);
+    const { mark } = round;
+    expect(Math.max(...cells.map(({ x }) => mark.x + x))).toBe(6);
+    expect(Math.max(...cells.map(({ y }) => mark.y + y))).toBe(6);
+  });
+
+  it('stays where it is when the piece does not fit', () => {
+    const before = markedAt(ahead('0......'), 0, 0);
+    expect(layChosen(before, seeded(1)).round).toBe(before);
+  });
+
+  it('does nothing unless a round is played', () => {
+    for (const round of [createRound(seeded(1)), pause(ahead()), pause(playing()), ended()]) {
+      expect(moveMark(round, LEFT)).toBe(round);
+      expect(choose(round, 1)).toBe(round);
+      expect(layChosen(round, seeded(1)).round).toBe(round);
+    }
   });
 });

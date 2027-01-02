@@ -10,9 +10,11 @@ export interface State {
   best: number;
   table: Table;
   held: OfferIndex | null;
+  chosen: Move | null;
   squares: Box[][];
   offers: (Box & { cells: Box[] })[];
   sign: Box | null;
+  plate: Box | null;
   marks: (Marks & { places: Box[] }) | null;
   texts: (Box & { text: string })[];
 }
@@ -73,6 +75,26 @@ export async function createFinger(page: Page) {
     lift: () => send('touchEnd', []),
     cancel: () => send('touchCancel', []),
   };
+}
+
+export async function press(page: Page, ...keys: string[]) {
+  for (const key of keys) await page.keyboard.press(key);
+  await nextFrame(page);
+}
+
+export async function layByKeys(page: Page, { offer, at }: Move): Promise<State> {
+  await page.keyboard.press(`${offer + 1}`);
+  const mark = (await state(page)).chosen!.at;
+  const arrows = [
+    ...Array.from({ length: Math.abs(at.x - mark.x) }, () =>
+      at.x < mark.x ? 'ArrowLeft' : 'ArrowRight',
+    ),
+    ...Array.from({ length: Math.abs(at.y - mark.y) }, () =>
+      at.y < mark.y ? 'ArrowUp' : 'ArrowDown',
+    ),
+  ];
+  await press(page, ...arrows, 'Space');
+  return state(page);
 }
 
 export type Finger = Awaited<ReturnType<typeof createFinger>>;
@@ -146,17 +168,32 @@ export const sorting = mostBy((now, move) => {
 
 export async function playUntil(
   page: Page,
-  finger: Finger,
+  finger: Finger | 'keys',
   choose: (now: State) => Move,
   isDone: (now: State) => boolean,
 ): Promise<State> {
   let now = await state(page);
   while (!isDone(now)) {
     if (now.phase !== 'playing') throw new Error(`the round is ${now.phase}`);
-    now = await layAt(page, finger, choose(now));
+    now = await (finger === 'keys'
+      ? layByKeys(page, choose(now))
+      : layAt(page, finger, choose(now)));
   }
   return now;
 }
+
+export const isClear = (one: Box, other: Box) =>
+  one.right <= other.left ||
+  other.right <= one.left ||
+  one.bottom <= other.top ||
+  other.bottom <= one.top;
+
+export const shownIn = ({ squares, offers, sign, texts }: State) => [
+  ...squares.flat(),
+  ...offers.flatMap(({ cells, ...place }) => [place, ...cells]),
+  ...(sign ? [sign] : []),
+  ...texts,
+];
 
 export function expectOnScreen(boxes: Box[]) {
   expect(boxes.length).toBeGreaterThan(0);
