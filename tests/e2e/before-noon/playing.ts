@@ -48,6 +48,13 @@ export async function open(page: Page, seed = 7) {
       Math.random = () => (last = (last * 48271) % 2147483647) / 2147483647;
       const drawing = { skipped: skipsDrawing };
       Object.assign(window, { drawing });
+      HTMLCanvasElement.prototype.getContext = new Proxy(HTMLCanvasElement.prototype.getContext, {
+        apply: (get, canvas, [kind, wishes]: [string, object?]) =>
+          Reflect.apply(get, canvas, [
+            kind,
+            skipsDrawing ? { ...wishes, antialias: false } : wishes,
+          ]),
+      });
       for (const { prototype } of [WebGLRenderingContext, WebGL2RenderingContext]) {
         const unlessSkipped: ProxyHandler<(...sizes: number[]) => void> = {
           apply: (draw, context, sizes) =>
