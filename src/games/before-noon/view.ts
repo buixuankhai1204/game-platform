@@ -1,4 +1,4 @@
-import type { Scene } from 'phaser';
+import { Math as PhaserMath, type Scene } from 'phaser';
 import {
   BALL_RADIUS,
   CELL_SIZE,
@@ -34,6 +34,12 @@ const MOST_BEAMS = 3;
 const STRIKE_SHOWN_MS = 150;
 const ARC = { x: WIDTH / 2, y: 270, width: 190, height: 100 };
 const SNOW_BAR = { x: WIDTH / 2 - 90, y: 250, width: 180, height: 24 };
+
+const onTheArc = (climbed: number) =>
+  new PhaserMath.Vector2(
+    ARC.x - ARC.width * Math.cos(climbed),
+    ARC.y - ARC.height * Math.sin(climbed),
+  );
 
 export interface Place {
   readonly left: number;
@@ -71,8 +77,7 @@ export function createBoard(scene: Scene): Board {
   const veil = scene.add.rectangle(WIDTH / 2, HEIGHT / 2, FAR, FAR, SLOPE_COLOUR, 0.7);
 
   const arc = scene.add.graphics().lineStyle(4, INK_COLOUR, 0.35);
-  arc.strokeEllipse(ARC.x, ARC.y, 2 * ARC.width, 2 * ARC.height);
-  arc.fillStyle(SLOPE_COLOUR).fillRect(ARC.x - 200, ARC.y, 400, ARC.height + 4);
+  arc.strokePoints(Array.from({ length: 33 }, (_, nth) => onTheArc((nth / 32) * Math.PI)));
   const sun = scene.add.circle(0, 0, 22, SUN_COLOUR).setStrokeStyle(4, INK_COLOUR);
   const bar = scene.add
     .rectangle(SNOW_BAR.x, SNOW_BAR.y, SNOW_BAR.width, SNOW_BAR.height, TRACK_COLOUR)
@@ -136,11 +141,8 @@ export function createBoard(scene: Scene): Board {
       if (round.phase !== 'paused') struckForMs -= elapsedMs;
       veil.setVisible(round.phase === 'paused');
 
-      const climbed = (sunAt(round.playedMs) * Math.PI) / 2;
-      sun.setPosition(
-        ARC.x - ARC.width * Math.cos(climbed),
-        ARC.y - ARC.height * Math.sin(climbed),
-      );
+      const { x, y } = onTheArc((sunAt(round.playedMs) * Math.PI) / 2);
+      sun.setPosition(x, y);
       left.setSize(SNOW_BAR.width * shareLeft(round.snow), SNOW_BAR.height);
       for (const shape of [arc, sun, bar, left]) shape.setVisible(round.phase !== 'ready');
     },
