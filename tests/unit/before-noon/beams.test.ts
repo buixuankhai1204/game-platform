@@ -20,7 +20,7 @@ import {
 import { morningAt } from '../../../src/logic/before-noon/morning';
 
 const SEEDS = Array.from({ length: 200 }, (_, index) => index + 1);
-const TIMES_MS = [0, 45_000, 90_000, 240_000];
+const TIMES_MS = [0, 30_000, 60_000, 160_000];
 const MIDDLE_X = (LEFTMOST + RIGHTMOST) / 2;
 const LOWEST = () => 0;
 const HIGHEST = () => 1 - Number.EPSILON / 2;
@@ -156,7 +156,7 @@ describe('the first beam', () => {
 });
 
 it('at noon draws one to three beams, no steeper than allowed and apart from each other', () => {
-  const noon = morningAt(90_000);
+  const noon = morningAt(60_000);
   const counts = new Set<number>();
   for (const seed of SEEDS) {
     const { beams } = announce({ x: MIDDLE_X, snow: wholeBall() }, null, noon, seeded(seed));

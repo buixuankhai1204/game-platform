@@ -141,3 +141,29 @@ test('a key let go while the window is out of sight does not stay held', async (
   await page.keyboard.press('Space');
   expect(await rolledIn(page, 96)).toBe(0);
 });
+
+test('an arrow key pressed or let go together with Cmd does not stay held', async ({ page }) => {
+  await open(page);
+  await press(page, 'Space');
+  await page.evaluate(() => {
+    const loseKeyUpsLikeMacOs = (event: KeyboardEvent) => {
+      if (event.metaKey && event.key !== 'Meta') event.stopImmediatePropagation();
+    };
+    window.addEventListener('keyup', loseKeyUpsLikeMacOs, true);
+  });
+  await page.keyboard.down('Meta');
+  await page.keyboard.down('ArrowLeft');
+  expect(await rolledIn(page, 96)).toBe(0);
+  await page.keyboard.up('ArrowLeft');
+  await page.keyboard.up('Meta');
+  expect(await rolledIn(page, 96)).toBe(0);
+
+  await page.keyboard.down('ArrowLeft');
+  expect(await rolledIn(page, 48)).toBeLessThan(0);
+  await page.keyboard.down('Meta');
+  await page.keyboard.up('ArrowLeft');
+  await page.keyboard.up('Meta');
+  expect(await rolledIn(page, 96)).toBe(0);
+  await page.keyboard.down('ArrowRight');
+  expect(await rolledIn(page, 96)).toBeGreaterThan(80);
+});

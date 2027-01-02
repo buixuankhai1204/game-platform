@@ -86,7 +86,9 @@ test('a patch that is rolled over gives lost snow back', async ({ page }) => {
 test('announced beams lie where they strike, while metres and sun climb', async ({ page }) => {
   await open(page);
   await expectAllOnScreen(page);
-  expect(await words(page)).toMatch(/Snowball Before Noon\n(.|\n)*Drag(.|\n)*Space(.|\n)*Best 0 m/);
+  expect(await words(page)).toMatch(
+    /Snowball\nBefore Noon\n(.|\n)*Drag(.|\n)*Space(.|\n)*Best 0 m/,
+  );
   await tap(page);
   const first = await runUntil(page, ({ announced }) => announced.length > 0);
   expect(first.striking).toEqual([]);

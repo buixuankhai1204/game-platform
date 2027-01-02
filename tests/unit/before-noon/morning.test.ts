@@ -12,14 +12,14 @@ function rowAt(seconds: number) {
 
 it('goes evenly from the start to noon, and from then on only the announcement shrinks', () => {
   expect(rowAt(0)).toEqual([1700, 700, 12, 1, 18, 500]);
-  expect(rowAt(45)).toEqual([1250, 425, 24, 2, 39, 650]);
-  expect(rowAt(90)).toEqual([800, 150, 36, 3, 60, 800]);
-  expect(rowAt(135)).toEqual([700, 150, 36, 3, 60, 800]);
-  expect(rowAt(180)).toEqual([600, 150, 36, 3, 60, 800]);
-  expect(rowAt(3600)).toEqual(rowAt(180));
+  expect(rowAt(30)).toEqual([1250, 425, 24, 2, 39, 650]);
+  expect(rowAt(60)).toEqual([800, 150, 36, 3, 60, 800]);
+  expect(rowAt(90)).toEqual([700, 150, 36, 3, 60, 800]);
+  expect(rowAt(120)).toEqual([600, 150, 36, 3, 60, 800]);
+  expect(rowAt(3600)).toEqual(rowAt(120));
 });
 
-it('allows a second beam from 30 seconds on and a third from 60', () => {
+it('allows a second beam from 20 seconds on and a third from 40', () => {
   const mostAt = (seconds: number) => morningAt(seconds * 1000).mostBeams;
-  expect([29.999, 30, 59.999, 60].map(mostAt)).toEqual([1, 2, 2, 3]);
+  expect([19.999, 20, 39.999, 40].map(mostAt)).toEqual([1, 2, 2, 3]);
 });

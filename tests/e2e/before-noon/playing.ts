@@ -20,9 +20,14 @@ export interface State {
   texts: ({ text: string } & Place)[];
   ball: Place;
   slope: Place;
+  wood: Place;
   patch: Place | null;
   plate: Place | null;
   dial: Place | null;
+  picture: Place | null;
+  steam: number;
+  clumps: number;
+  puddle: number;
   announced: Place[];
   striking: Place[];
 }
@@ -42,9 +47,23 @@ export async function open(page: Page, seed = 7) {
     ({ first, skipsDrawing }) => {
       let last = first;
       Math.random = () => (last = (last * 48271) % 2147483647) / 2147483647;
-      if (!skipsDrawing) return;
-      for (const { prototype } of [WebGLRenderingContext, WebGL2RenderingContext])
-        prototype.drawArrays = prototype.drawElements = () => {};
+      const drawing = { skipped: skipsDrawing };
+      Object.assign(window, { drawing });
+      HTMLCanvasElement.prototype.getContext = new Proxy(HTMLCanvasElement.prototype.getContext, {
+        apply: (get, canvas, [kind, wishes]: [string, object?]) =>
+          Reflect.apply(get, canvas, [
+            kind,
+            skipsDrawing ? { ...wishes, antialias: false } : wishes,
+          ]),
+      });
+      for (const { prototype } of [WebGLRenderingContext, WebGL2RenderingContext]) {
+        const unlessSkipped: ProxyHandler<(...sizes: number[]) => void> = {
+          apply: (draw, context, sizes) =>
+            drawing.skipped ? undefined : Reflect.apply(draw, context, sizes),
+        };
+        prototype.drawArrays = new Proxy(prototype.drawArrays, unlessSkipped);
+        prototype.drawElements = new Proxy(prototype.drawElements, unlessSkipped);
+      }
     },
     { first: seed, skipsDrawing: !process.env.EVIDENCE_DIR },
   );
@@ -53,6 +72,11 @@ export async function open(page: Page, seed = 7) {
   await expect.poll(async () => (await state(page)).phase).toBe('ready');
   await page.clock.pauseAt(Date.now() + 60_000);
 }
+
+export const skipDrawing = (page: Page, skipped: boolean) =>
+  page.evaluate((skips) => {
+    (window as unknown as { drawing: { skipped: boolean } }).drawing.skipped = skips;
+  }, skipped || !process.env.EVIDENCE_DIR);
 
 export async function tap(page: Page) {
   await page.touchscreen.tap(PHONE.width / 2, 560);

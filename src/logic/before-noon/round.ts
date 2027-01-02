@@ -1,4 +1,13 @@
-import { giveBack, isInReach, shareLeft, strike, wholeBall, type Beam, type Snow } from './ball';
+import {
+  giveBack,
+  isInReach,
+  LEAST_SHARE,
+  shareLeft,
+  strike,
+  wholeBall,
+  type Beam,
+  type Snow,
+} from './ball';
 import {
   announce,
   LEFTMOST,
@@ -13,7 +22,6 @@ export const RESTART_AFTER_MS = 500;
 export const BALL_Y = 960;
 export const PATCH_STARTS_AT_Y = -250;
 const UNITS_IN_A_METRE = 100;
-const LEAST_SHARE = 0.2;
 const STRIKES_TO_A_PATCH = 3;
 
 export type Side = 'left' | 'right';

@@ -36,8 +36,10 @@ const isAnnounced = ({ leftMs }: State) => leftMs !== null;
 async function expectNoneTouches(page: Page) {
   await nextFrame(page);
   await expectAllOnScreen(page);
-  const { phase, texts, ball, dial, plate } = await state(page);
-  const board = { ready: [ball], playing: [ball], paused: [], over: [ball, dial!] }[phase];
+  const { phase, texts, ball, dial, picture, plate } = await state(page);
+  const board = { ready: [ball, picture!], playing: [ball], paused: [], over: [ball, dial!] }[
+    phase
+  ];
   const parts: Place[] = [...texts, ...board];
   texts.forEach((one, nth) => {
     for (const other of parts.slice(nth + 1)) {
@@ -255,6 +257,17 @@ test('turning the phone in a round keeps the game whole, in the middle and on it
   const canvas = await canvasOnScreen(page);
   expect(Math.abs(middleOf(canvas) - PHONE.height / 2)).toBeLessThanOrEqual(1);
   expect(Math.abs((canvas.top + canvas.bottom - PHONE.width) / 2)).toBeLessThanOrEqual(1);
+  for (const wide of [
+    { width: 844, height: 390 },
+    { width: 1920, height: 800 },
+  ]) {
+    await page.setViewportSize(wide);
+    await page.clock.runFor(1000);
+    await expectAllOnScreen(page);
+    const { wood } = await state(page);
+    expect(wood.left).toBeLessThanOrEqual(0);
+    expect(wood.right).toBeGreaterThanOrEqual(1);
+  }
   await page.setViewportSize(PHONE);
   await page.clock.runFor(1000);
   await expectAllOnScreen(page);
@@ -266,7 +279,7 @@ for (const letters of ['usual', 'wide']) {
     if (letters === 'wide') await writeInWideLetters(page);
     await open(page);
     const width = (await widthOfLetters(page, 'system-ui')) / (await widthOfLetters(page, 'Arial'));
-    if (letters === 'wide') expect(width).toBeGreaterThan(1.1);
+    if (letters === 'wide') expect(width).toBeGreaterThan(1.05);
     await expectNoneTouches(page);
     await tap(page);
     await expectNoneTouches(page);

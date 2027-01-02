@@ -1,6 +1,7 @@
 export const BALL_RADIUS = 75;
 export const CELL_SIZE = 10;
 export const PATCH_REACH = 90;
+export const LEAST_SHARE = 0.2;
 const CELLS_TO_EACH_SIDE = 7;
 const MOST_GIVEN_BACK = 40;
 

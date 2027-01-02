@@ -149,21 +149,23 @@ radians. All beams of one announcement strike in the same moment. Beams stand st
 sign to the strike; only snow, firs and patches stream past. Everything is drawn past 0 and 1334 as well, for tall phones. A patch is in reach when its middle is at most 90
 units beside the middle of the ball at the moment it passes the line.
 
-| Value | At the start | At noon, after 90 s | Later |
+| Value | At the start | At noon, after 60 s | Later |
 |---|---|---|---|
-| announcement | 1700 ms | 800 ms | shrinks on to 600 ms at 180 s |
+| announcement | 1700 ms | 800 ms | shrinks on to 600 ms at 120 s |
 | breath between strike and sign, without a patch | 700 ms | 150 ms | the same |
 | half width of a beam | 12 units | 36 units | the same |
 | beams at once | 1 | 1 to 3, evenly drawn | the same |
 | steepest slant, to both sides | 18 degrees | 60 degrees | the same |
 | speed of the slope | 500 units a second | 800 | the same |
 
-In between every value changes evenly with time; the most beams at once is 1 up to 30 s, 2 up to 60 s, then 3. The ball's
+In between every value changes evenly with time; the most beams at once is 1 up to 20 s, 2 up to 40 s, then 3. The ball's
 top speed is always 1100 units a second. 100 units are one metre. A patch comes with the third announcement and every third
 one after it.
 
-A simulation of 200 rounds each with these values: somebody who never moves lasts 13 s in the middle case, a newcomer who
-often misjudges by half a ball 32 s, a practised player 84 s, and one who always takes the way out never ends.
+The simulation in `tests/unit/before-noon/players.test.ts`, 30 rounds each at 30 steps a second: a newcomer who decides after a
+second and is up to 110 units off lasts 44 s in the middle case, a practised player who decides after 550 ms and is up to 45 units
+off 112 s. With noon after 90 s, as first planned, these were 54 and 162 s. Somebody who never moves lasts 18 s, and one who
+always takes the way out never ends.
 
 ## Screens and input
 
@@ -182,8 +184,8 @@ All drawn in code with Phaser graphics: pale blue snow with soft tracks that str
 both edges and their long shadows, the ball white with a blue shade, rough edges where snow is gone and small lumps that roll over it
 so that it is seen to turn. An announced beam is a strip with a thin golden rim and a faint dapple that fills from the rim to
 the middle as its time runs out, so the moment can be read from the shape alone; a striking beam is bright white-gold over
-its whole width for 150 ms, and the snow it takes leaves as steam. Old snow is a grey-blue patch with a crust and
-a few needles on it. The sun climbs an arc at the top. Sounds: a soft rising shimmer for a sign, a warm short
+its whole width for 150 ms, and the snow it takes leaves as steam. Old snow is a low white heap with a
+spread foot and a twig in it. The sun climbs an arc at the top. Sounds: a soft rising shimmer for a sign, a warm short
 hiss for a strike, a drip when snow is lost, a crunch for a patch, a falling tone and a trickle at the end.
 
 ## Assets
