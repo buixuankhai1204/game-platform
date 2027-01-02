@@ -2,11 +2,11 @@
 id: 232-room-for-one-goose
 title: Room for One Goose
 issue: 232
-status: in-review
+status: running
 merge_policy: human
-approved_by:
-approved_at:
-approved_spec_sha:
+approved_by: buixuankhai1204
+approved_at: 2027-01-02T12:22:20Z
+approved_spec_sha: b9ccc16b3953c948584c366a155027c11f2665e5
 ---
 
 # Room for One Goose
