@@ -4,10 +4,10 @@
 
 | ID | Title | Area | Kind | Depends on | Wave | Size | Reviewers | Issue |
 |---|---|---|---|---|---|---|---|---|
-| T1 | Decide how bell, bubbles and currents move | gameplay | logic | — | 1 | M | — | |
-| T2 | Press the bell down by touch | gameplay | scene | T1 | 2 | M | game-reviewer | |
-| T3 | Play it by keyboard and through every interruption | gameplay | scene | T2 | 3 | M | game-reviewer | |
-| T4 | Draw the pond and let it sound | gameplay | scene | T3 | 4 | M | game-reviewer | |
+| T1 | Decide how bell, bubbles and currents move | gameplay | logic | — | 1 | M | — | #250 |
+| T2 | Press the bell down by touch | gameplay | scene | T1 | 2 | M | game-reviewer | #251 |
+| T3 | Play it by keyboard and through every interruption | gameplay | scene | T2 | 3 | M | game-reviewer | #252 |
+| T4 | Draw the pond and let it sound | gameplay | scene | T3 | 4 | M | game-reviewer | #253 |
 
 Kinds: `logic`, `scene`, `level`, `asset`, `tooling`, `docs`. `verifier` and `code-reviewer` always run.
 

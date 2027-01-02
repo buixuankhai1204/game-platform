@@ -2,11 +2,11 @@
 id: 230-a-bell-for-the-newt
 title: A Bell for the Newt
 issue: 230
-status: in-review
+status: running
 merge_policy: human
-approved_by:
-approved_at:
-approved_spec_sha:
+approved_by: buixuankhai1204
+approved_at: 2027-01-02T12:22:20Z
+approved_spec_sha: 1fe47f9e15b88d8fb5dfc2151916d45eb4fd3349
 ---
 
 # A Bell for the Newt
