@@ -7,7 +7,7 @@ new Game({
   parent: 'game',
   width: WIDTH,
   height: HEIGHT,
-  backgroundColor: '#18212f',
+  backgroundColor: '#a9d67f',
   scale: { mode: Scale.EXPAND, autoCenter: Scale.CENTER_BOTH, expandParent: false },
   input: { activePointers: 2 },
   scene: [PlayScene],

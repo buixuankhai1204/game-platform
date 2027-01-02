@@ -13,9 +13,12 @@ import {
   PHONE,
   playToEnd,
   pressKey,
+  sendUntil,
   state,
   tapAt,
   tapBoard,
+  thirstiest,
+  type State,
 } from './playing';
 
 test.use({ viewport: PHONE, hasTouch: true });
@@ -65,10 +68,10 @@ for (const { name, pause, goOn } of WAYS) {
     await begin(page);
     await tapBoard(page, easiest(await state(page)));
     await page.clock.runFor(50);
-    const { bees, flowers, offers, home } = await state(page);
+    const { bees, flowers, offers, home, beatMs } = await state(page);
     expect(bees).toHaveLength(1);
     await pause(page);
-    const stopped = { bees, flowers, offers, home, isShowing: true };
+    const stopped = { bees, flowers, offers, home, beatMs, isShowing: true };
     expect(await state(page)).toMatchObject({ phase: 'paused', ...stopped });
     await page.clock.runFor(1000);
     expect(await state(page)).toMatchObject({ phase: 'paused', ...stopped });
@@ -186,6 +189,9 @@ test('turning the phone in a flight keeps the game whole, centred and playable',
   const turned = { width: PHONE.height, height: PHONE.width };
   for (const screen of [turned, PHONE]) {
     await page.setViewportSize(screen);
+    await page.clock.runFor(50);
+    expect((await state(page)).isShowing).toBe(true);
+    await expectAllOnScreen(page);
     await page.clock.runFor(1000);
     await expectAllOnScreen(page);
     const canvas = (await page.locator('canvas').boundingBox())!;
@@ -237,6 +243,11 @@ for (const letters of ['usual', 'wide']) {
     const paused = texts.find(({ text }) => text.startsWith('Paused'))!;
     expect(isWithin(paused, plate!)).toBe(true);
     await pressKey(page, 'p');
+    const isTight = ({ next }: State) => next.some(({ hasRoom }) => !hasRoom);
+    const tight = await sendUntil(page, isTight, thirstiest);
+    await expectWordsApart(page);
+    const aboutRow = tight.texts.find(({ text }) => text.includes('hollow'))!;
+    expect(aboutRow.bottom).toBeLessThanOrEqual(tight.offering[0]!.top);
     await playToEnd(page);
     await expectWordsApart(page);
   });

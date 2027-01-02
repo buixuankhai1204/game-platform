@@ -20,6 +20,9 @@ export interface State {
   home: number;
   best: number;
   plate: Place | null;
+  veil: Place | null;
+  beatMs: number;
+  still: Place[];
   ground: Place[];
   offering: Place[];
   chosen: ({ id: number } & Place)[];
@@ -28,7 +31,7 @@ export interface State {
   next: ({ kind: number; hasRoom: boolean } & Place)[];
   dots: Place[];
   offers: BeeOnScreen[];
-  bees: (BeeOnScreen & { isLost: boolean })[];
+  bees: (BeeOnScreen & { isLost: boolean; collected: number })[];
   texts: ({ text: string } & Place)[];
 }
 
@@ -150,7 +153,7 @@ export async function expectWordsApart(page: Page) {
   await expectAllOnScreen(page);
   const now = await state(page);
   const isOver = now.phase === 'over';
-  const board = isOver ? [now.ground, now.flowers, now.places, now.bees].flat() : [];
+  const board = isOver ? [now.ground, now.flowers, now.places, now.bees].flat() : now.still;
   now.texts.forEach((one, nth) => {
     for (const other of [...now.texts.slice(nth + 1), ...board]) {
       expect(isApart(one, other), `"${one.text}" lies over ${JSON.stringify(other)}`).toBe(true);
@@ -161,10 +164,11 @@ export async function expectWordsApart(page: Page) {
 export async function expectAllOnScreen(page: Page) {
   const now = await state(page);
   const { texts, flowers, places, next, dots, offers, bees } = now;
-  const { ground, offering, chosen } = now;
+  const { ground, offering, chosen, still } = now;
   expect(texts.length).toBeGreaterThan(0);
   for (const place of [
     texts,
+    still,
     ground,
     offering,
     chosen,

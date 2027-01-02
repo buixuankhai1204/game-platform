@@ -1,14 +1,5 @@
-import {
-  Core,
-  GameObjects,
-  Input,
-  Scale,
-  Scene,
-  Scenes,
-  Sound,
-  type Geom,
-  type Types,
-} from 'phaser';
+import { Core, GameObjects, Input, Scale, Scene, Scenes, type Geom, type Types } from 'phaser';
+import { nextRow } from '../../../logic/meadow-gate/meadow';
 import {
   choose,
   createRound,
@@ -20,15 +11,21 @@ import {
   type Round,
   type Turn,
 } from '../../../logic/meadow-gate/round';
-import { advance, currentLeg, show, type Showing } from '../../../logic/meadow-gate/showing';
+import {
+  advance,
+  currentLeg,
+  heardSince,
+  show,
+  type Showing,
+} from '../../../logic/meadow-gate/showing';
+import { INK, PAPER } from '../brush';
+import { playSound } from '../sounds';
 import { boardAt, createBoard, FONT, HEIGHT, WIDTH, type Board, type Drawn } from '../view';
 
 const HOW_TO_PLAY = 'Send bees to open flowers of their shape: only three can wait at the gate';
 const BEST_KEY = 'meadow-gate-best';
 const PLATE = { y: 560, width: 620, height: 300 };
-const PLATE_COLOUR = 0x0d141f;
-const POINT_SOUND = { from: 660, to: 990, seconds: 0.12 };
-const END_SOUND = { from: 220, to: 90, seconds: 0.4 };
+const VEIL_ALPHA = 0.55;
 
 export class PlayScene extends Scene {
   private best = 0;
@@ -41,6 +38,9 @@ export class PlayScene extends Scene {
   private intro!: GameObjects.Text;
   private score!: GameObjects.Text;
   private ending!: GameObjects.Text;
+  private beatMs = 0;
+  private rowWords!: GameObjects.Text;
+  private veil!: GameObjects.Rectangle;
   private plate!: GameObjects.Rectangle;
   private pausedWords!: GameObjects.Text;
   private pauseButton!: GameObjects.Text;
@@ -54,19 +54,17 @@ export class PlayScene extends Scene {
     this.actedThisFrame = false;
     this.round = createRound(Math.random);
     this.showing = null;
+    this.beatMs = 0;
     this.board = createBoard(this);
-    this.plate = this.add.rectangle(
-      WIDTH / 2,
-      PLATE.y,
-      PLATE.width,
-      PLATE.height,
-      PLATE_COLOUR,
-      0.92,
-    );
-    this.title = this.addText(190, 88);
-    this.intro = this.addText(700, 40).setLineSpacing(16);
-    this.score = this.addText(90, 52);
+    this.title = this.addText(60, 88).setOrigin(0.5, 0);
+    this.intro = this.addText(290, 40).setOrigin(0.5, 0).setLineSpacing(10);
+    this.score = this.addText(80, 52);
+    this.rowWords = this.addText(138, 28);
     this.ending = this.addText(1200, 40).setLineSpacing(6);
+    this.veil = this.add.rectangle(WIDTH / 2, HEIGHT / 2, WIDTH, HEIGHT, INK, VEIL_ALPHA);
+    this.plate = this.add
+      .rectangle(WIDTH / 2, PLATE.y, PLATE.width, PLATE.height, PAPER)
+      .setStrokeStyle(8, INK);
     this.pausedWords = this.addText(PLATE.y, 48).setLineSpacing(12);
     this.pauseButton = this.add
       .text(WIDTH, 0, 'II', { ...FONT, fontSize: 60, fontStyle: 'bold', padding: { x: 60, y: 45 } })
@@ -79,7 +77,13 @@ export class PlayScene extends Scene {
   update(_time: number, elapsedMs: number) {
     this.actedThisFrame = false;
     const isPaused = this.round.phase === 'paused';
+    if (!isPaused) this.beatMs += elapsedMs;
     const showing = this.showing && !isPaused ? advance(this.showing, elapsedMs) : this.showing;
+    if (this.showing) {
+      for (const { what, nthOfBee } of heardSince(this.showing, showing)) {
+        playSound(this, what, nthOfBee);
+      }
+    }
     this.become(step(this.round, elapsedMs), showing);
   }
 
@@ -146,24 +150,24 @@ export class PlayScene extends Scene {
     this.actedThisFrame = true;
     const { meadow, offers } = this.round;
     const sent = offers[round.chosen];
-    this.become(
-      round,
-      happened.length > 0 ? show(meadow, sent, round.chosen, happened, round.meadow) : this.showing,
-    );
+    if (happened.length === 0) {
+      this.become(round);
+      return;
+    }
+    const cutShort = this.showing ? heardSince(this.showing, null).map(({ what }) => what) : [];
+    for (const what of new Set(cutShort)) playSound(this, what);
+    this.become(round, show(meadow, sent, round.chosen, happened, round.meadow));
   }
 
   private become(next: Round, showing = this.showing) {
     const before = this.round.phase;
-    const homeBefore = this.beesHome();
     this.round = next;
     this.showing = showing;
     if (next.phase === 'ready' && before === 'over') {
       this.scene.restart();
-    } else if (this.beesHome() > homeBefore) {
-      this.playSound(POINT_SOUND);
     }
     if (next.phase === 'over' && before !== 'over') {
-      this.playSound(END_SOUND);
+      playSound(this, 'over');
       this.best = Math.max(this.best, next.meadow.home);
       writeBest(this.best);
     }
@@ -172,6 +176,13 @@ export class PlayScene extends Scene {
 
   private beesHome() {
     return this.showing ? currentLeg(this.showing).from.meadow.home : this.round.meadow.home;
+  }
+
+  private aboutNextRow() {
+    const { meadow } = this.showing ? currentLeg(this.showing).from : this.round;
+    const bees = meadow.beesToRow === 1 ? '1 bee' : `${meadow.beesToRow} bees`;
+    const isTight = nextRow(meadow).includes(null);
+    return `Next row after ${bees}${isTight ? ' (hollow: no room)' : ''}`;
   }
 
   private show() {
@@ -186,15 +197,17 @@ export class PlayScene extends Scene {
         : '',
     );
     this.score.setText(isReady ? '' : `Bees home ${this.beesHome()}`);
+    this.rowWords.setText(isReady || phase === 'over' ? '' : this.aboutNextRow());
     this.ending.setText(
       phase === 'over'
         ? `No free place at the gate\n${best}\nTap or press Space\nfor the start screen`
         : '',
     );
+    this.veil.setVisible(isPaused).setSize(this.scale.width, this.scale.height);
     this.plate.setVisible(isPaused);
     this.pausedWords.setText(isPaused ? 'Paused\n\nTap or press Space\nto go on' : '');
     this.pauseButton.setVisible(phase === 'playing');
-    this.drawn = this.board.draw(this.round, this.showing);
+    this.drawn = this.board.draw(this.round, this.showing, this.beatMs);
     if (import.meta.env.MODE !== 'production') this.publish();
   }
 
@@ -216,13 +229,17 @@ export class PlayScene extends Scene {
       .filter((child) => child instanceof GameObjects.Text)
       .filter((text) => text.visible && text.text !== '')
       .map((text) => ({ text: text.text, ...onScreen(text.getBounds()) }));
-    const { ground, offering, chosen, flowers, places, next, dots, offers, bees } = this.drawn;
+    const { still, ground, offering, chosen, flowers, places, next, dots, offers, bees } =
+      this.drawn;
     document.body.dataset.state = JSON.stringify({
       phase: this.round.phase,
       isShowing: this.showing !== null,
       home: this.beesHome(),
       best: this.best,
       plate: this.plate.visible ? onScreen(this.plate.getBounds()) : null,
+      veil: this.veil.visible ? onScreen(this.veil.getBounds()) : null,
+      beatMs: this.beatMs,
+      still: still.map(onScreen),
       ground: ground.map(onScreen),
       offering: offering.map(onScreen),
       chosen: chosen.map(placed),
@@ -234,21 +251,6 @@ export class PlayScene extends Scene {
       bees: bees.map(placed),
       texts,
     });
-  }
-
-  private playSound({ from, to, seconds }: typeof POINT_SOUND) {
-    if (!(this.sound instanceof Sound.WebAudioSoundManager)) return;
-    const { context, destination } = this.sound;
-    const tone = context.createOscillator();
-    const volume = context.createGain();
-    const end = context.currentTime + seconds;
-    tone.frequency.setValueAtTime(from, context.currentTime);
-    tone.frequency.exponentialRampToValueAtTime(to, end);
-    volume.gain.setValueAtTime(0.2, context.currentTime);
-    volume.gain.exponentialRampToValueAtTime(0.001, end);
-    tone.connect(volume).connect(destination);
-    tone.start();
-    tone.stop(end);
   }
 }
 

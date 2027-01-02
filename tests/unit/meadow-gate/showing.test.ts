@@ -4,6 +4,7 @@ import {
   advance,
   atRest,
   currentLeg,
+  heardSince,
   LONGEST_SHOWING_MS,
   show,
   type Sight,
@@ -35,12 +36,12 @@ describe('showing what a bee did', () => {
     expect(showing.sights.map(spots)).toEqual([
       { 1: ['place', 0, 1], 2: ['place', 1, 3], 9: ['board', 1, 2] },
       { 1: ['place', 0, 1], 2: ['place', 1, 3], 9: ['flower', 1, 1] },
-      { 1: ['flower', 1, 0], 2: ['place', 1, 3], 9: ['front', 0, 1] },
-      { 1: ['away', 0, 0], 2: ['place', 0, 3], 9: ['front', 0, 1] },
-      { 2: ['flower', 1, 2], 9: ['front', 0, 1] },
+      { 1: ['place', 0, 0], 2: ['place', 1, 3], 9: ['front', 0, 1] },
+      { 1: ['lifted', 0, 0], 2: ['place', 0, 3], 9: ['front', 0, 1] },
+      { 2: ['place', 0, 2], 9: ['front', 0, 1] },
       { 2: ['place', 0, 2], 9: ['place', 1, 1] },
       { 2: ['place', 0, 2], 9: ['place', 1, 1] },
-      { 2: ['flower', 3, 1], 9: ['place', 1, 1] },
+      { 2: ['place', 0, 1], 9: ['place', 1, 1] },
       { 2: ['place', 0, 1], 9: ['place', 1, 1] },
     ]);
     const flowers = showing.sights.map((sight) => sight.meadow.columns.flat().length);
@@ -61,10 +62,36 @@ describe('showing what a bee did', () => {
     for (let ms = 0; ms < 300; ms++) short = advance(short, 1)!;
     const long = advance(showing, 300)!;
     expect(currentLeg(short)).toEqual(currentLeg(long));
-    expect(currentLeg(long).from).toBe(showing.sights[3]);
-    expect(currentLeg(long).done).toBeCloseTo(300 / (700 / 8) - 3);
+    expect(currentLeg(long).from).toBe(showing.sights[4]);
+    expect(currentLeg(long).done).toBeCloseTo(300 / (700 / 10) - 4);
     expect(advance(showing, LONGEST_SHOWING_MS - 1)).not.toBeNull();
     expect(advance(showing, LONGEST_SHOWING_MS)).toBeNull();
+  });
+
+  it('gives a row three times as long as a flower', () => {
+    const during = (ms: number) => currentLeg(advance(showing, ms)!).to.event?.what;
+    expect([349, 351, 559, 561].map(during)).toEqual(['waits', 'row', 'row', 'took']);
+  });
+
+  it('lets each happening be heard once, in short frames and in one long one', () => {
+    const all = heardSince(showing, null);
+    expect(all.map(({ what }) => what)).toEqual([
+      'took',
+      'took',
+      'home',
+      'took',
+      'waits',
+      'row',
+      'took',
+    ]);
+    expect(all.map(({ nthOfBee }) => nthOfBee)).toEqual([0, 0, 1, 0, 1, 0, 1]);
+    const inTurn = [];
+    for (let now: typeof showing | null = showing; now;) {
+      const next = advance(now, 7);
+      inTurn.push(...heardSince(now, next));
+      now = next;
+    }
+    expect(inTurn).toEqual(all);
   });
 
   it('leaves a bee without a place in front of the gate', () => {
