@@ -107,5 +107,5 @@ function drawKinds(count: number, kinds: number, random: Random): Kind[] {
 }
 
 function pick<T>(from: readonly T[], random: Random): T | undefined {
-  return from[Math.min(from.length - 1, Math.floor(random() * from.length))];
+  return from[Math.floor(random() * from.length)];
 }

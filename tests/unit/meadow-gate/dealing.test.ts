@@ -109,8 +109,18 @@ describe('the deal', () => {
     const onlyOneKindOpen = () => 0.999;
     const dealt = dealBee(crowded, [], 9, onlyOneKindOpen);
     expect(dealt).toEqual(bee(9, 0, 5));
-    const few = { ...crowded, columns: columns.map(() => [1, 5] as Kind[]).slice(0, 2) };
+  });
+
+  it('does not count on the next row for a bee that has to be full at once', () => {
+    const rowsAhead = [Array<Kind>(8).fill(1)];
+    const few = { ...crowded, columns: [[1], [1]] as Kind[][], rowsAhead };
     expect(dealBee(few, [], 9, () => 0)).toEqual(bee(9, 1, 2));
+  });
+
+  it('offers the first of several bees that are equally hard', () => {
+    const meadow = plantMeadow(seeded(1));
+    const first = dealBee(meadow, [], 9, seeded(2), 1);
+    expect(dealBee(meadow, [], 9, seeded(2), 6)).toEqual(first);
   });
 
   it('offers the last bee drawn when the others cannot be sent any more', () => {
@@ -140,6 +150,10 @@ describe('the deal', () => {
       const others = offers.slice(0, 2);
       const ordersWhenKept = (kept: number) =>
         goodOrders(meadow, [...others, dealBee(meadow, others, 99, seeded(seed + 1000), kept)]);
+      const late = { ...meadow, home: 40 };
+      expect(dealBee(late, others, 99, seeded(seed))).toEqual(
+        dealBee(meadow, others, 99, seeded(seed), 6),
+      );
       return { one: ordersWhenKept(1), six: ordersWhenKept(6) };
     });
     expect(orders.every(({ one, six }) => six > 0 && six <= one)).toBe(true);
