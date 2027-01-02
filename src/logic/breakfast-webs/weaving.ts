@@ -199,7 +199,7 @@ function indexes(list: readonly unknown[]): number[] {
 }
 
 function drawOne<T>(list: readonly T[], random: Random): T | undefined {
-  return list[Math.min(list.length - 1, Math.floor(random() * list.length))];
+  return list[Math.floor(random() * list.length)];
 }
 
 function shuffled<T>(list: readonly T[], random: Random): T[] {
