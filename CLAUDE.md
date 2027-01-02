@@ -8,6 +8,10 @@ HTML games in TypeScript 6 and Vite. Each game has one engine:
 | Coin room, top-down | Phaser 4.3 | `src/scenes/` | `coin-room.html` |
 | Small games, 2D, one thumb | Phaser 4.3 | `src/games/<slug>/` | `<slug>.html` |
 
+The list of all games is HTML without an engine: `list.html`, at `/list`, code in `src/list/`. It reads the `<title>`,
+`<meta name="description">` (one sentence) and `<meta name="category">` of each game's page; every game page has all
+three, and a copy of the starter gets a sentence and a category of its own.
+
 | Path | Holds |
 |---|---|
 | `src/logic/` | game rules as pure functions: no Phaser, Three.js, DOM, clock or `Math.random`; pass those in |
