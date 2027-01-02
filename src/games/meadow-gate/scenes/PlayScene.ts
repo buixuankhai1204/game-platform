@@ -10,9 +10,10 @@ import {
   type Types,
 } from 'phaser';
 import {
-  act,
+  choose,
   createRound,
   pause,
+  pressSpace,
   resume,
   step,
   tap,
@@ -62,8 +63,8 @@ export class PlayScene extends Scene {
       PLATE_COLOUR,
       0.92,
     );
-    this.title = this.addText(280, 100);
-    this.intro = this.addText(720, 44).setLineSpacing(16);
+    this.title = this.addText(190, 88);
+    this.intro = this.addText(700, 40).setLineSpacing(16);
     this.score = this.addText(90, 52);
     this.ending = this.addText(1200, 40).setLineSpacing(6);
     this.pausedWords = this.addText(PLATE.y, 48).setLineSpacing(12);
@@ -101,12 +102,21 @@ export class PlayScene extends Scene {
       if (!event.repeat) then();
     };
     const { KEY_DOWN } = Input.Keyboard.Events;
-    this.input.keyboard?.addCapture('SPACE');
+    this.input.keyboard?.addCapture('SPACE,LEFT,RIGHT');
     this.input.keyboard?.on(
       `${KEY_DOWN}SPACE`,
-      oncePerPress(() => this.pressQuietly(act(this.round, Math.random))),
+      oncePerPress(() => this.press(pressSpace(this.round, Math.random))),
     );
     this.input.keyboard?.on(`${KEY_DOWN}P`, oncePerPress(togglePause));
+    for (const [key, towards] of [
+      ['LEFT', -1],
+      ['RIGHT', 1],
+    ] as const) {
+      this.input.keyboard?.on(
+        `${KEY_DOWN}${key}`,
+        oncePerPress(() => this.become(choose(this.round, towards))),
+      );
+    }
     this.input.on(Input.Events.POINTER_DOWN, tapNow);
 
     this.pauseButton.on(
@@ -172,7 +182,7 @@ export class PlayScene extends Scene {
     this.title.setText(isReady ? document.title : '');
     this.intro.setText(
       isReady
-        ? `${HOW_TO_PLAY}\n\nTap or press Space to start\nTap a bee to send it\nPress P or tap II to pause\n\n${best}`
+        ? `${HOW_TO_PLAY}\n\nTap or press Space to start\nTap a bee to send it, or choose\nwith arrows and send with Space\nPress P or tap II to pause\n\n${best}`
         : '',
     );
     this.score.setText(isReady ? '' : `Bees home ${this.beesHome()}`);
@@ -206,12 +216,16 @@ export class PlayScene extends Scene {
       .filter((child) => child instanceof GameObjects.Text)
       .filter((text) => text.visible && text.text !== '')
       .map((text) => ({ text: text.text, ...onScreen(text.getBounds()) }));
-    const { flowers, places, next, dots, offers, bees } = this.drawn;
+    const { ground, offering, chosen, flowers, places, next, dots, offers, bees } = this.drawn;
     document.body.dataset.state = JSON.stringify({
       phase: this.round.phase,
       isShowing: this.showing !== null,
       home: this.beesHome(),
       best: this.best,
+      plate: this.plate.visible ? onScreen(this.plate.getBounds()) : null,
+      ground: ground.map(onScreen),
+      offering: offering.map(onScreen),
+      chosen: chosen.map(placed),
       flowers: flowers.map(placed),
       places: places.map(onScreen),
       next: next.map(placed),

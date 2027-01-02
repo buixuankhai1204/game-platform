@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import type { Bee } from '../../../src/logic/meadow-gate/meadow';
 import {
   act,
+  choose,
   createRound,
   OVER_AFTER_MS,
   pause,
+  pressSpace,
   RESTART_AFTER_MS,
   resume,
   SEND_AGAIN_AFTER_MS,
@@ -66,9 +68,8 @@ describe('sending a bee', () => {
     expect(round.meadow.rowsAhead).toHaveLength(3);
   });
 
-  it('does nothing beside the bees or at Space', () => {
+  it('does nothing beside the bees', () => {
     expect(tap(playing, null, MIDDLE)).toEqual({ round: playing, happened: [] });
-    expect(act(playing, MIDDLE)).toBe(playing);
   });
 
   it('waits 250 ms after the start and after the last bee', () => {
@@ -77,6 +78,31 @@ describe('sending a bee', () => {
       expect(send(tooSoon, 0, MIDDLE)).toEqual({ round: tooSoon, happened: [] });
       expect(send(step(tooSoon, 1), 0, MIDDLE).happened.length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('playing by keys', () => {
+  it('starts with the middle bee chosen, and the choice stays at the ends', () => {
+    const left = choose(playing, -1);
+    const right = choose(playing, 1);
+    expect([left.chosen, playing.chosen, right.chosen]).toEqual([0, 1, 2]);
+    expect(choose(left, -1).chosen).toBe(0);
+    expect(choose(right, 1).chosen).toBe(2);
+  });
+
+  it('sends the chosen bee at Space, and the choice stays on its place', () => {
+    const chosen = choose(playing, 1);
+    expect(pressSpace(chosen, MIDDLE)).toEqual(send(chosen, 2, MIDDLE));
+    expect(pressSpace(chosen, MIDDLE).round).toMatchObject({ chosen: 2, nextId: 4 });
+  });
+
+  it('starts and goes on at Space without sending a bee', () => {
+    expect(pressSpace(ready, MIDDLE)).toEqual({ round: justStarted, happened: [] });
+    expect(pressSpace(pause(playing), MIDDLE)).toEqual({ round: playing, happened: [] });
+  });
+
+  it('chooses only while a bee can be sent', () => {
+    for (const round of [ready, pause(playing), lost, over]) expect(choose(round, 1)).toBe(round);
   });
 });
 

@@ -19,6 +19,10 @@ export interface State {
   isShowing: boolean;
   home: number;
   best: number;
+  plate: Place | null;
+  ground: Place[];
+  offering: Place[];
+  chosen: ({ id: number } & Place)[];
   flowers: ({ kind: number; column: number; behind: number } & Place)[];
   places: Place[];
   next: ({ kind: number; hasRoom: boolean } & Place)[];
@@ -31,7 +35,7 @@ export interface State {
 export const PHONE = { width: 375, height: 667 };
 export const PAUSE_BUTTON = { x: 340, y: 35 };
 export const BOARDS = [72, 187, 302] as const;
-const BOARDS_Y = 592;
+export const BOARDS_Y = 592;
 const MOST_BEES = 40;
 
 export const state = (page: Page): Promise<State> =>
@@ -80,6 +84,27 @@ export async function tapAt(page: Page, x: number, y: number) {
 
 export const tapBoard = (page: Page, board: number) => tapAt(page, BOARDS[board]!, BOARDS_Y);
 
+export const chosenBoard = ({ chosen, offers }: State) =>
+  offers.findIndex(({ id }) => id === chosen[0]?.id);
+
+export async function pressKey(page: Page, key: string) {
+  await page.keyboard.press(key);
+  await page.clock.runFor(16);
+}
+
+export async function sendByKeys(page: Page, board: number) {
+  const steps = board - chosenBoard(await state(page));
+  for (let step = 0; step < Math.abs(steps); step++) {
+    await page.keyboard.press(steps < 0 ? 'ArrowLeft' : 'ArrowRight');
+  }
+  await pressKey(page, 'Space');
+}
+
+export async function begin(page: Page) {
+  await tapBoard(page, 1);
+  await page.clock.runFor(300);
+}
+
 export const openOfKind = ({ flowers }: State, kind: number) =>
   flowers.filter((flower) => flower.behind === 0 && flower.kind === kind).length;
 
@@ -93,21 +118,63 @@ export async function sendUntil(
   isDone: (now: State) => boolean,
   choose: (now: State) => number,
   betweenMs = 750,
+  send = tapBoard,
 ) {
   for (let bees = 0; bees < MOST_BEES; bees++) {
     const now = await state(page);
     if (isDone(now)) return now;
     if (now.phase !== 'playing') throw new Error(`the round is ${now.phase}`);
-    await tapBoard(page, choose(now));
+    await send(page, choose(now));
     await page.clock.runFor(betweenMs);
   }
   throw new Error(`not done after ${MOST_BEES} bees`);
 }
 
+export const playToEnd = (page: Page, send = tapBoard) =>
+  sendUntil(page, ({ phase }) => phase === 'over', thirstiest, 750, send);
+
+export const isWithin = (inner: Place, outer: Place) =>
+  inner.left >= outer.left &&
+  inner.right <= outer.right &&
+  inner.top >= outer.top &&
+  inner.bottom <= outer.bottom;
+
+const isApart = (one: Place, other: Place) =>
+  one.right <= other.left ||
+  other.right <= one.left ||
+  one.bottom <= other.top ||
+  other.bottom <= one.top;
+
+export async function expectWordsApart(page: Page) {
+  await nextFrame(page);
+  await expectAllOnScreen(page);
+  const now = await state(page);
+  const isOver = now.phase === 'over';
+  const board = isOver ? [now.ground, now.flowers, now.places, now.bees].flat() : [];
+  now.texts.forEach((one, nth) => {
+    for (const other of [...now.texts.slice(nth + 1), ...board]) {
+      expect(isApart(one, other), `"${one.text}" lies over ${JSON.stringify(other)}`).toBe(true);
+    }
+  });
+}
+
 export async function expectAllOnScreen(page: Page) {
-  const { texts, flowers, places, next, dots, offers, bees } = await state(page);
+  const now = await state(page);
+  const { texts, flowers, places, next, dots, offers, bees } = now;
+  const { ground, offering, chosen } = now;
   expect(texts.length).toBeGreaterThan(0);
-  for (const place of [texts, flowers, places, next, dots, offers, bees].flat()) {
+  for (const place of [
+    texts,
+    ground,
+    offering,
+    chosen,
+    flowers,
+    places,
+    next,
+    dots,
+    offers,
+    bees,
+  ].flat()) {
     expect(Math.min(place.left, place.top)).toBeGreaterThanOrEqual(0);
     expect(Math.max(place.right, place.bottom)).toBeLessThanOrEqual(1);
   }

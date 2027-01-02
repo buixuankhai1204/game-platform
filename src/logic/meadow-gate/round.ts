@@ -62,6 +62,16 @@ export function tap(round: Round, place: Place | null, random: Random): Turn {
   return place === null ? { round, happened: [] } : send(round, place, random);
 }
 
+export function pressSpace(round: Round, random: Random): Turn {
+  return tap(round, round.chosen, random);
+}
+
+export function choose(round: Round, towards: -1 | 1): Round {
+  if (round.phase !== 'playing' || round.meadow.lost) return round;
+  const chosen = Math.min(2, Math.max(0, round.chosen + towards)) as Place;
+  return { ...round, chosen };
+}
+
 export function send(round: Round, place: Place, random: Random): Turn {
   const isTooSoon = round.sentForMs < SEND_AGAIN_AFTER_MS;
   if (round.phase !== 'playing' || round.meadow.lost || isTooSoon) return { round, happened: [] };

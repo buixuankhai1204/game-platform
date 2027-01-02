@@ -32,7 +32,7 @@ test('a round is played to its end and started again by touch', async ({ page })
   await open(page);
   expect(await words(page)).toContain('Bees at the Meadow Gate');
   expect(await words(page)).toContain('Press P or tap II to pause');
-  expect(await state(page)).toMatchObject({ flowers: [], places: [] });
+  expect(await state(page)).toMatchObject({ flowers: [], places: [], ground: [], offering: [] });
   await look('meadow-gate-ready');
 
   await tapBoard(page, 1);
@@ -42,6 +42,7 @@ test('a round is played to its end and started again by touch', async ({ page })
   expect(begun.offers.map(({ id }) => id)).toEqual([0, 1, 2]);
   expect(begun.flowers).toHaveLength(48);
   expect(begun.places).toHaveLength(3);
+  expect(begun.offering).toHaveLength(4);
   await tapAt(page, 187, 400);
   expect((await state(page)).bees).toEqual([]);
 
@@ -57,6 +58,7 @@ test('a round is played to its end and started again by touch', async ({ page })
     phase: 'playing',
     bees: before.bees,
     offers: before.offers,
+    plate: null,
   });
 
   const losing = await sendUntil(page, ({ offers }) => offers.length < 3, thirstiest, 300);
@@ -68,7 +70,7 @@ test('a round is played to its end and started again by touch', async ({ page })
   expect(losing.offers.map(({ id }) => id)).not.toContain(lost.id);
   expect(last.phase).toBe('over');
   expect(last.bees).toHaveLength(4);
-  expect(last).toMatchObject({ best: last.home, offers: [], next: [] });
+  expect(last).toMatchObject({ best: last.home, offers: [], next: [], offering: [] });
   expect(last.home).toBeGreaterThanOrEqual(2);
   expect(await words(page)).toContain(`Bees home ${last.home}`);
   expect(await words(page)).toContain('No free place at the gate');
