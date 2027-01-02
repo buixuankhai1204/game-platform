@@ -1,6 +1,7 @@
 import contextlib
 import importlib.util
 import io
+import re
 import sys
 import tempfile
 import unittest
@@ -50,6 +51,7 @@ class SuiteTest(unittest.TestCase):
         code, said = self.run_split()
         self.assertEqual(code, 0)
         self.assertIn("whole suite: exit 0, 6 passed, 2 skipped", said)
+        self.assertEqual(len(re.findall(r"exit 0, \d+ s, load \d+ to \d+\n", said)), 2)
         self.assertEqual(sorted(p.name for p in self.home.iterdir()), ["slot-1", "slot-2"])
         self.assertFalse((self.source / "test-results").exists())
 
