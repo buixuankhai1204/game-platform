@@ -22,7 +22,8 @@ import { INK, PAPER } from '../brush';
 import { playSound } from '../sounds';
 import { boardAt, createBoard, FONT, HEIGHT, WIDTH, type Board, type Drawn } from '../view';
 
-const HOW_TO_PLAY = 'Send bees to open flowers of their shape: only three can wait at the gate';
+const HOW_TO_PLAY =
+  'Send each bee to its own flowers\nin the front row: only three bees\ncan wait at the gate';
 const BEST_KEY = 'meadow-gate-best';
 const PLATE = { y: 560, width: 620, height: 300 };
 const VEIL_ALPHA = 0.55;
@@ -234,7 +235,7 @@ export class PlayScene extends Scene {
       .filter((child) => child instanceof GameObjects.Text)
       .filter((text) => text.visible && text.text !== '')
       .map((text) => ({ text: text.text, ...onScreen(text.getBounds()) }));
-    const { still, ground, offering, chosen, flowers, places, next, dots, offers, bees } =
+    const { still, ground, offering, chosen, flowers, places, next, dots, offers, taken, bees } =
       this.drawn;
     document.body.dataset.state = JSON.stringify({
       phase: this.round.phase,
@@ -253,7 +254,13 @@ export class PlayScene extends Scene {
       next: next.map(placed),
       dots: dots.map(placed),
       offers: offers.map(placed),
-      bees: bees.map(placed),
+      taken: taken.map(placed),
+      bees: bees.map(({ pips, ...bee }) => ({
+        ...placed(bee),
+        pips: pips
+          .filter(({ visible, alpha }) => visible && alpha > 0)
+          .map((image) => ({ isFilled: image.texture.key === 'pip-filled', ...placed({ image }) })),
+      })),
       texts,
     });
   }

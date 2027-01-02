@@ -33,8 +33,7 @@ const STILL = new Geom.Rectangle(75, 970, 600, 200);
 const FLOWER = 64;
 const FLOWER_BEHIND = { size: 52, alpha: 0.75 };
 const FLOWER_ON_SIGN = 0.84;
-const PIP = 22;
-const PIPS_APART = 29;
+const GRID = { left: 126, across: 26, down: 23 };
 const RESTING_LEFT = 68;
 const HOP = 14;
 const LIFT = 70;
@@ -48,13 +47,26 @@ interface Pose {
   readonly signAt: number;
   readonly signSize: number;
   readonly alpha: number;
-  readonly pips: number;
+  readonly pipSize: number;
+  readonly pipsApart: number;
+  readonly pipsDown: number;
+  readonly pipsInGrid: number;
 }
 
-const FLYING = { size: 76, signAt: 0, signSize: 46, alpha: 1, pips: 0 };
-const RESTING = { size: 72, signAt: 74, signSize: 72, alpha: 1, pips: 1 };
-const OFFERED = { size: 142, signAt: 0, signSize: 88, alpha: 1, pips: 0 };
-const SHOWN_STILL = { bee: 155, wants: 1, flowers: [2, 1, 6, 3], first: 320, apart: 92 } as const;
+const FLYING_PIPS = { pipSize: 14, pipsApart: 14.5, pipsDown: 31, pipsInGrid: 0 };
+const RESTING_PIPS = { pipSize: 22, pipsApart: 29, pipsDown: 0, pipsInGrid: 1 };
+const OFFERED_PIPS = { pipSize: 22, pipsApart: 29, pipsDown: 74, pipsInGrid: 0 };
+const FLYING = { size: 76, signAt: 0, signSize: 46, alpha: 1, ...FLYING_PIPS };
+const RESTING = { size: 72, signAt: 74, signSize: 72, alpha: 1, ...RESTING_PIPS };
+const OFFERED = { size: 128, signAt: 0, signSize: 82, alpha: 1, ...OFFERED_PIPS };
+const SHOWN_STILL = {
+  bee: 160,
+  kind: 1,
+  wants: 3,
+  flowers: [2, 1, 6, 3],
+  first: 320,
+  apart: 92,
+} as const;
 
 type Image = GameObjects.Image;
 
@@ -68,11 +80,12 @@ export interface Drawn {
   readonly next: { kind: Kind; hasRoom: boolean; image: Image }[];
   readonly dots: { image: Image }[];
   readonly offers: { id: number; kind: Kind; wants: number; image: Image }[];
+  readonly taken: { by: number; image: Image }[];
   readonly bees: {
     id: number;
     kind: Kind;
     wants: number;
-    collected: number;
+    pips: Image[];
     isLost: boolean;
     image: Image;
   }[];
@@ -103,8 +116,9 @@ export function createBoard(scene: Scene): Board {
   const offering = scene.add.graphics();
   drawNextRow(offering, NEXT_ROW, HEDGE.top, HEDGE.bottom);
   drawBoards(offering, boards);
-  const still = scene.add.graphics();
-  drawMeadow(still, STILL, STILL.width / 8);
+  const stillGround = scene.add.graphics();
+  drawMeadow(stillGround, STILL, STILL.width / 8);
+  const still = scene.add.container(0, 0, stillGround);
   const stamps = scene.add.container();
   const wanted = new Map<number, number>();
   let used = 0;
@@ -129,16 +143,30 @@ export function createBoard(scene: Scene): Board {
     return image;
   };
 
-  const stampPip = (isFilled: boolean, x: number, y: number) =>
-    stamp(isFilled ? 'pip-filled' : 'pip-wanted', x, y, PIP);
+  const stampPips = (pose: Pose, collected: number, wants: number) => {
+    const all = collected + wants;
+    return Array.from({ length: all }, (_, pip) => {
+      const inRow = (pip - (all - 1) / 2) * pose.pipsApart;
+      const row = Math.floor(pip / 2) - (Math.ceil(all / 2) - 1) / 2;
+      const x = PhaserMath.Linear(inRow, GRID.left + (pip % 2) * GRID.across, pose.pipsInGrid);
+      const y = PhaserMath.Linear(pose.pipsDown, row * GRID.down, pose.pipsInGrid);
+      const texture = pip < collected ? 'pip-filled' : 'pip-wanted';
+      return stamp(texture, pose.x + x, pose.y + y, pose.pipSize).setAlpha(pose.alpha);
+    });
+  };
 
   const stampStill = () => {
-    const { bee, flowers, first, apart } = SHOWN_STILL;
-    flowers.forEach((kind, nth) =>
-      stamp(`flower-${kind}`, first + nth * apart, STILL.centerY, FLOWER * 1.2),
+    const { bee, kind, wants, flowers, first, apart } = SHOWN_STILL;
+    flowers.forEach((flower, nth) =>
+      stamp(`flower-${flower}`, first + nth * apart, STILL.centerY, FLOWER * 1.2),
     );
-    stampBee(1, { ...OFFERED, x: bee, y: STILL.centerY }, 0, 0);
+    const pose = { ...OFFERED, x: bee, y: STILL.centerY - 12 };
+    stampBee(kind, pose, 0, 0);
+    stampPips(pose, 0, wants);
+    still.add([...stamps.list]);
+    used = 0;
   };
+  stampStill();
 
   const stampMeadow = ({ from, done }: Leg, drawn: Drawn) => {
     const opened = from.event?.what === 'took' ? from.event.column : null;
@@ -184,10 +212,9 @@ export function createBoard(scene: Scene): Board {
       if (isChosen) {
         drawn.chosen.push({ id, image: stamp('chosen', x, BOARD.y, BOARD.width, BOARD.height) });
       }
-      const image = stampBee(kind, poseAt({ at: 'board', nth }), beatMs / 4, isChosen ? 0.15 : 0);
-      for (let pip = 0; pip < wants; pip++) {
-        stampPip(false, x + (pip - (wants - 1) / 2) * PIPS_APART, BOARD.y + 62);
-      }
+      const pose = poseAt({ at: 'board', nth });
+      const image = stampBee(kind, pose, beatMs / 4, isChosen ? 0.15 : 0);
+      stampPips(pose, 0, wants);
       drawn.offers.push({ id, kind, wants, image });
     });
 
@@ -200,10 +227,10 @@ export function createBoard(scene: Scene): Board {
     const poses = from.bees.map(({ bee, spot }) => {
       const target = to.bees.find((other) => other.bee.id === bee.id)?.spot ?? spot;
       const pose = between(poseAt(spot), poseAt(target), ease(done));
-      const takes = to.event?.what === 'took' && to.event.bee.id === bee.id;
-      const hops = takes && target.at !== 'flower' ? Math.sin(done * Math.PI) * HOP : 0;
+      const takes = from.event?.what === 'took' && from.event.bee.id === bee.id;
+      const hops = takes && spot.at === 'place' ? Math.sin(done * Math.PI) * HOP : 0;
       const isGone = spot.at === 'away' || spot.at === 'lifted';
-      return { bee, isGone, isMoving: target !== spot, pose: { ...pose, y: pose.y - hops } };
+      return { bee, isGone, pose: { ...pose, y: pose.y - hops } };
     });
     if (from.event?.what === 'took') {
       const { bee: taker, column } = from.event;
@@ -212,7 +239,7 @@ export function createBoard(scene: Scene): Board {
       const x = PhaserMath.Linear(spot.x, sign.x + sign.signAt, done);
       const y = PhaserMath.Linear(spot.y, sign.y, done);
       const size = PhaserMath.Linear(FLOWER, sign.signSize * FLOWER_ON_SIGN, done);
-      stamp(`flower-${taker.kind}`, x, y, size);
+      drawn.taken.push({ by: taker.id, image: stamp(`flower-${taker.kind}`, x, y, size) });
     }
     for (const { bee, isGone, pose } of poses) {
       if (isGone) continue;
@@ -223,13 +250,8 @@ export function createBoard(scene: Scene): Board {
         : null;
       const image = stampBee(bee.kind, { ...pose, x }, beatMs, pose.signAt > 70 ? 0.1 : 0.45);
       const collected = (wanted.get(bee.id) ?? bee.wants) - bee.wants;
-      const pips = collected + bee.wants;
-      for (let pip = 0; pip < pips; pip++) {
-        const pipX = x + 126 + (pip % 2) * (PIPS_APART - 3);
-        const pipY = pose.y + (Math.floor(pip / 2) - (Math.ceil(pips / 2) - 1) / 2) * (PIP + 1);
-        stampPip(pip < collected, pipX, pipY).setAlpha(pose.alpha * pose.pips);
-      }
-      drawn.bees.push({ ...bee, collected, isLost, image: ring ?? image });
+      const pips = stampPips({ ...pose, x }, collected, bee.wants);
+      drawn.bees.push({ ...bee, pips, isLost, image: ring ?? image });
     }
   };
 
@@ -242,7 +264,7 @@ export function createBoard(scene: Scene): Board {
       offering.setVisible(hasOffers);
       still.setVisible(isReady);
       const drawn: Drawn = {
-        still: isReady ? [STILL] : [],
+        still: still.visible ? [STILL] : [],
         ground: isReady ? [] : [MEADOW, GATE],
         offering: hasOffers ? [NEXT_ROW, ...boards] : [],
         chosen: [],
@@ -251,14 +273,13 @@ export function createBoard(scene: Scene): Board {
         next: [],
         dots: [],
         offers: [],
+        taken: [],
         bees: [],
       };
       const rest = atRest(round.meadow);
       const leg = showing ? currentLeg(showing) : { from: rest, to: rest, done: 0 };
       used = 0;
-      if (isReady) {
-        stampStill();
-      } else {
+      if (!isReady) {
         stampMeadow(leg, drawn);
         if (hasOffers) {
           stampNextRow(leg, drawn);
@@ -291,7 +312,7 @@ function flowerSpot(column: number, behind: number) {
 function poseAt({ at, nth }: Spot): Pose {
   switch (at) {
     case 'board':
-      return { ...OFFERED, x: THREE_ABREAST[nth]!, y: BOARD.y - 16 };
+      return { ...OFFERED, x: THREE_ABREAST[nth]!, y: BOARD.y - 12 };
     case 'place':
       return { ...RESTING, x: THREE_ABREAST[nth]! - RESTING_LEFT, y: PLACE.y };
     case 'flower':
@@ -313,7 +334,10 @@ function between(from: Pose, to: Pose, done: number): Pose {
     size: part('size'),
     signAt: part('signAt'),
     signSize: part('signSize'),
-    alpha: part('alpha'),
-    pips: part('pips'),
+    alpha: PhaserMath.Linear(from.alpha, to.alpha, done ** 3),
+    pipSize: part('pipSize'),
+    pipsApart: part('pipsApart'),
+    pipsDown: part('pipsDown'),
+    pipsInGrid: part('pipsInGrid'),
   };
 }

@@ -36,9 +36,9 @@ describe('showing what a bee did', () => {
     expect(showing.sights.map(spots)).toEqual([
       { 1: ['place', 0, 1], 2: ['place', 1, 3], 9: ['board', 1, 2] },
       { 1: ['place', 0, 1], 2: ['place', 1, 3], 9: ['flower', 1, 1] },
-      { 1: ['place', 0, 0], 2: ['place', 1, 3], 9: ['front', 0, 1] },
-      { 1: ['lifted', 0, 0], 2: ['place', 0, 3], 9: ['front', 0, 1] },
-      { 2: ['place', 0, 2], 9: ['front', 0, 1] },
+      { 1: ['place', 0, 0], 2: ['place', 1, 3], 9: ['flower', 1, 1] },
+      { 1: ['lifted', 0, 0], 2: ['place', 0, 3], 9: ['flower', 1, 1] },
+      { 2: ['place', 0, 2], 9: ['flower', 1, 1] },
       { 2: ['place', 0, 2], 9: ['place', 1, 1] },
       { 2: ['place', 0, 2], 9: ['place', 1, 1] },
       { 2: ['place', 0, 1], 9: ['place', 1, 1] },

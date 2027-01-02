@@ -94,11 +94,13 @@ test('a flying bee hides no flower beside its own and fills a pip for each one',
   for (const { bees } of await framesOfShowing(page)) {
     const bee = bees.find(({ id }) => id === sent.id);
     if (!bee) continue;
-    expect(bee.wants + bee.collected).toBe(sent.wants);
-    collected.add(bee.collected);
+    expect(bee.pips).toHaveLength(sent.wants);
+    collected.add(bee.pips.filter(({ isFilled }) => isFilled).length);
     if (bee.bottom > meadow!.bottom) continue;
-    expect(bee.right - bee.left).toBeLessThanOrEqual((meadow!.right - meadow!.left) / 8);
-    expect(bee.right).toBeLessThanOrEqual(meadow!.right);
+    const left = Math.min(bee.left, ...bee.pips.map((pip) => pip.left));
+    const right = Math.max(bee.right, ...bee.pips.map((pip) => pip.right));
+    expect(right - left).toBeLessThanOrEqual((meadow!.right - meadow!.left) / 8);
+    expect(right).toBeLessThanOrEqual(meadow!.right);
   }
   expect([...collected]).toEqual(Array.from({ length: sent.wants + 1 }, (_, nth) => nth));
 });
@@ -120,21 +122,25 @@ test('the next row slides from its strip into the meadow', async ({ page }) => {
   expect(await words(page)).toContain('Next row after 2 bees');
 });
 
-test('a bee that waited takes its flower without leaving its place', async ({ page }) => {
+test('a bee that waited hops on its place while its flower comes to it', async ({ page }) => {
   await open(page);
   await begin(page);
   for (;;) {
     const before = await sendUntil(page, ({ bees }) => bees.length > 0, thirstiest);
-    const settled = new Map(before.bees.map(({ id, wants }) => [id, wants]));
+    const settled = new Set(before.bees.map(({ id }) => id));
     await tapBoard(page, easiest(before));
-    let hasTaken = false;
-    for (const { bees, places } of await framesOfShowing(page)) {
-      for (const bee of bees.filter(({ id }) => settled.has(id))) {
-        hasTaken ||= bee.wants < settled.get(bee.id)!;
-        if (bee.wants === 0) continue;
+    const rest = before.bees[0]!.top;
+    const heights: number[] = [];
+    for (const { bees, places, taken } of await framesOfShowing(page)) {
+      for (const bee of bees.filter(({ id, wants }) => settled.has(id) && wants > 0)) {
+        if (taken[0]?.by === bee.id) heights.push(bee.top);
+        else expect(bee.top).toBeCloseTo(rest, 5);
         expect(bee.bottom).toBeGreaterThan(places[0]!.top);
       }
     }
-    if (hasTaken) return;
+    if (heights.length === 0) continue;
+    expect(Math.max(...heights)).toBeLessThanOrEqual(rest + 1e-6);
+    expect(rest - Math.min(...heights)).toBeGreaterThan(0.005);
+    return;
   }
 });

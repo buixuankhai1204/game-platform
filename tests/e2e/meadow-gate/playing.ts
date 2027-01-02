@@ -31,7 +31,8 @@ export interface State {
   next: ({ kind: number; hasRoom: boolean } & Place)[];
   dots: Place[];
   offers: BeeOnScreen[];
-  bees: (BeeOnScreen & { isLost: boolean; collected: number })[];
+  taken: ({ by: number } & Place)[];
+  bees: (BeeOnScreen & { isLost: boolean; pips: ({ isFilled: boolean } & Place)[] })[];
   texts: ({ text: string } & Place)[];
 }
 
@@ -163,7 +164,7 @@ export async function expectWordsApart(page: Page) {
 
 export async function expectAllOnScreen(page: Page) {
   const now = await state(page);
-  const { texts, flowers, places, next, dots, offers, bees } = now;
+  const { texts, flowers, places, next, dots, offers, bees, taken } = now;
   const { ground, offering, chosen, still } = now;
   expect(texts.length).toBeGreaterThan(0);
   for (const place of [
@@ -178,6 +179,8 @@ export async function expectAllOnScreen(page: Page) {
     dots,
     offers,
     bees,
+    taken,
+    bees.flatMap(({ pips }) => pips),
   ].flat()) {
     expect(Math.min(place.left, place.top)).toBeGreaterThanOrEqual(0);
     expect(Math.max(place.right, place.bottom)).toBeLessThanOrEqual(1);

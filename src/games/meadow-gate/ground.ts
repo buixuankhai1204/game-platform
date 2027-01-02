@@ -52,5 +52,5 @@ export function drawBoards(brush: Brush, boards: readonly Box[]) {
 export function drawChosen(brush: Brush, width: number, height: number) {
   brush.fillStyle(0xffffff).fillRoundedRect(0, 0, width, height, 20);
   brush.fillStyle(INK).fillRoundedRect(5, 5, width - 10, height - 10, 16);
-  brush.fillStyle(PAPER).fillRoundedRect(17, 17, width - 34, height - 34, 8);
+  brush.fillStyle(PAPER).fillRoundedRect(14, 14, width - 28, height - 28, 10);
 }

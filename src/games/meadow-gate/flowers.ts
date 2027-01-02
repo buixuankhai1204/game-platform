@@ -34,6 +34,15 @@ const dot = (brush: Brush, colour: number, size: number, [x, y]: Corner = [0, 0]
 const line = (brush: Brush, corners: readonly Corner[]) =>
   brush.strokePoints(onCanvas(corners, MIDDLE, RADIUS));
 
+const FLORETS = 9;
+const moved = (corners: readonly Corner[], [dx, dy]: Corner) =>
+  corners.map(([x, y]): Corner => [x + dx, y + dy]);
+const floretHead = (middle: Corner) =>
+  moved(
+    around(FLORETS, (angle) => [onRay(angle, 0.47), onRay(angle + Math.PI / FLORETS, 0.35)]).flat(),
+    middle,
+  );
+
 const POINTED = PhaserMath.TAU / 10;
 const RAGGED = PhaserMath.TAU / 8;
 
@@ -51,9 +60,9 @@ const FLOWERS: Record<Kind, Flower> = {
     heart: (brush) => dot(brush, 0x24090c, 0.27),
   },
   2: {
-    colour: 0x74c5ff,
+    colour: 0x7fccff,
     rim: 0x123f73,
-    petals: [around(5, (angle) => [onRay(angle, 1.06), onRay(angle + POINTED, 0.46)]).flat()],
+    petals: [around(5, (angle) => [onRay(angle, 0.96), onRay(angle + POINTED, 0.46)]).flat()],
     heart: (brush) => {
       brush.lineStyle(6, 0x123f73);
       for (const ray of around(5, (angle) => [onRay(angle, 0.2), onRay(angle, 0.66)])) {
@@ -63,7 +72,7 @@ const FLOWERS: Record<Kind, Flower> = {
     },
   },
   3: {
-    colour: 0xff9ccd,
+    colour: 0xff86be,
     rim: 0x8b1d5c,
     petals: [
       [
@@ -92,35 +101,38 @@ const FLOWERS: Record<Kind, Flower> = {
     },
   },
   4: {
-    colour: 0x3155dc,
-    rim: 0x0d1a55,
+    colour: 0x1a2690,
+    rim: 0x070d38,
     petals: around(8, (angle) => [
       onRay(angle - 0.1, 0.2),
-      onRay(angle - RAGGED * 0.36, 0.98),
+      onRay(angle - RAGGED * 0.36, 0.94),
       onRay(angle - RAGGED * 0.16, 0.76),
-      onRay(angle, 1.04),
+      onRay(angle, 0.98),
       onRay(angle + RAGGED * 0.16, 0.76),
-      onRay(angle + RAGGED * 0.36, 0.98),
+      onRay(angle + RAGGED * 0.36, 0.94),
       onRay(angle + 0.1, 0.2),
     ]),
-    heart: (brush) => dot(dot(brush, 0x0d1a55, 0.36), 0xc9b6ff, 0.24),
+    heart: (brush) => dot(dot(brush, 0x070d38, 0.36), 0xc9b6ff, 0.24),
   },
   5: {
-    colour: 0x8d3fae,
-    rim: 0x35104a,
-    petals: around(3, (angle) => oval(...onRay(angle, 0.52), 0.48)),
+    colour: 0xb565d8,
+    rim: 0x47155f,
+    petals: around(3, (angle) => floretHead(onRay(angle, 0.5))),
     heart: (brush) => {
-      for (const [x, y] of around(3, (angle) => [onRay(angle, 0.56)]).flat()) {
-        dot(brush, 0xe3b5f5, 0.15, [x - 0.12, y - 0.12]);
+      brush.lineStyle(5, 0xffe3ff);
+      for (const middle of around(3, (angle) => [onRay(angle, 0.5)]).flat()) {
+        for (const floret of around(FLORETS, (angle) => [onRay(angle, 0.13), onRay(angle, 0.3)])) {
+          line(brush, moved(floret, middle));
+        }
       }
     },
   },
   6: {
-    colour: 0xffd91f,
+    colour: 0xffe640,
     rim: 0x7a5200,
     petals: around(5, (angle) => ovalOnRay(angle, 0.58, 0.42, 0.4)),
     heart: (brush) => {
-      dot(brush, 0xffd91f, 0.5);
+      dot(brush, 0xffe640, 0.5);
       brush.lineStyle(9, 0x9a5f00).strokeCircle(MIDDLE, MIDDLE, RADIUS * 0.38);
     },
   },

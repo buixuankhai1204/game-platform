@@ -40,11 +40,11 @@ const FRONT: Spot = { at: 'front', nth: 0 };
 
 export function atRest(
   meadow: Meadow,
-  flying: Bee | null = meadow.lost,
+  flying: SeenBee | null = meadow.lost && { bee: meadow.lost, spot: FRONT },
   event: Happening | null = null,
 ): Sight {
   const waiting = meadow.waiting.map((bee, nth): SeenBee => ({ bee, spot: { at: 'place', nth } }));
-  return { meadow, event, bees: flying ? [...waiting, { bee: flying, spot: FRONT }] : waiting };
+  return { meadow, event, bees: flying ? [...waiting, flying] : waiting };
 }
 
 export function show(
@@ -59,7 +59,7 @@ export function show(
     { meadow: before, event: null, bees: [...atRest(before).bees, atStart] },
   ];
   let meadow = before;
-  let flying: Bee | null = sent;
+  let flying: SeenBee | null = atStart;
   for (const event of happened) {
     if (event.what === 'row') {
       meadow = { ...after, ...withRow(meadow, event.flowers) };
@@ -67,7 +67,7 @@ export function show(
       continue;
     }
     const { bee } = event;
-    const isSent = bee.id === flying?.id;
+    const isSent = bee.id === flying?.bee.id;
     const others: readonly Bee[] = meadow.waiting.filter(({ id }) => id !== bee.id);
     switch (event.what) {
       case 'took': {
@@ -76,11 +76,8 @@ export function show(
         );
         const waiting = meadow.waiting.map((other) => (other.id === bee.id ? bee : other));
         meadow = { ...meadow, columns, waiting };
-        if (isSent) flying = bee;
-        const sight = atRest(meadow, flying, event);
-        const spot: Spot = { at: 'flower', nth: event.column };
-        const bees = sight.bees.map((seen) => (seen.bee.id === flying?.id ? { bee, spot } : seen));
-        sights.push(isSent ? { ...sight, bees } : sight);
+        if (isSent) flying = { bee, spot: { at: 'flower', nth: event.column } };
+        sights.push(atRest(meadow, flying, event));
         break;
       }
       case 'home': {
@@ -98,7 +95,7 @@ export function show(
         sights.push(atRest(meadow, flying, event));
         break;
       case 'lost':
-        sights.push(atRest(meadow, bee, event));
+        sights.push(atRest(meadow, { bee, spot: FRONT }, event));
     }
   }
   return { sights: [...sights, atRest(after)], forMs: 0 };
