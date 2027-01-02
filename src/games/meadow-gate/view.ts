@@ -30,6 +30,7 @@ const DIMMED = 0.3;
 const MEADOW_COLOUR = 0x24402f;
 const BAND_COLOUR = 0x1f3329;
 const WOOD_COLOUR = 0x4a3c30;
+const BORDER_COLOUR = 0xffffff;
 const PLACE_COLOUR = 0x2e2620;
 const BEE_COLOUR = 0xf3dfa2;
 const DARK = 0x18212f;
@@ -76,6 +77,9 @@ const FLOWERS: Record<Kind, { colour: number; corners: readonly Corner[] }> = {
 type Image = GameObjects.Image;
 
 export interface Drawn {
+  readonly ground: readonly Geom.Rectangle[];
+  readonly offering: readonly Geom.Rectangle[];
+  readonly chosen: { id: number; image: Image }[];
   readonly flowers: { kind: Kind; column: number; behind: number; image: Image }[];
   readonly places: readonly Geom.Rectangle[];
   readonly next: { kind: Kind; hasRoom: boolean; image: Image }[];
@@ -99,26 +103,21 @@ export function createBoard(scene: Scene): Board {
   drawTextures(scene);
   const ground = scene.add.graphics();
   ground.fillStyle(MEADOW_COLOUR);
-  ground.fillRect(MEADOW.left, MEADOW.top, MEADOW.width, MEADOW.bottom - MEADOW.top);
-  ground.fillStyle(WOOD_COLOUR).fillRoundedRect(20, GATE.top, WIDTH - 40, GATE.height, 16);
+  const { left, top, bottom, width } = MEADOW;
+  const meadow = new Geom.Rectangle(left, top, width, bottom - top);
+  const gate = new Geom.Rectangle(20, GATE.top, WIDTH - 40, GATE.height);
+  ground.fillRectShape(meadow).fillStyle(WOOD_COLOUR);
+  ground.fillRoundedRect(gate.x, gate.y, gate.width, gate.height, 16);
   ground.fillStyle(PLACE_COLOUR);
   const offering = scene.add.graphics();
   offering.fillStyle(BAND_COLOUR);
-  offering.fillRect(MEADOW.left, NEXT_ROW.top, MEADOW.width, NEXT_ROW.height);
-  offering.fillStyle(WOOD_COLOUR);
-  for (const x of THREE_ABREAST) {
-    const { y, width, height } = BOARD;
-    offering.fillRoundedRect(x - width / 2, y - height / 2, width, height, 20);
+  const band = new Geom.Rectangle(left, NEXT_ROW.top, width, NEXT_ROW.height);
+  offering.fillRectShape(band).fillStyle(WOOD_COLOUR);
+  const boards = threeAbreast(BOARD);
+  for (const { x, y, width, height } of boards) {
+    offering.fillRoundedRect(x, y, width, height, 20);
   }
-  const places = THREE_ABREAST.map(
-    (x) =>
-      new Geom.Rectangle(
-        x - PLACE.width / 2,
-        PLACE.y - PLACE.height / 2,
-        PLACE.width,
-        PLACE.height,
-      ),
-  );
+  const places = threeAbreast(PLACE);
   for (const { x, y, width, height } of places) {
     ground.fillRoundedRect(x, y, width, height, height / 2);
   }
@@ -163,10 +162,14 @@ export function createBoard(scene: Scene): Board {
     draw(round, showing) {
       const { phase, offers } = round;
       const isReady = phase === 'ready';
-      const shownPlaces = isReady ? [] : places;
+      const isOver = phase === 'over';
+      offering.setVisible(!isOver);
       const drawn: Drawn = {
+        ground: isReady ? [] : [meadow, gate],
+        offering: !isReady && offering.visible ? [band, ...boards] : [],
+        chosen: [],
         flowers: [],
-        places: shownPlaces,
+        places: isReady ? [] : places,
         next: [],
         dots: [],
         offers: [],
@@ -176,8 +179,6 @@ export function createBoard(scene: Scene): Board {
       if (isReady) return drawn;
       const rest = atRest(round.meadow);
       const { from, to, done } = showing ? currentLeg(showing) : { from: rest, to: rest, done: 0 };
-      const isOver = phase === 'over';
-      offering.setVisible(!isOver);
       used = 0;
 
       from.meadow.columns.forEach((kinds, column) =>
@@ -204,7 +205,12 @@ export function createBoard(scene: Scene): Board {
         }
         offers.forEach((bee, nth) => {
           if (bee.id === round.meadow.lost?.id) return;
-          drawn.offers.push(stampOffer(bee, THREE_ABREAST[nth]!));
+          const x = THREE_ABREAST[nth]!;
+          if (nth === round.chosen) {
+            const image = stamp('chosen', x, BOARD.y, BOARD.width, BOARD.height);
+            drawn.chosen.push({ id: bee.id, image });
+          }
+          drawn.offers.push(stampOffer(bee, x));
         });
       }
       for (const { bee, spot } of from.bees) {
@@ -219,6 +225,10 @@ export function createBoard(scene: Scene): Board {
       return drawn;
     },
   };
+}
+
+function threeAbreast({ y, width, height }: typeof BOARD) {
+  return THREE_ABREAST.map((x) => new Geom.Rectangle(x - width / 2, y - height / 2, width, height));
 }
 
 function flowerSpot(column: number, behind: number) {
@@ -281,6 +291,11 @@ function drawTextures(scene: Scene) {
   bakeDisc('sign', 108, DARK);
   bakeDisc('pip', PIP * 2, DARK);
   bakeDisc('dot', PIP * 2, BEE_COLOUR);
+  bake('chosen', BOARD.width, BOARD.height, (pen) => {
+    const { width, height } = BOARD;
+    pen.fillStyle(BORDER_COLOUR).fillRoundedRect(0, 0, width, height, 20);
+    pen.fillStyle(DARK).fillRoundedRect(5, 5, width - 10, height - 10, 16);
+  });
   const bakeBee = (key: string, { width, height }: typeof FLYING, edge: number) =>
     bake(key, width, height, (pen) => {
       pen.fillStyle(edge).fillRoundedRect(0, 0, width, height, 38);
