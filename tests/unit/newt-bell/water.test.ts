@@ -15,29 +15,14 @@ import {
   type Current,
   type Water,
 } from '../../../src/logic/newt-bell/water';
+import { bellAt, seeded, STEP } from './support';
 
-const STEP = 1 / 120;
 const SEEDS = 200;
 const STEPS_BETWEEN_KEYS = 6;
 const LOWEST = () => 0;
 const MIDDLE = () => 0.5;
 const HIGHEST = () => 1 - Number.EPSILON;
 const QUIET: Water = { ...createWater(), nextBubbleAt: Infinity, nextCurrentAt: Infinity };
-
-function bellAt(depth: number, more: Partial<Bell> = {}): Bell {
-  const speed = depth > 0 ? pondAt(depth).sinkSpeed : 0;
-  return { depth, speed, lean: 0, press: 0, x: 375, air: 1, ...more };
-}
-
-function seeded(seed: number): () => number {
-  let state = seed;
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
-    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 describe('a bubble', () => {
   const passing = (x: number, air: number, below = 0.5) =>
@@ -124,6 +109,17 @@ describe('a current', () => {
     expect(flow(running.water, bellAt(40), 40, 0.2, HIGHEST).sign).toBe('right');
     expect(flow(started.water, bellAt(24), 24, 3.5, LOWEST).water.current).toBeNull();
   });
+});
+
+it.each([
+  [11.99, 0, null],
+  [12, 1, null],
+  [23.99, 1, null],
+  [24, 1, 'left'],
+])('has sent at %f m %i bubble and a current from: %s', (depth, bubbles, from) => {
+  const sent = flow(createWater(), bellAt(depth), depth, STEP, LOWEST);
+  expect(sent.water.bubbles).toHaveLength(bubbles);
+  expect(sent.sign).toBe(from);
 });
 
 it('sends nothing more when the same ten metres are passed again', () => {

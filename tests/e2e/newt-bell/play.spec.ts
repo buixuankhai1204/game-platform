@@ -1,310 +1,148 @@
-import { expect, test, type Page } from '@playwright/test';
-import { evidence, watchForProblems, widthOfLetters, writeInWideLetters } from '../support';
-
-interface State {
-  phase: 'ready' | 'playing' | 'paused' | 'over';
-  score: number;
-  best: number;
-  marker: number;
-  zone: { start: number; width: number };
-  texts: { text: string; left: number; right: number; top: number; bottom: number }[];
-}
-
-const PHONE = { width: 375, height: 667 };
-const PAUSE_BUTTON = { x: 340, y: 35 };
+import { expect, test } from '@playwright/test';
+import { watchForProblems } from '../support';
+import {
+  levelling,
+  middleOf,
+  nextFrame,
+  open,
+  PHONE,
+  putFingerDown,
+  runUntil,
+  state,
+  tap,
+  words,
+} from './playing';
 
 test.use({ viewport: PHONE, hasTouch: true });
 
-const state = (page: Page): Promise<State> =>
-  page.evaluate(() => JSON.parse(document.body.dataset.state ?? '{}'));
-const phase = async (page: Page) => (await state(page)).phase;
-const words = async (page: Page) => (await state(page)).texts.map(({ text }) => text).join('\n');
+test('a round is pressed, tipped, let go, lost and started again by touch', async ({ page }) => {
+  const problems = watchForProblems(page);
+  await open(page);
+  const finger = await putFingerDown(page, 120);
+  await page.clock.runFor(500);
+  const held = await state(page);
+  expect(held).toMatchObject({ phase: 'playing', isPressed: true, press: 0, gulping: false });
+  expect(held.depth).toBeGreaterThan(0.5);
+  for (const side of [1, -1]) {
+    await finger.pressAt(side / 2);
+    await page.clock.runFor(200);
+    expect((await state(page)).press).toBeCloseTo(side / 2);
+  }
 
-const press = (page: Page) => page.keyboard.press('Space');
-const tap = (page: Page) => page.touchscreen.tap(PHONE.width / 2, 600);
+  const leaning = await runUntil(page, ({ lean }) => lean < -12);
+  await page.clock.runFor(300);
+  const glided = await state(page);
+  expect(glided.x).toBeLessThan(leaning.x);
+  expect(middleOf(glided.newt)).toBeLessThan(middleOf(leaning.newt));
+  expect(glided.air).toBeLessThan(leaning.air);
+  expect(glided.leaking).toBeGreaterThan(0);
+  expect(glided.texts.map(({ text }) => text)).toContain(`${Math.floor(glided.depth)} m`);
 
-async function start(page: Page) {
-  await page.clock.install();
-  await page.goto('/newt-bell.html');
-  await expect.poll(() => phase(page)).toBe('ready');
-  await page.clock.pauseAt(Date.now() + 60_000);
-}
+  await runUntil(page, ({ depth }) => depth > 5);
+  const deepest = await state(page);
+  await finger.lift();
+  const released = await state(page);
+  expect(released).toMatchObject({ isPressed: false, gulping: true });
+  expect(released.air).toBeCloseTo(deepest.air - 0.08);
+  await page.clock.runFor(900);
+  const risen = await state(page);
+  expect(risen.gulping).toBe(false);
+  expect(risen.depth).toBeLessThan(deepest.depth);
+  expect(Math.abs(risen.lean)).toBeLessThan(Math.abs(deepest.lean) / 2);
 
-async function runUntil(page: Page, wanted: (state: State) => boolean) {
-  await expect(async () => {
-    await page.clock.runFor(48);
-    expect(wanted(await state(page))).toBe(true);
-  }).toPass({ timeout: 10_000, intervals: [1] });
-}
+  const last = await putFingerDown(page);
+  await last.pressAt(1);
+  const over = await runUntil(page, ({ phase }) => phase === 'over');
+  expect(over).toMatchObject({ air: 0, isPressed: false, best: over.score });
+  expect(over.score).toBeGreaterThanOrEqual(Math.floor(deepest.depth));
+  await last.lift();
+  await tap(page);
+  expect((await state(page)).phase).toBe('over');
+  expect(await words(page)).toContain(`${over.score} m\nNo air left\nBest ${over.score} m`);
+  await page.clock.runFor(600);
+  expect((await state(page)).bell).toBeNull();
 
-const inLight = ({ marker, zone }: State) =>
-  marker > zone.start && marker < zone.start + zone.width;
+  await tap(page);
+  const fresh = { depth: 0, air: 1, x: 375, score: 0, best: over.score, gulping: false };
+  expect(await state(page)).toMatchObject({ phase: 'ready', isPressed: false, ...fresh });
+  await putFingerDown(page);
+  await page.clock.runFor(300);
+  const again = await state(page);
+  expect(again).toMatchObject({ phase: 'playing', isPressed: true });
+  expect(again.depth).toBeGreaterThan(0);
+  expect(problems).toEqual([]);
+});
 
-async function hit(page: Page, act: typeof tap) {
-  await runUntil(page, inLight);
-  await act(page);
-}
+test('a level bell catches a bubble, and a current shows its side before it pushes', async ({
+  page,
+}) => {
+  const problems = watchForProblems(page);
+  await open(page);
+  const finger = await putFingerDown(page);
+  const level = levelling(finger);
+  const rising = await runUntil(page, ({ bubbles }) => bubbles.length > 0, level);
+  expect(rising.depth).toBeCloseTo(12, 0);
+  let before = rising;
+  const caught = await runUntil(
+    page,
+    ({ bubbles }) => bubbles.length === 0,
+    async (now) => {
+      before = now;
+      await level(now);
+    },
+  );
+  expect(before.air).toBeLessThan(0.97);
+  expect(caught.air).toBeGreaterThan(before.air);
 
-async function miss(page: Page, act: typeof tap) {
-  await runUntil(page, (now) => !inLight(now));
-  await act(page);
-}
+  const signed = await runUntil(page, ({ current }) => current !== null, level);
+  expect(signed.depth).toBeCloseTo(24, 0);
+  expect(signed.current).toMatchObject({ pushes: false });
+  const isLeft = signed.current!.from === 'left';
+  for (const arrow of signed.current!.arrows) expect(middleOf(arrow) < 0.5).toBe(isLeft);
+  await page.clock.runFor(1200);
+  expect((await state(page)).current).toMatchObject({ pushes: false });
+  const pushing = await runUntil(page, ({ current }) => current?.pushes === true, level);
+  await finger.pressAt(0);
+  await page.clock.runFor(900);
+  const pushed = (await state(page)).lean - pushing.lean;
+  expect(Math.sign(pushed)).toBe(isLeft ? 1 : -1);
+  expect(problems).toEqual([]);
+});
 
-async function fingers(page: Page) {
-  const touch = await page.context().newCDPSession(page);
-  type Finger = { x: number; y: number; id: number };
-  return (type: 'touchStart' | 'touchEnd', touchPoints: Finger[]) =>
-    touch.send('Input.dispatchTouchEvent', { type, touchPoints });
-}
-
-async function setHidden(page: Page, hidden: boolean) {
-  await page.evaluate((next) => {
-    Object.defineProperty(document, 'hidden', { configurable: true, get: () => next });
-    document.dispatchEvent(new Event('visibilitychange'));
-  }, hidden);
-}
-
-async function expectAllOnScreen(page: Page) {
-  const canvas = (await page.locator('canvas').boundingBox())!;
-  const screen = page.viewportSize()!;
-  expect(Math.min(canvas.x, canvas.y)).toBeGreaterThanOrEqual(0);
-  expect(canvas.x + canvas.width).toBeLessThanOrEqual(screen.width);
-  expect(canvas.y + canvas.height).toBeLessThanOrEqual(screen.height);
-  const { texts } = await state(page);
-  expect(texts.length).toBeGreaterThan(0);
-  for (const { left, right, top, bottom } of texts) {
+test('the ready screen says how to play, and a long hold opens no menu', async ({ page }) => {
+  await open(page);
+  const ready = await state(page);
+  expect(await words(page)).toMatch(
+    /Bell for the Newt\n(.|\n)*Hold to press(.|\n)*hold Space(.|\n)*Press P(.|\n)*Best 0 m/,
+  );
+  for (const { left, right, top, bottom } of [...ready.texts, ready.bell!, ready.newt]) {
     expect(Math.min(left, top)).toBeGreaterThanOrEqual(0);
     expect(Math.max(right, bottom)).toBeLessThanOrEqual(1);
   }
-}
-
-async function expectNoTextOverAnother(page: Page) {
-  await page.clock.runFor(48);
-  await expectAllOnScreen(page);
-  const { texts } = await state(page);
-  texts.forEach((one, nth) => {
-    for (const other of texts.slice(nth + 1)) {
-      const besides = one.right <= other.left || other.right <= one.left;
-      const above = one.bottom <= other.top || other.bottom <= one.top;
-      expect(besides || above, `"${one.text}" lies over "${other.text}"`).toBe(true);
-    }
-  });
-}
-
-const WAYS = [
-  {
-    name: 'touch',
-    act: tap,
-    pause: (page: Page) => page.touchscreen.tap(PAUSE_BUTTON.x, PAUSE_BUTTON.y),
-  },
-  { name: 'keyboard', act: press, pause: (page: Page) => page.keyboard.press('p') },
-];
-
-for (const { name, act, pause } of WAYS) {
-  test(`a round is played, paused, ended and started again by ${name}`, async ({ page }) => {
-    const problems = watchForProblems(page);
-    const look = async (picture: string) => {
-      await page.clock.runFor(48);
-      await expectAllOnScreen(page);
-      if (name === 'touch') await evidence(page, picture);
-    };
-    await start(page);
-    await look('newt-bell-ready');
-    expect(await words(page)).toContain('Press P to pause');
-    await act(page);
-    await hit(page, act);
-    await look('newt-bell-playing');
-    expect(await state(page)).toMatchObject({ phase: 'playing', score: 1 });
-
-    await pause(page);
-    const { marker } = await state(page);
-    await look('newt-bell-paused');
-    await page.clock.runFor(1000);
-    expect(await state(page)).toMatchObject({ phase: 'paused', marker, score: 1 });
-    await act(page);
-    expect(await phase(page)).toBe('playing');
-
-    await miss(page, act);
-    expect(await state(page)).toMatchObject({ phase: 'over', score: 1, best: 1 });
-    await page.clock.runFor(200);
-    await act(page);
-    await look('newt-bell-over');
-    expect(await words(page)).toContain('for the start screen');
-    expect(await phase(page)).toBe('over');
-    await page.clock.runFor(600);
-    await act(page);
-    await page.clock.runFor(48);
-    expect(await state(page)).toMatchObject({ phase: 'ready', score: 0, best: 1 });
-    await act(page);
-    await page.clock.runFor(48);
-    expect(await state(page)).toMatchObject({ phase: 'playing', score: 0, best: 1 });
-    expect(problems).toEqual([]);
-  });
-}
-
-test('hiding the tab pauses, and coming back does not resume', async ({ page }) => {
-  const problems = watchForProblems(page);
-  await start(page);
-  await tap(page);
-  await page.clock.runFor(100);
-  await setHidden(page, true);
-  const { marker } = await state(page);
-  await page.clock.runFor(1000);
-  await setHidden(page, false);
-  await page.clock.runFor(1000);
-  expect(await state(page)).toMatchObject({ phase: 'paused', marker });
-  await page.keyboard.press('p');
-  expect(await phase(page)).toBe('playing');
-  expect(problems).toEqual([]);
+  const opensMenu = await page
+    .locator('canvas')
+    .evaluate((canvas) =>
+      canvas.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })),
+    );
+  expect(opensMenu).toBe(false);
+  const selecting = await page.evaluate(() => getComputedStyle(document.body).userSelect);
+  expect(selecting).toBe('none');
 });
 
-test('after three restarts one tap scores once and a held key starts nothing', async ({ page }) => {
-  const problems = watchForProblems(page);
-  await start(page);
-  for (let round = 0; round < 3; round++) {
-    await tap(page);
-    await miss(page, tap);
-    await page.clock.runFor(600);
-    await page.keyboard.down('Space');
-    await page.clock.runFor(48);
-    await page.keyboard.down('Space');
-    expect(await phase(page)).toBe('ready');
-    await page.keyboard.up('Space');
-  }
-  await tap(page);
-  await hit(page, tap);
-  expect(await state(page)).toMatchObject({ phase: 'playing', score: 1 });
-  expect(problems).toEqual([]);
-});
-
-test('a tap and Space in one frame act once', async ({ page }) => {
-  await start(page);
-  await tap(page);
-  await press(page);
-  expect(await phase(page)).toBe('playing');
-  await hit(page, tap);
-  await press(page);
-  expect(await state(page)).toMatchObject({ phase: 'playing', score: 1 });
-});
-
-test('a second finger plays and pauses while the first one rests', async ({ page }) => {
-  const problems = watchForProblems(page);
-  await start(page);
-  const setFingers = await fingers(page);
-  const resting = { x: 80, y: 500, id: 0 };
-  const second = { x: 200, y: 600, id: 1 };
-  await setFingers('touchStart', [resting]);
-  expect(await phase(page)).toBe('playing');
-  await runUntil(page, inLight);
-  await setFingers('touchStart', [resting, second]);
-  expect(await state(page)).toMatchObject({ phase: 'playing', score: 1 });
-  await setFingers('touchEnd', [second]);
-  await page.clock.runFor(48);
-  await setFingers('touchStart', [resting, { ...PAUSE_BUTTON, id: 1 }]);
-  expect(await state(page)).toMatchObject({ phase: 'paused', score: 1 });
-  expect(problems).toEqual([]);
-});
-
-test('two fingers in one frame act once', async ({ page }) => {
-  await start(page);
-  const setFingers = await fingers(page);
-  const left = { x: 80, y: 600, id: 0 };
-  const right = { x: 300, y: 600, id: 1 };
-  await setFingers('touchStart', [left, right]);
-  expect(await phase(page)).toBe('playing');
-  await setFingers('touchEnd', []);
-  await runUntil(page, inLight);
-  await setFingers('touchStart', [left, right]);
-  expect(await state(page)).toMatchObject({ phase: 'playing', score: 1 });
-  await setFingers('touchEnd', []);
-  await page.clock.runFor(48);
-  await setFingers('touchStart', [{ ...PAUSE_BUTTON, id: 0 }, right]);
-  expect(await state(page)).toMatchObject({ phase: 'paused', score: 1 });
-});
-
-test('the tones pass the node that mutes the game', async ({ page }) => {
-  await page.addInitScript(() => {
-    const next = new Map<AudioNode, AudioNode>();
-    const tones: boolean[] = [];
-    let muteNode: AudioNode | undefined;
-    const reachesMute = (node?: AudioNode): boolean =>
-      node !== undefined && (node === muteNode || reachesMute(next.get(node)));
-    AudioNode.prototype.connect = new Proxy(AudioNode.prototype.connect, {
-      apply(connect, from: AudioNode, to: [AudioNode]) {
-        muteNode ??= from;
-        next.set(from, to[0]);
-        return Reflect.apply(connect, from, to);
-      },
-    });
-    OscillatorNode.prototype.start = new Proxy(OscillatorNode.prototype.start, {
-      apply(begin, tone: OscillatorNode, when: [number?]) {
-        tones.push(reachesMute(tone));
-        document.body.dataset.tones = JSON.stringify(tones);
-        return Reflect.apply(begin, tone, when);
-      },
-    });
-  });
-  await start(page);
-  await tap(page);
-  await hit(page, tap);
-  await miss(page, tap);
-  expect(await page.evaluate(() => document.body.dataset.tones)).toBe('[true,true]');
-});
-
-test('the best score survives a reload', async ({ page }) => {
-  await start(page);
-  await tap(page);
-  await hit(page, tap);
-  await miss(page, tap);
-  await page.clock.resume();
-  await page.reload();
-  await expect.poll(() => phase(page)).toBe('ready');
-  expect((await state(page)).best).toBe(1);
-});
-
-test('the game plays on when storage refuses', async ({ page }) => {
-  const problems = watchForProblems(page);
-  await page.addInitScript(() =>
-    Object.defineProperty(window, 'localStorage', {
-      get: () => {
-        throw new DOMException('refused', 'SecurityError');
-      },
-    }),
-  );
-  await start(page);
-  await tap(page);
-  await hit(page, tap);
-  await miss(page, tap);
-  await page.clock.runFor(600);
-  await tap(page);
-  await page.clock.runFor(48);
-  expect(await state(page)).toMatchObject({ phase: 'ready', best: 1 });
-  expect(problems).toEqual([]);
-});
-
-test('turning the phone in a round keeps the game in the middle', async ({ page }) => {
-  await start(page);
-  await tap(page);
+test('the thumb keeps its place on the rail when the phone is turned', async ({ page }) => {
+  await open(page);
+  const finger = await putFingerDown(page);
+  await finger.pressAt(0.5);
+  await page.clock.runFor(200);
   await page.setViewportSize({ width: PHONE.height, height: PHONE.width });
-  await page.clock.runFor(1000);
-  await expectAllOnScreen(page);
-  const [score] = (await state(page)).texts;
-  expect((score!.left + score!.right) / 2).toBeCloseTo(0.5);
-  expect(await phase(page)).toBe('playing');
-});
-
-test('no words lie over others where the system font is wide', async ({ page }) => {
-  await writeInWideLetters(page);
-  await start(page);
-  expect(await widthOfLetters(page, 'system-ui')).toBeGreaterThan(
-    (await widthOfLetters(page, 'Arial')) * 1.05,
-  );
-  await expectNoTextOverAnother(page);
-  await tap(page);
-  await expectNoTextOverAnother(page);
-  await page.keyboard.press('p');
-  await expectNoTextOverAnother(page);
-  await page.keyboard.press('p');
-  await miss(page, tap);
-  await expectNoTextOverAnother(page);
+  await nextFrame(page);
+  await finger.pressAt(0.6);
+  await page.clock.runFor(200);
+  const turned = await state(page);
+  expect(turned).toMatchObject({ phase: 'playing', isPressed: true });
+  expect(turned.press).toBeCloseTo(0.5);
+  expect(middleOf(turned.pond)).toBeCloseTo(0.5);
+  expect(turned.pond.left).toBeGreaterThan(0.2);
+  expect(turned.garden.left).toBeLessThan(0);
+  expect(turned.garden.right).toBeGreaterThan(1);
 });
