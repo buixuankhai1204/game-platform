@@ -241,7 +241,7 @@ event itself, and only while a round is played. Tab together with Ctrl, Alt or M
 |---|---|---|
 | `tangles.ts` | which threads are tangled and where | knots, threads → pairs with the place of their mark |
 | `reach.ts` | the nearest place in reach, the rim of the reach, threads at their limit, the nearest free place | web, knot, wanted place → place, or points, or threads |
-| `morning.ts` | how big the next web is and how much dew a mended one gives | webs mended → row of the table, ms |
+| `morning.ts` | how big the next web is and how much dew a mended one gives | number of the web, from 1, so webs mended + 1 → row of the table, ms |
 | `weaving.ts` | a new web | row of the table, random → web and the moves that made it |
 | `hold.ts` | which knot a finger takes, where a finger wants it | web, finger, elapsed ms → hold |
 | `keys.ts` | the order of Tab, where arrow keys want the knot | web, chosen knot, keys, elapsed ms → knot, wanted place |

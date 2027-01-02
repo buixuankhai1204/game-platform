@@ -135,3 +135,5 @@ All tasks add files only, all under `breakfast-webs.html`, `src/games/breakfast-
 - 2027-01-02: four tasks in place of the three the brief estimates, as in the last batches: three pull requests would each be
   well over 400 lines. The game is the same. Every task may be larger than 400 lines, as its size says; that of T4 in
   the last batches had 980 to 1490, and splitting it would need a fifth task.
+- 2027-01-02, T1: `morning.ts` takes the number of the web, starting at 1, not the webs mended. The tables are the same. T1 has about
+  830 lines in place of 650; the code review found nothing in it to cut.
