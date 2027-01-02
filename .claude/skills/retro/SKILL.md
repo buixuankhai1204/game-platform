@@ -69,7 +69,8 @@ Branch `retro/<date>-<slug>` from `origin/main` in `.claude/worktrees/`. Each ch
 `docs/retro/log.md` with a number that should move; verdicts from step 2 go in the same PR.
 `npm run check`, push, and open the PR at once, without asking: `gh pr create` with the
 cause, the evidence and the expected effect of each change.
-**The user merges it**, always: no agent changes its own rules alone.
+**The user merges it**, always: no agent changes its own rules alone. Watch its CI with `gh run watch` in the
+background, and call it ready to merge only when that is green.
 
 An open `retro/` PR: add to it instead of opening a second. Nothing to change and no verdict: no PR.
 

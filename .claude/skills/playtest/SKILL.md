@@ -17,7 +17,8 @@ half second whether it answers.
 1. Load it (the coin room is at `coin-room.html`, a small game at `<slug>.html`). Read the console: a
    Phaser warning usually means an asset or layer did not load, a Three.js one a shader, texture or
    deprecated call.
-2. Play the changed flow to its end with keys, then again with touch at 375x667 (`hasTouch: true`).
+2. Play the changed flow to its end with keys, then again with touch at 375x667 (`hasTouch: true`). Look at it at
+   844x390 and 1920x950 too, playing and paused: ground, scenery and dimming must reach every edge.
 3. Restart twice, then play again: leftovers from the last run show up here.
 4. Try to break it: opposite keys together, a corner, a key held while the scene changes, reload in the
    middle, resize while playing.

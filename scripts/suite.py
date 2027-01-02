@@ -35,7 +35,7 @@ def run_shard(command, source, home, shard):
         copy_checkout(source, copy)
         with open(home / f"slot-{shard}", "w") as slot:
             fcntl.flock(slot, fcntl.LOCK_EX)
-            started = time.monotonic()
+            started, load = time.monotonic(), os.getloadavg()[0]
             done = subprocess.run(
                 [*command, f"--shard={shard}/{SHARDS}"],
                 cwd=copy,
@@ -45,10 +45,10 @@ def run_shard(command, source, home, shard):
                 stderr=subprocess.STDOUT,
                 text=True,
             )
-            seconds = time.monotonic() - started
+            took = f"{time.monotonic() - started:.0f} s, load {load:.0f} to {os.getloadavg()[0]:.0f}"
         if done.returncode and (copy / "test-results").is_dir():
             shutil.copytree(copy / "test-results", source / "test-results" / f"shard-{shard}", dirs_exist_ok=True)
-        return done.returncode, done.stdout, seconds
+        return done.returncode, done.stdout, took
     finally:
         shutil.rmtree(copy, ignore_errors=True)
 
@@ -66,8 +66,8 @@ def run_split(command, source, home):
     shards = range(1, SHARDS + 1)
     with ThreadPoolExecutor(SHARDS) as pool:
         results = list(pool.map(lambda shard: run_shard(command, source, home, shard), shards))
-    for shard, (code, output, seconds) in zip(shards, results):
-        print(f"===== shard {shard}/{SHARDS}: exit {code}, {seconds:.0f} s\n{output}")
+    for shard, (code, output, took) in zip(shards, results):
+        print(f"===== shard {shard}/{SHARDS}: exit {code}, {took}\n{output}")
     code = int(any(code for code, _, _ in results))
     counts = ", ".join(f"{count} {word}" for word, count in totals(output for _, output, _ in results).items())
     print(f"===== whole suite: exit {code}, {counts or 'no test counts found'}")
