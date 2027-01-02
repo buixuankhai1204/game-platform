@@ -210,6 +210,7 @@ export class PlayScene extends Scene {
     const {
       ball,
       slope,
+      wood,
       patch,
       plate,
       dial,
@@ -222,7 +223,12 @@ export class PlayScene extends Scene {
       ...{ phase, x: ballX, strikes, metres, best: this.best, texts },
       ...{ snowLeft: shareLeft(snow), sun: sunAt(playedMs), waysOut: announced?.waysOut ?? [] },
       leftMs: announced?.leftMs ?? null,
-      ...{ ball: placeOf(ball), slope: placeOf(slope), patch: patch && placeOf(patch) },
+      ...{
+        ball: placeOf(ball),
+        slope: placeOf(slope),
+        wood: placeOf(wood),
+        patch: patch && placeOf(patch),
+      },
       ...{ plate: plate && placeOf(plate), dial: dial && placeOf(dial) },
       picture: picture && placeOf(picture),
       ...moving,

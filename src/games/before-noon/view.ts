@@ -63,6 +63,7 @@ export interface Board {
   parts(): {
     ball: Place;
     slope: Place;
+    wood: Place;
     patch: Place | null;
     plate: Place | null;
     dial: Place | null;
@@ -189,6 +190,7 @@ export function createBoard(scene: Scene): Board {
     parts: () => ({
       ball: around(drawn?.x ?? 0, BALL_Y, 2 * BALL_RADIUS),
       slope: wood.slope.getBounds(),
+      wood: { left: wood.left, right: wood.right, top: 0, bottom: HEIGHT },
       patch: picture.visible ? null : snow.heap(),
       plate: plate.visible ? plate.getBounds() : null,
       dial: arc.visible

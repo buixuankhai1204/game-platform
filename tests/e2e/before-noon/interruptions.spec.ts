@@ -257,6 +257,17 @@ test('turning the phone in a round keeps the game whole, in the middle and on it
   const canvas = await canvasOnScreen(page);
   expect(Math.abs(middleOf(canvas) - PHONE.height / 2)).toBeLessThanOrEqual(1);
   expect(Math.abs((canvas.top + canvas.bottom - PHONE.width) / 2)).toBeLessThanOrEqual(1);
+  for (const wide of [
+    { width: 844, height: 390 },
+    { width: 1920, height: 800 },
+  ]) {
+    await page.setViewportSize(wide);
+    await page.clock.runFor(1000);
+    await expectAllOnScreen(page);
+    const { wood } = await state(page);
+    expect(wood.left).toBeLessThanOrEqual(0);
+    expect(wood.right).toBeGreaterThanOrEqual(1);
+  }
   await page.setViewportSize(PHONE);
   await page.clock.runFor(1000);
   await expectAllOnScreen(page);

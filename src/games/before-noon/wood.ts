@@ -10,10 +10,11 @@ export const DEPTHS = { ground: -6, pale: -5, firs: -4, snow: -3, light: -2, fly
 const SLOPE = { left: LEFTMOST - BALL_RADIUS, right: RIGHTMOST + BALL_RADIUS };
 const TILE_HEIGHT = 620;
 const WOOD_WIDTH = 190;
-const WOOD_REACHES = 950;
+const WOOD_REACHES = 7 * WOOD_WIDTH;
 const OTHER_SIDE_STARTS_AT = 250;
 const OVERHANG = 26;
 const SHADOW_WIDTH = 300;
+const SHADOW_SHOWN = SHADOW_WIDTH - 2;
 const TURN_OF_A_HOP = (Math.PI * 2) / 5;
 const SHORTEST_SHADOW = 0.25;
 const TEXTURES = { snow: 'noon-snow', firs: 'noon-firs', shadows: 'noon-shadows' };
@@ -36,6 +37,8 @@ type Brush = GameObjects.Graphics;
 
 export interface Wood {
   readonly slope: GameObjects.TileSprite;
+  readonly left: number;
+  readonly right: number;
   draw(rolled: number, sun: number): void;
 }
 
@@ -111,7 +114,7 @@ export function createWood(scene: Scene): Wood {
     .tileSprite(middle, MIDDLE_Y, width, FAR, TEXTURES.snow)
     .setDepth(DEPTHS.ground);
   const shadows = scene.add
-    .tileSprite(SLOPE.left, MIDDLE_Y, SHADOW_WIDTH, FAR, TEXTURES.shadows)
+    .tileSprite(SLOPE.left, MIDDLE_Y, SHADOW_SHOWN, FAR, TEXTURES.shadows)
     .setOrigin(0, 0.5)
     .setAlpha(0.3)
     .setDepth(DEPTHS.ground);
@@ -124,6 +127,8 @@ export function createWood(scene: Scene): Wood {
   firs.forEach((side, nth) => side.setOrigin(1 - nth, 0.5).setDepth(DEPTHS.firs));
   return {
     slope: snow,
+    left: firs[0]!.getBounds().left,
+    right: firs[1]!.getBounds().right,
     draw(rolled, sun) {
       for (const tile of [snow, shadows, firs[0]!]) tile.setTilePosition(0, -rolled);
       firs[1]!.setTilePosition(0, OTHER_SIDE_STARTS_AT - rolled);

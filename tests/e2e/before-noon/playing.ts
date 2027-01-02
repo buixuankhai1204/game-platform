@@ -20,6 +20,7 @@ export interface State {
   texts: ({ text: string } & Place)[];
   ball: Place;
   slope: Place;
+  wood: Place;
   patch: Place | null;
   plate: Place | null;
   dial: Place | null;
