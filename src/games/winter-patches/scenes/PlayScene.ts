@@ -61,7 +61,7 @@ export class PlayScene extends Scene {
     this.round = createRound(Math.random);
     this.drag = null;
     this.view = createView(this);
-    this.title = this.addText(250, 104);
+    this.title = this.addText(250, 96);
     this.intro = this.addText(710, 40).setLineSpacing(12);
     this.score = this.addText(95, 80);
     this.pausedWords = this.addText(QUILT.y + QUILT.size / 2, 48).setLineSpacing(16);
