@@ -91,6 +91,7 @@ describe('the way out', () => {
     const faults = everyScene((scene) =>
       [1, 4].flatMap((number) => {
         const { patch, announcement } = announcedOverPatch(scene, number);
+        expect(announcement.waysOut).toHaveLength(2);
         const [fromBall, fromPatch] = announcement.waysOut as [number, number];
         const near = reachIn(0.4 * morningAt(scene.ms).announceMs);
         return [
