@@ -37,6 +37,12 @@ export interface SnowInPlay {
   moving(): { steam: number; clumps: number; puddle: number };
 }
 
+const isSnowAt = (snow: Snow, x: number, y: number) =>
+  CELLS.some(
+    (cell, index) =>
+      snow[index] && Math.max(Math.abs(cell.x - x), Math.abs(cell.y - y)) <= CELL_SIZE / 2,
+  );
+
 function paintLumps(brush: GameObjects.Graphics, places: readonly Place[], radius: number) {
   const lumps = places.map(({ x, y }) => {
     const unlike = Math.sin(x * 12.9898 + y * 78.233);
@@ -102,10 +108,7 @@ export function createSnow(scene: Scene): SnowInPlay {
       const angle = around + rolled / BALL_RADIUS;
       const facing = Math.cos(angle);
       const y = -Math.sqrt(BALL_RADIUS ** 2 - across ** 2) * Math.sin(angle);
-      const isOnSnow = CELLS.some(
-        (cell, index) =>
-          snow[index] && Math.max(Math.abs(cell.x - across), Math.abs(cell.y - y)) <= CELL_SIZE / 2,
-      );
+      const isOnSnow = [-size, 0, size].every((aside) => isSnowAt(snow, across + aside, y));
       if (facing > 0.15 && isOnSnow) lumps.fillEllipse(across, y, 2 * size, 2 * size * facing);
     }
   };
