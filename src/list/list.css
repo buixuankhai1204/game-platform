@@ -1,0 +1,139 @@
+:root {
+  --booth: #173b3f;
+  --booth-lit: #2b5a5d;
+  --paper: #f6f4ec;
+  --ink: #14292c;
+  --ring: #ffc94d;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: 28px 16px 48px;
+  color: var(--paper);
+  background: var(--booth);
+  font:
+    18px/1.45 system-ui,
+    sans-serif;
+}
+
+h1 {
+  margin: 0 0 20px;
+  font-size: clamp(40px, 8vw, 72px);
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+label {
+  display: block;
+  margin-bottom: 6px;
+}
+
+input {
+  width: 100%;
+  max-width: 480px;
+  height: 52px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 6px;
+  color: var(--ink);
+  background: var(--paper);
+  font: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 3px;
+}
+
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.choice {
+  display: inline-grid;
+  place-items: center;
+  min-width: 48px;
+  height: 48px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 6px;
+  color: var(--paper);
+  background: var(--booth-lit);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.choice[aria-current] {
+  color: var(--ink);
+  background: var(--ring);
+}
+
+#count {
+  margin: 28px 0 12px;
+}
+
+#games {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ticket {
+  display: block;
+  height: 100%;
+  padding-bottom: 20px;
+  border-radius: 6px;
+  color: var(--ink);
+  background: var(--paper);
+  text-decoration: none;
+  mask:
+    radial-gradient(circle 10px at 0 48px, #0000 97%, #000),
+    radial-gradient(circle 10px at 100% 48px, #0000 97%, #000);
+  mask-composite: intersect;
+}
+
+.ticket:focus-visible {
+  outline: 4px solid var(--ink);
+  outline-offset: -8px;
+}
+
+.stub {
+  display: block;
+  height: 48px;
+  padding: 0 20px;
+  border-bottom: 2px dashed var(--booth);
+  border-radius: 6px 6px 0 0;
+  background: oklch(0.84 0.11 var(--hue));
+  font-weight: 600;
+  line-height: 46px;
+}
+
+.ticket h2 {
+  margin: 18px 20px 6px;
+  font-size: 26px;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+
+.ticket p {
+  margin: 0 20px;
+}
+
+@media (hover: hover) {
+  .ticket:hover h2,
+  .choice:hover {
+    text-decoration: underline;
+  }
+}

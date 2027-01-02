@@ -80,6 +80,8 @@ game, side by side, the first of these that is not done yet, so that a stopped s
    - at most four tasks, and only new files, all under "Files of a game" below;
    - T1 says: "Start with `node scripts/new-game.mjs <slug> "<title>"` and commit the untouched copy on its own.
      The copy, about 770 lines, does not count toward the 400; what changes after that commit does.";
+   - the task that replaces the starter's loop gives `<slug>.html` its own description (one sentence) and category,
+     which `/list` shows: an existing category where one fits;
    - every task that changes what a player sees has `game-reviewer` under Reviewers.
 4. **The brief no longer holds**, or a finding is open after three rounds: ask the user about this game only,
    with what would change, and go on with the others. Record the question and the answer on the batch issue.

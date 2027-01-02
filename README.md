@@ -7,6 +7,7 @@ HTML games built with TypeScript and Vite:
 | Same Hen Twice (being built): a 3D farmyard where you pick every hen once | [Three.js](https://threejs.org/) | `/` |
 | Coin room: collect the coins | [Phaser 4](https://phaser.io/) | `/coin-room.html` |
 | Small games, each in its own folder of `src/games/` | Phaser 4 | `/<slug>.html` |
+| The list of all games, with categories and search | none | `/list` |
 
 ```bash
 npm ci

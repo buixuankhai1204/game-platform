@@ -17,6 +17,7 @@ import { check } from 'prettier';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createGame, whyRefused } from '../../scripts/new-game.mjs';
 import { checkGames } from '../../scripts/scenes.mjs';
+import { gamesFrom } from '../../src/logic/list/list';
 
 const run = promisify(execFile);
 const STARTER_HOMES = [
@@ -115,6 +116,18 @@ describe('a copy', () => {
     const copies = everything().filter((path) => path.includes('block-drop'));
     expect(copies).toEqual(originals.map((path) => path.replace('starter', 'block-drop')).sort());
     for (const file of files!) expect(read(file)).not.toMatch(/starter/i);
+  });
+
+  it('is in the list of games, under its title as it was typed', async () => {
+    await createGame(root, 'block-drop', `"Tom's" <b> & &lt;`);
+    expect(gamesFrom({ '/block-drop.html': read('block-drop.html') })).toEqual([
+      {
+        address: 'block-drop.html',
+        name: `"Tom's" <b> & &lt;`,
+        category: expect.stringMatching(/./),
+        sentence: expect.stringMatching(/./),
+      },
+    ]);
   });
 
   it('shows a title with special characters as it was typed', async () => {

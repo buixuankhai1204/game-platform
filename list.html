@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>All games</title>
+    <meta name="description" content="Every game we have made, by category and by search." />
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/list/list.css" />
+  </head>
+  <body>
+    <header>
+      <h1>All games</h1>
+      <search>
+        <label for="search">Search</label>
+        <input id="search" type="search" maxlength="100" autocomplete="off" spellcheck="false" />
+      </search>
+      <nav id="categories" aria-label="Categories"></nav>
+    </header>
+    <main>
+      <p id="count" role="status" tabindex="-1"></p>
+      <ul id="games" role="list"></ul>
+      <div id="nothing"></div>
+      <nav id="pages" aria-label="Pages"></nav>
+    </main>
+    <script type="module" src="/src/list/main.ts"></script>
+  </body>
+</html>
