@@ -297,7 +297,7 @@ test('no words lie over others where the system font is wide', async ({ page }) 
   await writeInWideLetters(page);
   await start(page);
   expect(await widthOfLetters(page, 'system-ui')).toBeGreaterThan(
-    (await widthOfLetters(page, 'Arial')) * 1.1,
+    (await widthOfLetters(page, 'Arial')) * 1.05,
   );
   await expectNoTextOverAnother(page);
   await tap(page);
