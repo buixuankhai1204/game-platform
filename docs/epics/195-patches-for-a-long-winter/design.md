@@ -183,7 +183,7 @@ The game is 750 by 1334 units; at 375 px wide one unit is half a pixel.
 | Ready | Space starts | tap starts, and takes no piece | name, one sentence that names dragging and the keys, how to start and pause, best score; below them a small still picture: a corner of the quilt with a piece about to close a row; no pieces to take |
 | Playing | 1, 2, 3 choose, arrows move, Space lays, P pauses | drag a piece, its lower edge 110 units above the finger; pause mark at the top right | from top to bottom: score, 40 to 150; the quilt, 160 to 804, squares of 92 units, 46 px; three places, 970 to 1190, each 220 units wide, 110 px, with pieces drawn in squares of 40 units; the whole place takes the finger. The places lie so far below the quilt that a tap on a piece never lays it |
 | Paused | Space or P goes on, and lays nothing | tap goes on, and takes no piece | quilt and pieces dimmed; on a plate over the quilt "Paused" and how to go on |
-| Over | Space, half a second later | tap, half a second later | the quilt stays, the offered pieces are gone; below the quilt, from 830 to 1310, "No patch fits any more", the finished rows and columns, the best score and how to go on |
+| Over | Space, half a second later | tap, half a second later | the quilt stays; below it, from 824 to 924, the three offered pieces that do not fit, the newly drawn one included, dimmed and in squares of 20 units, and they take no finger; below them, from 944 to 1310, "No patch fits any more", the finished rows and columns, the best score and how to go on |
 
 The nearest squares are those of the whole-square place whose top left corner is closest to that of the drawn piece. The piece has to
 lie on the quilt with all its squares.
