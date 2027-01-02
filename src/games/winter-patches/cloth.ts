@@ -99,6 +99,7 @@ export function drawShadow(pen: Pen, cells: readonly Place[], corner: Place, siz
 }
 
 export function drawKnot(pen: Pen, box: Box, tied = 1) {
+  if (tied === 0) return;
   const size = box.right - box.left;
   const middle = { x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2 };
   const strand = (from: number, to: number) =>
