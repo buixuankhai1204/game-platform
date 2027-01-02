@@ -112,9 +112,13 @@ describe('the deal', () => {
   });
 
   it('does not count on the next row for a bee that has to be full at once', () => {
-    const rowsAhead = [Array<Kind>(8).fill(1)];
-    const few = { ...crowded, columns: [[1], [1]] as Kind[][], rowsAhead };
-    expect(dealBee(few, [], 9, () => 0)).toEqual(bee(9, 1, 2));
+    const saved: Meadow = {
+      ...crowded,
+      columns: [[1, 2, 5], []],
+      waiting: [bee(1, 2, 1), bee(2, 3, 5), bee(3, 4, 5)],
+      rowsAhead: [[1, 1]],
+    };
+    expect(dealBee(saved, [], 9, () => 0.999)).toEqual(bee(9, 1, 1));
   });
 
   it('offers the first of several bees that are equally hard', () => {
