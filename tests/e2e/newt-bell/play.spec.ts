@@ -131,7 +131,7 @@ test('the ready screen says how to play, and a long hold opens no menu', async (
 
 test('the thumb keeps its place on the rail when the phone is turned', async ({ page }) => {
   await open(page);
-  const finger = await putFingerDown(page);
+  const finger = await putFingerDown(page, PHONE.width / 2, 300);
   await finger.pressAt(0.5);
   await page.clock.runFor(200);
   await page.setViewportSize({ width: PHONE.height, height: PHONE.width });
