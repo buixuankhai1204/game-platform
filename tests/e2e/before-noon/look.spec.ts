@@ -91,6 +91,7 @@ test('steam, gathered snow and the puddle move with the time and stand still whi
 }) => {
   const problems = watchForProblems(page);
   await open(page);
+  await skipDrawing(page, true);
   const finger = await putFingerDown(page);
   const { steam } = await runUntil(page, ({ strikes }) => strikes === 1);
   expect(steam).toBeGreaterThan(5);
