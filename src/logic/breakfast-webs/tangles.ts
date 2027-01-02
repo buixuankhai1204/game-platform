@@ -88,7 +88,7 @@ function distanceToThread(place: Point, from: Point, to: Point): number {
   const acrossX = to.x - from.x;
   const acrossY = to.y - from.y;
   const length = acrossX ** 2 + acrossY ** 2;
-  const share = ((place.x - from.x) * acrossX + (place.y - from.y) * acrossY) / length;
-  const nearest = Math.min(1, Math.max(0, share));
+  const ahead = (place.x - from.x) * acrossX + (place.y - from.y) * acrossY;
+  const nearest = length === 0 ? 0 : Math.min(1, Math.max(0, ahead / length));
   return distanceBetween(place, { x: from.x + nearest * acrossX, y: from.y + nearest * acrossY });
 }

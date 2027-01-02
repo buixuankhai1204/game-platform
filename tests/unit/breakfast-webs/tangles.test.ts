@@ -15,6 +15,8 @@ describe('two threads', () => {
     ['have a knot on the other', '200,300 200,500', '200,300'],
     ['lie on each other in part', '200,300 500,300', '200,300'],
     ['lie on each other in full', '150,300 250,300', '150,300'],
+    ['are apart, one without length', '200,500 200,500', null],
+    ['are too near, one without length', '200,311 200,311', '200,311'],
     ['would only meet farther on', '400,200 400,500', null],
     ['share a knot and part', '100,300 100,500', null],
     ['share a knot and go straight on', '300,300 500,300', null],

@@ -14,7 +14,7 @@ import { distanceBetween } from '../../../src/logic/breakfast-webs/tangles';
 import { weave } from '../../../src/logic/breakfast-webs/weaving';
 import { anywhereNearHedge, seeded, seeds, webOf } from './support';
 
-const GRID_WIDTH = 10;
+const GRID_WIDTH = 5;
 const ALONE = webOf('300,700');
 const TIED_ONCE = webOf('300,700 400,700', '0,1,320');
 const TIED_TWICE = webOf('350,700 200,700 500,700', '0,1,250 2,0,250');
@@ -56,7 +56,7 @@ describe('the nearest place in reach', () => {
         .filter((there) => isInReach(web, knot, there))
         .map((there) => distanceBetween(there, wanted));
       const nearer = Math.min(...onGrid) - distanceBetween(place, wanted);
-      return nearer < -1e-4 || nearer > GRID_WIDTH * Math.SQRT2;
+      return !isInReach(web, knot, place) || nearer < -1e-4 || nearer > GRID_WIDTH;
     });
     expect(wrong).toEqual([]);
   });

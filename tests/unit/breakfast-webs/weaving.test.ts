@@ -7,7 +7,12 @@ import {
   nearestInReach,
   withKnotAt,
 } from '../../../src/logic/breakfast-webs/reach';
-import { tanglesOf, type Web } from '../../../src/logic/breakfast-webs/tangles';
+import {
+  distanceBetween,
+  tangleMark,
+  tanglesOf,
+  type Web,
+} from '../../../src/logic/breakfast-webs/tangles';
 import { weave, type Woven } from '../../../src/logic/breakfast-webs/weaving';
 import { seeded, seeds } from './support';
 
@@ -29,7 +34,7 @@ function neighbours({ threads }: Web, knot: number): number[] {
   return threads.flatMap(({ from, to }) => (from === knot ? [to] : to === knot ? [from] : []));
 }
 
-function faultsOf({ web }: Woven, size: WebSize): string[] {
+function faultsOf({ web, madeBy }: Woven, size: WebSize): string[] {
   const tangles = tanglesOf(web).length;
   const met = new Set([0]);
   for (const knot of met) neighbours(web, knot).forEach((next) => met.add(next));
@@ -39,6 +44,8 @@ function faultsOf({ web }: Woven, size: WebSize): string[] {
     twigs: web.knots.filter(({ onTwig }) => onTwig).length !== size.onTwigs,
     'hangs apart': met.size !== size.knots,
     'a loose end': web.knots.some((_, knot) => new Set(neighbours(web, knot)).size < 2),
+    'a full knot': web.knots.some((_, knot) => neighbours(web, knot).length > 5),
+    'a short move': madeBy.some(({ from, to }) => distanceBetween(from, to) < 150),
     tangles: tangles < size.tangles / 2 || tangles > size.tangles * 1.5,
     places: web.knots.some((place, i) => !isFree(web, i, place) || !isInReach(web, i, place)),
   };
@@ -55,7 +62,18 @@ function faultsOnTheWayBack({ web: woven, madeBy }: Woven): string[] {
     if (place.x !== from.x || place.y !== from.y) return ['refused'];
     web = withKnotAt(web, knot, place);
   }
-  return tanglesOf(web).length > 0 ? ['not mended'] : [];
+  return [...(tanglesOf(web).length > 0 ? ['not mended'] : []), ...faultsOfDrawing(web)];
+}
+
+function faultsOfDrawing({ knots, threads }: Web): string[] {
+  const isCrowded = threads.some((thread, i) =>
+    threads.slice(i + 1).some((other) => tangleMark(knots, thread, other, 30)),
+  );
+  const isLimitWrong = threads.some(({ from, to, limit }) => {
+    const length = distanceBetween(knots[from]!, knots[to]!);
+    return Math.abs(limit - Math.max(320, 1.7 * length)) > 1e-9;
+  });
+  return [...(isCrowded ? ['drawn too close'] : []), ...(isLimitWrong ? ['limits'] : [])];
 }
 
 function allFaults(woven: Woven, size: WebSize): string[] {
